@@ -1,5 +1,5 @@
 /**
- * Amazon.es: catalogo dalla Creators API (che sostituisce la Product Advertising API 5.0, dismessa nel 2026).
+ * Amazon.it / Amazon.es: catalogo dalla Creators API (che sostituisce la Product Advertising API 5.0, dismessa nel 2026).
  *
  * L'accesso alla Creators API richiede un account Affiliazione Amazon approvato e, di norma, vendite già generate;
  * le credenziali si creano in Associates Central (OAuth 2.0, le vecchie chiavi AWS non funzionano).
@@ -36,7 +36,7 @@ async function main() {
           retailer: 'Amazon',
           sku: r.asin,
           title: r.title,
-          url: `https://www.amazon.es/dp/${r.asin}`,
+          url: `https://${process.env.AMAZON_CREATORS_MARKETPLACE || 'www.amazon.it'}/dp/${r.asin}`,
           price: price(r.price),
           color: r.color,
           category: r.category || null,

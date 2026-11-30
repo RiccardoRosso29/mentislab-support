@@ -49,7 +49,7 @@ export const SEO_PAGES: SeoPageDef[] = [
   },
 ];
 
-const LABEL: Record<FitStatus, string> = { ok: 'Ci sta', warn: 'Con riserva', no: 'Non entra' };
+const LABEL: Record<FitStatus, string> = { ok: 'Ci sta', warn: 'Ci sta, con riserva', no: 'Non ci sta' };
 
 export default function SeoPage({ page }: { page: SeoPageDef }) {
   const [w, setW] = useState(String(page.space.w));

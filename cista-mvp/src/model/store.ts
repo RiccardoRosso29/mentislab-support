@@ -91,7 +91,7 @@ export const useStore = create<State>((set, get) => ({
   wallKind: 'int',
   wallThickness: 10,
   saved: false,
-  load: (p) => set({ project: p, past: [], future: [], sel: null, tool: 'select', placeType: null, saved: p.id !== 'demo-majadahonda' }),
+  load: (p) => set({ project: p, past: [], future: [], sel: null, tool: 'select', placeType: null, saved: p.id !== 'demo-trilocale' }),
   apply: (fn, record = true) => {
     const cur = get().project;
     const next = fn(cur);
@@ -123,7 +123,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let firstEdit = true;
 useStore.subscribe((s, prev) => {
   if (s.project === prev.project) return;
-  if (s.project.id === 'demo-majadahonda') return;
+  if (s.project.id === 'demo-trilocale') return;
   if (firstEdit) {
     firstEdit = false;
     track('project_created', { from: s.project.name });

@@ -7,7 +7,7 @@ import { fmtCm } from '../model/geometry';
 import { track } from '../model/analytics';
 import type { FitStatus, Item, Product } from '../model/types';
 
-const LABEL: Record<FitStatus, string> = { ok: 'Ci sta', warn: 'Con riserva', no: 'Non entra' };
+const LABEL: Record<FitStatus, string> = { ok: 'Ci sta', warn: 'Ci sta, con riserva', no: 'Non ci sta' };
 const RANK: Record<FitStatus, number> = { ok: 0, warn: 1, no: 2 };
 
 export function dimsText(p: Product) {

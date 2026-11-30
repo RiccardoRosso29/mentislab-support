@@ -2,7 +2,7 @@ import type { Dimension, Fixture, Item, Opening, Project, Room, Vec } from '../m
 import { addWall } from '../model/project';
 
 /**
- * Appartamento demo (Majadahonda, ≈ 63 m²). Le coordinate sono state ricostruite dalla planimetria
+ * Appartamento demo (trilocale reale, ≈ 63 m²). Le coordinate sono state ricostruite dalla planimetria
  * in «pixel di pianta» (1 px = 1,34 cm) e convertite qui in centimetri; le misure prese in casa
  * (rilievo di novembre 2026) sono nelle quote `measured: true`.
  */
@@ -69,8 +69,8 @@ export function demoProject(): Project {
   seq = 0;
   let p: Project = {
     version: 1,
-    id: 'demo-majadahonda',
-    name: 'Casa a Majadahonda (demo)',
+    id: 'demo-trilocale',
+    name: 'Trilocale di esempio (63 m²)',
     ceiling: 260,
     nodes: [],
     walls: [],

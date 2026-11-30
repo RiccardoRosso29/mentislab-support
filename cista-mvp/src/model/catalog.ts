@@ -1,5 +1,6 @@
 import seed from '../../data/seed-products.json';
 import type { Product } from './types';
+import { getMarket, marketOf } from './market';
 
 /** correzioni manuali alle misure fatte nella pagina «Revisione misure» (salvate nel browser) */
 const OVERRIDES_KEY = 'cista:dims-overrides';
@@ -28,7 +29,10 @@ let cache: Product[] | null = null;
 export function allProducts(): Product[] {
   if (cache) return cache;
   const ov = readOverrides();
-  cache = (seed as Product[]).map((p) => (ov[p.id] ? { ...p, ...ov[p.id], dimsConfidence: 1, dimsSource: 'manual' as const } : p));
+  const m = getMarket();
+  cache = (seed as Product[])
+    .filter((p) => (marketOf(p) ?? m) === m)
+    .map((p) => (ov[p.id] ? { ...p, ...ov[p.id], dimsConfidence: 1, dimsSource: 'manual' as const } : p));
   return cache;
 }
 export const invalidateCatalog = () => {
@@ -44,7 +48,7 @@ const env = (k: string) => (import.meta.env?.[k] as string | undefined) || '';
 export function affiliateUrl(p: Product): string {
   if (p.affiliateUrl) return p.affiliateUrl;
   if (p.retailer === 'Amazon') {
-    const tag = env('VITE_AMAZON_TAG');
+    const tag = env(p.url.includes('amazon.it') ? 'VITE_AMAZON_TAG_IT' : 'VITE_AMAZON_TAG_ES') || env('VITE_AMAZON_TAG');
     if (!tag) return p.url;
     const u = new URL(p.url);
     u.searchParams.set('tag', tag);
@@ -56,7 +60,7 @@ export function affiliateUrl(p: Product): string {
     if (!aff || !mid) return p.url;
     return `https://www.awin1.com/cread.php?awinmid=${mid}&awinaffid=${aff}&ued=${encodeURIComponent(p.url)}`;
   }
-  // IKEA: nessun programma di affiliazione pubblico in Italia; link normale
+  // IKEA: nessun programma di affiliazione pubblico in Italia e in Spagna; link normale
   return p.url;
 }
 

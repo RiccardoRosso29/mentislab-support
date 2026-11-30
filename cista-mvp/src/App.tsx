@@ -10,6 +10,8 @@ import { HowItWorks, HowWeEarn, Privacy } from './pages/InfoPages';
 import Metrics from './pages/Metrics';
 import Review from './pages/Review';
 import StartDialog from './editor/StartDialog';
+import Logo from './brand/Logo';
+import { getMarket, MARKETS, setMarket, type Market } from './model/market';
 
 /** rotte nell'hash, così il sito funziona su qualsiasi hosting statico */
 const route = () => decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home';
@@ -29,7 +31,7 @@ export default function App() {
   useEffect(() => {
     const st = useStore.getState();
     if (r === 'demo') {
-      if (st.project.id !== 'demo-majadahonda') st.load(demoProject());
+      if (st.project.id !== 'demo-trilocale') st.load(demoProject());
     } else if (r === 'editor') {
       const saved = loadSaved();
       if (saved && st.project.id !== saved.id) st.load(saved);
@@ -55,11 +57,8 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <a className="brand" href="#">
-          <b>
-            Ci<i>Sta</i>
-          </b>
-          <small>mobili che ci stanno davvero</small>
+        <a className="brand" href="#" aria-label="CiSta, pagina iniziale">
+          <Logo />
         </a>
         <nav className="nav" aria-label="Sezioni">
           {nav.map(([id, label]) => (
@@ -91,7 +90,24 @@ export default function App() {
             </div>
           )}
           <footer className="footer">
-            <span>CiSta · MVP</span>
+            <span>CiSta · mobili che ci stanno, al centimetro</span>
+            <label className="market">
+              Negozi
+              <select
+                value={getMarket()}
+                onChange={(e) => {
+                  setMarket(e.target.value as Market);
+                  location.reload();
+                }}
+                data-testid="market"
+              >
+                {(Object.keys(MARKETS) as Market[]).map((m) => (
+                  <option key={m} value={m}>
+                    {MARKETS[m].label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <a href="#come-guadagniamo">Come guadagniamo</a>
             <a href="#privacy">Privacy</a>
             {SEO_PAGES.map((p) => (
