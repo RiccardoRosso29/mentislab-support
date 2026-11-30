@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { parseLength } from '../model/units';
 import type { Dimension, Fixture, Item, Opening, Project, Vec } from '../model/types';
 import { useStore, type Tool } from '../model/store';
 import { add, dist, fmtCm, labelPoint, mul, norm, perp, sub, uid, v } from '../model/geometry';
@@ -51,6 +52,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const [calib, setCalib] = useState<Vec[]>([]);
   const [calibAsk, setCalibAsk] = useState<{ a: Vec; b: Vec } | null>(null);
   const [quote, setQuote] = useState<{ wallId: string; value: string; current: number; at: Vec } | null>(null);
+  const [quotePrev, setQuotePrev] = useState<{ len: number; end: 'a' | 'b' } | null>(null);
   const drag = useRef<Drag | null>(null);
   const pointers = useRef(new Map<number, Vec>());
   const [, force] = useState(0);
@@ -193,6 +195,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       select({ kind: 'item', id: it.id });
       track('item_placed', { type: placeType });
       setTool('select');
+      // il mobile appena messo è uno «spazio»: si passa subito ai prodotti che ci stanno
+      if (defOf(placeType).catalog) useStore.getState().set({ panel: 'products' });
       return;
     }
     if (tool === 'measure') {
@@ -349,7 +353,9 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (tool === 'wall' && chain) {
-        if (/^[0-9]$/.test(e.key) || e.key === ',' || e.key === '.') {
+        // cifre, virgola e, dopo un numero, le unità «m»/«mm» (es. 2,4m o 2400mm)
+        if (/^[0-9]$/.test(e.key) || e.key === ',' || e.key === '.' || (typed && e.key === 'm')) {
+          e.stopImmediatePropagation();
           setTyped((s) => s + (e.key === '.' ? ',' : e.key));
           e.preventDefault();
           return;
@@ -362,7 +368,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
         if (e.key === 'Enter' && typed && cursor) {
           const last = chain.pts[chain.pts.length - 1];
           const dir = norm(sub(cursor, last));
-          const len = parseFloat(typed.replace(',', '.'));
+          const len = parseLength(typed);
           if (len > 0) addChainPoint(add(last, mul(dir, len)));
           e.preventDefault();
           return;
@@ -391,7 +397,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const previewEnd = (() => {
     if (!lastChain || !cursor) return null;
     if (!typed) return cursor;
-    const len = parseFloat(typed.replace(',', '.'));
+    const len = parseLength(typed);
     return len > 0 ? add(lastChain, mul(norm(sub(cursor, lastChain)), len)) : cursor;
   })();
 
@@ -400,7 +406,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       <svg
         ref={svgRef}
         className="plan"
-        data-testid="plan"
+        data-testid="plan" data-chain={chain ? "1" : undefined}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -410,6 +416,9 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
         style={{ cursor: tool === 'select' ? 'default' : 'crosshair' }}
       >
         <defs>
+          <marker id="quote-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="var(--accent)" />
+          </marker>
           <pattern id="grid" width={50} height={50} patternUnits="userSpaceOnUse">
             <path d="M50 0H0V50" fill="none" stroke="var(--line)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
           </pattern>
@@ -453,7 +462,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
             <g pointerEvents="none">
               <line x1={lastChain.x} y1={lastChain.y} x2={previewEnd.x} y2={previewEnd.y} stroke="var(--accent)" strokeWidth={wallThickness} strokeOpacity={0.35} />
               <line x1={lastChain.x} y1={lastChain.y} x2={previewEnd.x} y2={previewEnd.y} stroke="var(--accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-              <Label at={mul(add(lastChain, previewEnd), 0.5)} text={`${typed || fmtCm(dist(lastChain, previewEnd))} cm`} fs={fs} color="var(--accent)" boxed />
+              <Label at={mul(add(lastChain, previewEnd), 0.5)} text={typed ? (/m/.test(typed) ? typed : `${typed} cm`) : `${fmtCm(dist(lastChain, previewEnd))} cm`} fs={fs} color="var(--accent)" boxed />
             </g>
           )}
           {chain?.pts.map((q, i) => <circle key={i} cx={q.x} cy={q.y} r={fs(4)} fill="var(--accent)" />)}
@@ -485,13 +494,19 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
             </g>
           )}
           {calib.map((q, i) => <circle key={i} cx={q.x} cy={q.y} r={fs(5)} fill="var(--warn)" />)}
+          {quote && quotePrev && <QuotePreview project={project} wallId={quote.wallId} delta={quotePrev.len - quote.current} end={quotePrev.end} fs={fs} />}
         </g>
       </svg>
       {quote && (
         <QuoteEditor
           q={quote}
-          onClose={() => setQuote(null)}
+          onPreview={(len, end) => setQuotePrev(len > 0 ? { len, end } : null)}
+          onClose={() => {
+            setQuote(null);
+            setQuotePrev(null);
+          }}
           onApply={(len, end) => {
+            setQuotePrev(null);
             const delta = len - quote.current;
             if (Math.abs(delta) > 0.05) apply((p) => changeWallLength(p, quote.wallId, delta, end));
             setQuote(null);
@@ -866,15 +881,52 @@ function DimLine({ d, fs, selected }: { d: Dimension; fs: (n: number) => number;
   );
 }
 
-function QuoteEditor({ q, onClose, onApply }: { q: { value: string; at: Vec; current: number }; onClose: () => void; onApply: (len: number, end: 'a' | 'b') => void }) {
+/** anteprima della modifica di una quota: i muri che si spostano tratteggiati e una freccia sul lato che si muove */
+function QuotePreview({ project, wallId, delta, end, fs }: { project: Project; wallId: string; delta: number; end: 'a' | 'b'; fs: (n: number) => number }) {
+  const w = project.walls.find((x) => x.id === wallId);
+  if (!w || Math.abs(delta) < 0.05) return null;
+  const next = changeWallLength(project, wallId, delta, end);
+  const moved = new Set(next.nodes.filter((n) => { const o = project.nodes.find((m) => m.id === n.id); return o && (Math.abs(o.x - n.x) > 0.01 || Math.abs(o.y - n.y) > 0.01); }).map((n) => n.id));
+  const g0 = wallGeom(project, w);
+  const from = end === 'b' ? g0.b : g0.a;
+  const dir = end === 'b' ? g0.dir : mul(g0.dir, -1);
+  const to = add(from, mul(dir, delta));
+  return (
+    <g pointerEvents="none">
+      {next.walls
+        .filter((x) => moved.has(x.a) || moved.has(x.b))
+        .map((x) => {
+          const g = wallGeom(next, x);
+          return <line key={x.id} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke="var(--accent)" strokeWidth={2} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />;
+        })}
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="var(--accent)" strokeWidth={3} vectorEffect="non-scaling-stroke" markerEnd="url(#quote-arrow)" />
+      <circle cx={from.x} cy={from.y} r={fs(6)} fill="var(--accent)" />
+      <Label at={to} text={`${delta > 0 ? '+' : '−'}${fmtCm(Math.abs(delta))} cm`} fs={fs} color="var(--accent)" boxed />
+    </g>
+  );
+}
+
+function QuoteEditor({
+  q,
+  onClose,
+  onApply,
+  onPreview,
+}: {
+  q: { value: string; at: Vec; current: number };
+  onClose: () => void;
+  onApply: (len: number, end: 'a' | 'b') => void;
+  onPreview: (len: number, end: 'a' | 'b') => void;
+}) {
   const [val, setVal] = useState(q.value);
+  const [end, setEnd] = useState<'a' | 'b'>('b');
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.select(), []);
-  const len = parseFloat(val.replace(',', '.'));
+  const len = parseLength(val);
+  useEffect(() => onPreview(len, end), [len, end]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="quote-edit" style={{ left: Math.max(4, q.at.x + 8), top: Math.max(4, q.at.y + 8) }}>
       <label className="eyebrow" htmlFor="quote-input">
-        Misura esatta (cm)
+        Misura esatta (cm, oppure 2,40 m o 2400 mm)
       </label>
       <input
         id="quote-input"
@@ -884,18 +936,22 @@ function QuoteEditor({ q, onClose, onApply }: { q: { value: string; at: Vec; cur
         inputMode="decimal"
         onChange={(e) => setVal(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && len > 0) onApply(len, 'b');
+          if (e.key === 'Enter' && len > 0) onApply(len, end);
           if (e.key === 'Escape') onClose();
         }}
       />
       <div className="row">
-        <button className="btn small" disabled={!(len > 0)} onClick={() => onApply(len, 'a')}>
+        <button className="btn small" aria-pressed={end === 'a'} onClick={() => setEnd('a')}>
           Sposta l'inizio
         </button>
-        <button className="btn small primary" disabled={!(len > 0)} onClick={() => onApply(len, 'b')}>
+        <button className="btn small" aria-pressed={end === 'b'} onClick={() => setEnd('b')}>
           Sposta la fine
         </button>
       </div>
+      <p className="note">La freccia blu nella pianta mostra il lato che si sposta.</p>
+      <button className="btn small primary" disabled={!(len > 0)} onClick={() => onApply(len, end)}>
+        Applica (Invio)
+      </button>
       <button className="btn small" onClick={onClose}>
         Annulla
       </button>
@@ -905,14 +961,14 @@ function QuoteEditor({ q, onClose, onApply }: { q: { value: string; at: Vec; cur
 
 function CalibDialog({ len, onOk, onCancel }: { len: number; onOk: (real: number) => void; onCancel: () => void }) {
   const [val, setVal] = useState('');
-  const real = parseFloat(val.replace(',', '.'));
+  const real = parseLength(val);
   return (
     <div className="modal-back">
       <div className="modal" role="dialog" aria-labelledby="calib-t">
         <h3 id="calib-t">Calibra la scala</h3>
         <p className="note">Nel disegno i due punti distano {fmtCm(len)} cm. Quanto misurano davvero? Di solito si usa una parete lunga di cui conosci la misura.</p>
         <div className="field">
-          <label htmlFor="calib-in">Distanza reale in cm</label>
+          <label htmlFor="calib-in">Distanza reale (cm, oppure m o mm)</label>
           <input id="calib-in" autoFocus inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} />
         </div>
         <div className="row">

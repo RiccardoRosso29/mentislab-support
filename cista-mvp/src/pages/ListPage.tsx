@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import { affiliateUrl, eur, fmtDate, hostOf, isAffiliate, productById } from '../model/catalog';
 import { roomAt } from '../model/project';
@@ -27,6 +27,27 @@ export default function ListPage() {
   const units = (r: (typeof list)[number]) => (r.p.pack ? Math.ceil(r.qty / r.p.pack) : r.qty);
   const total = list.reduce((a, r) => a + (r.p.price ?? 0) * units(r), 0);
   const missing = list.filter((r) => r.p.price == null).length;
+  const stores = [...new Set(list.map((r) => r.p.retailer))].map((st) => ({
+    st,
+    n: list.filter((r) => r.p.retailer === st).length,
+    sum: list.filter((r) => r.p.retailer === st).reduce((a, r) => a + (r.p.price ?? 0) * units(r), 0),
+  }));
+  const [copied, setCopied] = useState('');
+  const copy = async () => {
+    const text = [
+      `Lista acquisti · ${project.name}`,
+      ...list.map((r) => `- ${r.label} (${[...r.rooms].join(', ')}): ${r.p.retailer} ${r.p.title}, ${dimsText(r.p)}, ${r.qty > 1 ? `${r.qty} pz, ` : ''}${eur(r.p.price != null ? r.p.price * units(r) : null)} — ${r.p.url}`),
+      `Totale indicativo: ${eur(total)}`,
+      'Fatta con CiSta: mobili che ci stanno, al centimetro.',
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied('Lista copiata: incollala in un messaggio o in una nota.');
+    } catch {
+      setCopied('Non riesco a copiare: seleziona la tabella e copiala a mano.');
+    }
+    setTimeout(() => setCopied(''), 4000);
+  };
 
   return (
     <div className="page-in">
@@ -37,7 +58,7 @@ export default function ListPage() {
       </div>
       {list.length === 0 ? (
         <div className="callout">
-          Non hai ancora scelto prodotti. Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a>, seleziona un mobile e premi «Scegli» su un prodotto nel pannello <b>Prodotti</b>.
+          Non hai ancora scelto prodotti. Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a>, seleziona un mobile e premi «Aggiungi alla lista» su un prodotto nel pannello <b>Prodotti</b>.
         </div>
       ) : (
         <>
@@ -87,10 +108,30 @@ export default function ListPage() {
               </tbody>
             </table>
           </div>
-          <p style={{ fontSize: 18 }}>
-            Totale indicativo: <b data-testid="list-total">{eur(total)}</b>
-            {missing > 0 && <span className="note"> + {missing} {missing > 1 ? 'prodotti' : 'prodotto'} senza prezzo nei dati del negozio</span>}
-          </p>
+          <div className="totals">
+            {stores.map((x) => (
+              <div key={x.st} className="total-store">
+                <span className="retailer">{x.st}</span>
+                <b>{eur(x.sum)}</b>
+                <span className="note">
+                  {x.n} {x.n > 1 ? 'prodotti' : 'prodotto'}
+                </span>
+              </div>
+            ))}
+            <div className="total-store all">
+              <span className="retailer">Totale indicativo</span>
+              <b data-testid="list-total">{eur(total)}</b>
+              {missing > 0 && <span className="note">+ {missing} senza prezzo nei dati del negozio</span>}
+            </div>
+          </div>
+          <div className="row">
+            <button className="btn" onClick={copy}>
+              Copia la lista
+            </button>
+            <span className="note" role="status">
+              {copied}
+            </span>
+          </div>
         </>
       )}
       <p className="disclosure">

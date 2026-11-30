@@ -45,6 +45,10 @@ type State = {
   wallThickness: number;
   /** id del progetto salvato in locale, per non sovrascrivere la demo */
   saved: boolean;
+  /** ora dell'ultimo salvataggio automatico nel browser (null se non ancora salvato o se è la demo) */
+  savedAt: number | null;
+  /** errore di salvataggio (archiviazione piena o bloccata) */
+  saveError: boolean;
   load: (p: Project) => void;
   /** applica una modifica; `record=false` per i trascinamenti (la cronologia si salva una volta all'inizio) */
   apply: (fn: (p: Project) => Project, record?: boolean) => void;
@@ -68,11 +72,36 @@ export function loadSaved(): Project | null {
   }
 }
 
+const VKEY = 'cista:versions';
+const MAX_VERSIONS = 10;
+const VERSION_EVERY = 10 * 60 * 1000;
+export type Version = { at: number; name: string; project: Project };
+
+/** copie del progetto tenute nel browser: una ogni 10 minuti di lavoro, al massimo 10 */
+export function readVersions(): Version[] {
+  try {
+    return JSON.parse(localStorage.getItem(VKEY) ?? '[]') as Version[];
+  } catch {
+    return [];
+  }
+}
+
 function persist(p: Project) {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));
+    const now = Date.now();
+    const vs = readVersions().filter((v) => v.project.id === p.id);
+    if (!vs.length || now - vs[0].at > VERSION_EVERY) {
+      try {
+        localStorage.setItem(VKEY, JSON.stringify([{ at: now, name: p.name, project: p }, ...vs].slice(0, MAX_VERSIONS)));
+      } catch {
+        /* spazio pieno: si tengono solo le versioni già salvate */
+      }
+    }
+    useStore.setState({ savedAt: now, saveError: false });
   } catch {
-    /* archiviazione non disponibile: il progetto resta in memoria */
+    // archiviazione piena o bloccata: il progetto resta in memoria, lo diciamo all'utente
+    useStore.setState({ saveError: true });
   }
 }
 
@@ -91,6 +120,8 @@ export const useStore = create<State>((set, get) => ({
   wallKind: 'int',
   wallThickness: 10,
   saved: false,
+  savedAt: null,
+  saveError: false,
   load: (p) => set({ project: p, past: [], future: [], sel: null, tool: 'select', placeType: null, saved: p.id !== 'demo-trilocale' }),
   apply: (fn, record = true) => {
     const cur = get().project;
@@ -124,6 +155,8 @@ let firstEdit = true;
 useStore.subscribe((s, prev) => {
   if (s.project === prev.project) return;
   if (s.project.id === 'demo-trilocale') return;
+  // un progetto ancora vuoto non si salva: alla prossima visita si riparte dalla scelta iniziale
+  if (!s.project.walls.length && !s.project.items.length) return;
   if (firstEdit) {
     firstEdit = false;
     track('project_created', { from: s.project.name });

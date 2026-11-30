@@ -73,7 +73,7 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
           )}
           {onChoose && (
             <button className={`btn small${chosen ? '' : ' primary'}`} aria-pressed={chosen} onClick={onChoose} data-testid="choose">
-              {chosen ? 'Scelto ✓ (togli)' : 'Scegli'}
+              {chosen ? 'In lista ✓ · togli' : 'Aggiungi alla lista'}
             </button>
           )}
         </div>
@@ -161,7 +161,7 @@ export default function ProductPanel() {
         </p>
         <h3>Prodotti che ci stanno</h3>
         <p className="note">
-          {count('ok')} ci stanno, {count('warn')} con riserva, {count('no')} non entrano. Controllo passaggi, ante, fine della parete, termosifoni e ostacoli in alto.
+          {count('ok')} ci stanno, {count('warn')} con riserva, {count('no')} non ci stanno. Controllo passaggi, ante, fine della parete, termosifoni e ostacoli in alto.
         </p>
       </div>
       <div className="filters">
@@ -195,7 +195,7 @@ export default function ProductPanel() {
       })}
       {count('no') > 0 && (
         <button className="btn small" onClick={() => setShowNo(!showNo)}>
-          {showNo ? 'Nascondi quelli che non entrano' : `Mostra anche i ${count('no')} che non entrano, con il motivo`}
+          {showNo ? 'Nascondi quelli che non ci stanno' : `Mostra anche i ${count('no')} che non ci stanno, con il motivo`}
         </button>
       )}
       <p className="disclosure">

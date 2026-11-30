@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, loadSaved } from './model/store';
 import { demoProject } from './data/demo-project';
 import { decodeProject } from './model/share';
+import { emptyProject } from './model/project';
 import EditorPage from './editor/EditorPage';
 import Home from './pages/Home';
 import ListPage from './pages/ListPage';
@@ -35,7 +36,10 @@ export default function App() {
     } else if (r === 'editor') {
       const saved = loadSaved();
       if (saved && st.project.id !== saved.id) st.load(saved);
-      else if (!saved) setStart(true);
+      else if (!saved) {
+        st.load(emptyProject('La mia casa'));
+        setStart(true);
+      }
     } else if (r.startsWith('progetto-')) {
       decodeProject(r.slice('progetto-'.length))
         .then((p) => st.load({ ...p, id: `shared-${p.id}` }))

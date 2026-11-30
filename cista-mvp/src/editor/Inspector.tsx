@@ -3,7 +3,9 @@ import { useStore } from '../model/store';
 import type { Fixture, Item, Opening, Project, Room, Wall } from '../model/types';
 import { defOf, CATALOG_LABEL } from '../model/furniture';
 import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
-import { roomArea, wallGeom } from '../model/project';
+import { roomArea, roomAt, wallGeom } from '../model/project';
+import { parseLength } from '../model/units';
+import { suggestionsFor } from '../data/roomTypes';
 import { fmtCm } from '../model/geometry';
 import { productById } from '../model/catalog';
 import { track } from '../model/analytics';
@@ -12,7 +14,7 @@ function Num({ label, value, onCommit, step = 1, full }: { label: string; value:
   const [s, setS] = useState(String(Math.round(value * 10) / 10).replace('.', ','));
   useEffect(() => setS(String(Math.round(value * 10) / 10).replace('.', ',')), [value]);
   const commit = () => {
-    const n = parseFloat(s.replace(',', '.'));
+    const n = parseLength(s.replace(/^-/, '')) * (s.trim().startsWith('-') ? -1 : 1);
     if (Number.isFinite(n) && Math.abs(n - value) > 0.01) onCommit(n);
     else setS(String(Math.round(value * 10) / 10).replace('.', ','));
   };
@@ -22,6 +24,49 @@ function Num({ label, value, onCommit, step = 1, full }: { label: string; value:
       {label}
       <input id={id} inputMode="decimal" value={s} step={step} onChange={(e) => setS(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
     </label>
+  );
+}
+
+/** misura presa in casa = bloccata: si sblocca solo confermando (come magicplan), così non si cambia per sbaglio */
+function MeasuredLock({ measured, onChange }: { measured: boolean; onChange: (m: boolean) => void }) {
+  const [ask, setAsk] = useState(false);
+  if (!measured) {
+    return (
+      <button className="btn small" onClick={() => onChange(true)} data-testid="lock-measure">
+        Segna come misurata in casa (la blocca)
+      </button>
+    );
+  }
+  return (
+    <div className="locked" data-testid="measure-locked">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z" fill="currentColor" />
+      </svg>
+      {ask ? (
+        <>
+          <span>Questa misura l’hai presa tu. La sblocco?</span>
+          <button
+            className="btn small"
+            onClick={() => {
+              onChange(false);
+              setAsk(false);
+            }}
+          >
+            Sì, sblocca
+          </button>
+          <button className="btn small" onClick={() => setAsk(false)}>
+            No
+          </button>
+        </>
+      ) : (
+        <>
+          <span>Misurata in casa: bloccata</span>
+          <button className="btn small" onClick={() => setAsk(true)}>
+            Sblocca
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -97,7 +142,7 @@ export default function Inspector() {
           <h3>{it.label ?? def.label}</h3>
           {prod && (
             <p className="note" style={{ marginTop: 4 }}>
-              {it.chosen ? 'Scelto' : 'In prova'}: {prod.retailer} · {prod.title}
+              {it.chosen ? 'In lista' : 'In prova'}: {prod.retailer} · {prod.title}
             </p>
           )}
         </div>
@@ -305,6 +350,19 @@ export default function Inspector() {
           <h3>{r.name}</h3>
           <p className="note">Le quote blu lungo i lati sono le misure interne, a filo dei muri finiti.{r.nodeIds ? ' Toccane una per scrivere la misura esatta.' : ''}</p>
         </div>
+        {!project.items.some((it) => roomAt(project, it)?.id === r.id) && (
+          <div className="callout suggest">
+            <b>Cosa ti serve qui?</b>
+            <span className="note">Scegli un mobile e fai clic nella stanza: vicino a un muro si aggancia da solo. Poi apri «Prodotti» per vedere quelli che ci stanno.</span>
+            <div className="chips">
+              {suggestionsFor(r.name).map((t) => (
+                <button key={t} className="btn small" onClick={() => useStore.getState().setTool('place', t)} data-testid={`suggest-${t}`}>
+                  + {defOf(t).label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="fields">
           <Txt label="Nome" value={r.name} onCommit={(s) => up({ name: s })} />
           <label className="field full">
@@ -334,11 +392,9 @@ export default function Inspector() {
           <h3>{d.label ?? `${fmtCm(Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y))} cm`}</h3>
           <p className="note">Le misure prese in casa si vedono in blu e prevalgono sul disegno; quelle stimate in grigio con «≈».</p>
         </div>
-        <label className="check">
-          <input type="checkbox" checked={d.measured} onChange={(e) => up({ measured: e.target.checked })} /> Misura presa in casa
-        </label>
+        <MeasuredLock measured={d.measured} onChange={(m) => up({ measured: m })} />
         <div className="fields">
-          <Txt label="Testo della quota (la misura reale)" value={d.label ?? ''} onCommit={(s) => up({ label: s || undefined })} />
+          {!d.measured && <Txt label="Testo della quota (la misura reale)" value={d.label ?? ''} onCommit={(s) => up({ label: s || undefined })} />}
           <Num label="Scostamento dalla linea (cm)" value={d.offset} onCommit={(n) => up({ offset: n })} />
         </div>
         {actions}

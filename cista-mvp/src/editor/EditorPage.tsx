@@ -9,6 +9,7 @@ import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { exportPng, exportSvg } from './exportPlan';
 import { encodeProject } from '../model/share';
 import ProDialog from './ProDialog';
+import { HelpDialog, PhoneNote, SaveStatus, VersionsDialog } from './EditorChrome';
 
 const View3D = lazy(() => import('./View3D'));
 
@@ -30,23 +31,25 @@ const ICON: Record<string, JSX.Element> = {
   calibrate: <path d="M3 3h7v2H5v5H3zM14 3h7v7h-2V5h-5zM3 14h2v5h5v2H3zM19 14h2v7h-7v-2h5z" />,
 };
 
-const TOOLS: [Tool, string][] = [
-  ['select', 'Seleziona e sposta (trascina il vuoto per spostare la vista)'],
-  ['wall', 'Muri a catena: clic per ogni vertice, digita la lunghezza e Invio, Esc per finire'],
-  ['room', 'Stanza rettangolare: trascina da un angolo all’altro'],
-  ['door', 'Porta a battente'],
+/** strumenti: id, descrizione, scorciatoia a una lettera (come Floorplanner: si cambia strumento senza muovere il mouse) */
+const TOOLS: [Tool, string, string?][] = [
+  ['select', 'Seleziona e sposta (trascina il vuoto per spostare la vista)', 'V'],
+  ['wall', 'Muri a catena: clic per ogni vertice, digita la lunghezza e Invio, Esc per finire', 'M'],
+  ['room', 'Stanza rettangolare: trascina da un angolo all’altro', 'S'],
+  ['door', 'Porta a battente', 'P'],
   ['sliding', 'Porta scorrevole'],
   ['gap', 'Varco senza porta'],
-  ['window', 'Finestra'],
+  ['window', 'Finestra', 'F'],
   ['window-fixed', 'Finestra fissa'],
-  ['pillar', 'Pilastro'],
-  ['radiator', 'Termosifone'],
+  ['pillar', 'Pilastro', 'C'],
+  ['radiator', 'Termosifone', 'T'],
   ['outlet', 'Presa'],
-  ['obstacle', 'Ostacolo in alto (condizionatore, pensile, mensola)'],
-  ['closet', 'Armadio a muro'],
-  ['measure', 'Metro: due clic per misurare e fissare una quota'],
+  ['obstacle', 'Ostacolo in alto (condizionatore, pensile, mensola)', 'O'],
+  ['closet', 'Armadio a muro', 'A'],
+  ['measure', 'Metro: due clic per misurare e fissare una quota', 'Q'],
   ['calibrate', 'Calibra la scala dell’immagine di sfondo'],
 ];
+const KEYS = Object.fromEntries(TOOLS.filter((t) => t[2]).map(([id, , k]) => [k!.toLowerCase(), id])) as Record<string, Tool>;
 
 const HINT: Partial<Record<Tool, string>> = {
   select: 'Clic per selezionare, trascina per spostare. Rotella o pizzico per lo zoom. Canc elimina, R ruota.',
@@ -71,6 +74,8 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
   const { setTool, set, undo, redo, apply, select } = useStore.getState();
   const [shareMsg, setShareMsg] = useState('');
   const [pro, setPro] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [versions, setVersions] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,6 +99,15 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
         select(null);
       } else if (e.key.toLowerCase() === 'r' && s && !e.ctrlKey && !e.metaKey && useStore.getState().tool === 'select') {
         apply((p) => rotateSel(p, s, e.shiftKey ? 15 : 90));
+      } else if (e.key === '?') {
+        setHelp((h) => !h);
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && !document.querySelector('[data-chain="1"]') && useStore.getState().cam !== 'walk') {
+        const k = e.key.toLowerCase();
+        if (k === 'b') {
+          apply((p) => (p.background ? { ...p, background: { ...p.background, visible: !p.background.visible } } : p), false);
+        } else if (KEYS[k] && k !== 'r') {
+          setTool(KEYS[k]);
+        }
       } else if (s?.kind === 'item' && e.key.startsWith('Arrow') && useStore.getState().cam !== 'walk') {
         const k = e.shiftKey ? 10 : 1;
         const d = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] }[e.key]!;
@@ -103,7 +117,7 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [apply, redo, select, undo]);
+  }, [apply, redo, select, setTool, undo]);
 
   useEffect(() => {
     if (sel && panel === 'library') set({ panel: 'inspector' });
@@ -124,10 +138,18 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
   return (
     <div className="editor">
       <div className="tools" role="toolbar" aria-label="Strumenti">
-        {TOOLS.map(([id, label], i) => (
+        {TOOLS.map(([id, label, key], i) => (
           <span key={id} style={{ display: 'contents' }}>
             {(i === 3 || i === 8 || i === 13) && <span className="sep" />}
-            <button className="tool" title={label} aria-label={label} aria-pressed={tool === id} onClick={() => setTool(id)} data-testid={`tool-${id}`}>
+            <button
+              className="tool"
+              title={key ? `${label} · tasto ${key}` : label}
+              aria-label={label}
+              aria-keyshortcuts={key}
+              aria-pressed={tool === id}
+              onClick={() => setTool(id)}
+              data-testid={`tool-${id}`}
+            >
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 {ICON[id]}
               </svg>
@@ -144,47 +166,75 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
               </button>
             ))}
           </div>
-          {view !== '2d' && (
-            <div className="seg" role="group" aria-label="Camera">
-              {(['orbit', 'top', 'walk'] as const).map((m) => (
-                <button key={m} aria-pressed={cam === m} onClick={() => set({ cam: m })}>
-                  {m === 'orbit' ? 'Panoramica' : m === 'top' ? 'Dall’alto' : 'Cammina'}
-                </button>
-              ))}
+          <details className="menu">
+            <summary className="btn small">Mostra ▾</summary>
+            <div className="menu-list" role="menu">
+              <label className="menu-check">
+                <input type="checkbox" checked={zones} onChange={() => set({ showZones: !zones })} /> Zone d’uso (ante, cassetti, passaggi)
+              </label>
+              <label className="menu-check">
+                <input type="checkbox" checked={low} onChange={() => set({ lowWalls: !low })} /> Pareti basse nel 3D
+              </label>
+              {project.background && (
+                <label className="menu-check">
+                  <input
+                    type="checkbox"
+                    checked={project.background.visible}
+                    onChange={() => apply((p) => (p.background ? { ...p, background: { ...p.background, visible: !p.background.visible } } : p), false)}
+                  />{' '}
+                  Planimetria di sfondo (B)
+                </label>
+              )}
             </div>
-          )}
-          <button className="btn small" aria-pressed={low} onClick={() => set({ lowWalls: !low })}>
-            Pareti basse
+          </details>
+          <span className="sep-v" />
+          <button className="btn small" onClick={undo} disabled={!past.length} title="Annulla (Ctrl+Z)" aria-label="Annulla">
+            ↶
           </button>
-          <button className="btn small" aria-pressed={zones} onClick={() => set({ showZones: !zones })}>
-            Zone d’uso
+          <button className="btn small" onClick={redo} disabled={!future.length} title="Ripeti (Ctrl+Maiusc+Z)" aria-label="Ripeti">
+            ↷
           </button>
-          <button className="btn small" onClick={undo} disabled={!past.length} title="Annulla (Ctrl+Z)">
-            ↶ Annulla
-          </button>
-          <button className="btn small" onClick={redo} disabled={!future.length} title="Ripeti (Ctrl+Maiusc+Z)">
-            ↷ Ripeti
-          </button>
-          <button className="btn small" onClick={() => exportSvg(project)}>
-            Planimetria SVG
-          </button>
-          <button className="btn small" onClick={() => exportPng(project)}>
-            PNG
-          </button>
+          <span className="grow" />
+          <SaveStatus readOnly={!!readOnlyHint} onVersions={() => setVersions(true)} />
           <button className="btn small" onClick={share}>
             Condividi
           </button>
-          <button className="btn small" onClick={() => setPro(true)}>
-            Assistente Pro
+          <details className="menu">
+            <summary className="btn small">Esporta ▾</summary>
+            <div className="menu-list" role="menu" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>
+              <button role="menuitem" onClick={() => exportSvg(project)}>
+                Planimetria SVG
+              </button>
+              <button role="menuitem" onClick={() => exportPng(project)}>
+                Planimetria PNG
+              </button>
+              <button role="menuitem" onClick={() => setPro(true)}>
+                Assistente Pro (in arrivo)
+              </button>
+            </div>
+          </details>
+          <button className="btn small" onClick={() => setHelp(true)} title="Scorciatoie da tastiera (?)" aria-label="Scorciatoie da tastiera">
+            ?
           </button>
-          <span className="hint">{shareMsg || (readOnlyHint ? 'Progetto condiviso: le modifiche restano solo in questa pagina.' : HINT[tool] ?? '')}</span>
         </div>
+        <p className="hint" role="status">
+          {shareMsg || (readOnlyHint ? 'Progetto condiviso: le modifiche restano solo in questa pagina.' : HINT[tool] ?? '')}
+        </p>
         <div className={`views ${view === 'split' ? 'split' : ''}`}>
           {view !== '3d' && <Plan2D fitKey={project.id} />}
           {view !== '2d' && (
-            <Suspense fallback={<div className="three" />}>
-              <View3D />
-            </Suspense>
+            <div className="pane3d">
+              <Suspense fallback={<div className="three" />}>
+                <View3D />
+              </Suspense>
+              <div className="seg cam-seg" role="group" aria-label="Camera">
+                {(['orbit', 'top', 'walk'] as const).map((m) => (
+                  <button key={m} aria-pressed={cam === m} onClick={() => set({ cam: m })}>
+                    {m === 'orbit' ? 'Panoramica' : m === 'top' ? 'Dall’alto' : 'Cammina'}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -211,6 +261,9 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
         </div>
       </aside>
       {pro && <ProDialog onClose={() => setPro(false)} />}
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {versions && <VersionsDialog onClose={() => setVersions(false)} />}
+      <PhoneNote />
     </div>
   );
 }

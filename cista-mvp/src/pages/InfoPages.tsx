@@ -11,7 +11,7 @@ export function HowItWorks() {
       <p>32 mobili parametrici con le loro zone d’uso: lo spazio per aprire le ante, per estrarre i cassetti, per aprire il divano letto, per arretrare la sedia. Il 3D si aggiorna mentre lavori; puoi guardare dall’alto o camminare dentro casa.</p>
       <h2>3. Prodotti reali che ci stanno</h2>
       <p>
-        Selezioni un mobile e apri «Prodotti»: CiSta calcola lo spazio disponibile lungo la parete, fino alla fine della parete o al prossimo ostacolo, e controlla per ogni prodotto larghezza, profondità, altezza, passaggi, aperture e ostacoli in alto. Ogni prodotto ha un’etichetta (ci sta, con riserva, non entra) e il motivo in centimetri. «Prova nel 3D» lo mette al posto del mobile; «Scegli» lo aggiunge alla lista acquisti.
+        Selezioni un mobile e apri «Prodotti»: CiSta calcola lo spazio disponibile lungo la parete, fino alla fine della parete o al prossimo ostacolo, e controlla per ogni prodotto larghezza, profondità, altezza, passaggi, aperture e ostacoli in alto. Ogni prodotto ha un’etichetta (ci sta, ci sta con riserva, non ci sta) e il motivo in centimetri. «Prova nel 3D» lo mette al posto del mobile; «Aggiungi alla lista» lo mette nella lista acquisti.
       </p>
       <h2>Tutto nel tuo browser</h2>
       <p>Planimetria, 3D e verifica della compatibilità girano sul tuo dispositivo, senza intelligenza artificiale: per questo il servizio è gratuito. Il progetto si salva in questo browser; puoi esportarlo o condividerlo con un link.</p>

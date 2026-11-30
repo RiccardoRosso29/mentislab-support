@@ -4,6 +4,7 @@
  */
 export type EventName =
   | 'project_created'
+  | 'project_started'
   | 'wall_drawn'
   | 'room_closed'
   | 'item_placed'

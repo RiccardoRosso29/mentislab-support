@@ -49,7 +49,7 @@ const check = (name, ok, detail = '') => {
     await first.locator('[data-testid="try-3d"]').click();
     await first.locator('[data-testid="choose"]').click();
     const chosen = await page.evaluate(() => JSON.parse(localStorage.getItem('cista:events') || '[]').filter((e) => e.name === 'product_chosen').length);
-    check('«Scegli» registra la scelta', chosen >= 1, title);
+    check('«Aggiungi alla lista» registra la scelta', chosen >= 1, title);
 
     // 4. lista acquisti
     await page.goto(BASE + '#lista');
@@ -66,7 +66,8 @@ const check = (name, ok, detail = '') => {
     // 6. editor: nuova stanza trascinando, area calcolata, quota modificata
     await page.evaluate(() => localStorage.removeItem('cista:project'));
     await page.goto(BASE + '#editor');
-    await page.getByText('Disegna da zero').click();
+    await page.getByText('Disegna i muri a mano').click();
+    await page.keyboard.press('s'); // scorciatoia: stanza rettangolare
     const plan = page.locator('[data-testid="plan"]');
     const box = await plan.boundingBox();
     await page.mouse.move(box.x + 200, box.y + 150);
@@ -94,7 +95,8 @@ const check = (name, ok, detail = '') => {
     check('Cambiando la quota il muro si sposta e la stanza resta rettangolare', spans.includes(350), `interno ${spans.join(' × ')} cm`);
 
     // 7. esportazione della planimetria quotata
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Planimetria SVG' }).click()]);
+    await page.locator('details.menu > summary').click();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Planimetria SVG' }).click()]);
     check('Esporta la planimetria quotata in SVG', /planimetria\.svg$/.test(dl.suggestedFilename()), dl.suggestedFilename());
 
     // 8. pagina «per misura»

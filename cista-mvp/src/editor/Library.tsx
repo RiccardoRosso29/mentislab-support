@@ -106,7 +106,7 @@ export default function Library() {
             <input type="range" min={0.1} max={1} step={0.05} value={project.background.opacity} onChange={(e) => apply((p) => ({ ...p, background: p.background && { ...p.background, opacity: Number(e.target.value) } }), false)} />
           </label>
         )}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onImage(e.target.files[0])} />
+        <input id="bg-file" ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onImage(e.target.files[0])} />
       </div>
       <div>
         <p className="eyebrow">Progetto</p>
