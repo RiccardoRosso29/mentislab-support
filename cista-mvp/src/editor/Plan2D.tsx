@@ -191,7 +191,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     }
     if (tool === 'place' && placeType) {
       const it = newItem(placeType, w.x, w.y, 0);
-      apply((p) => addItem(p, it));
+      // un clic dentro la stanza basta: letti, armadi e divani si appoggiano al muro più vicino (entro 1,5 m)
+      apply((p) => addItem(p, it, 150));
       select({ kind: 'item', id: it.id });
       track('item_placed', { type: placeType });
       setTool('select');

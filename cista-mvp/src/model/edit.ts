@@ -50,8 +50,11 @@ export function addFixtureAt(p: Project, kind: string, pt: Vec): { p: Project; i
   return { p: { ...p, fixtures: [...p.fixtures, f] }, id: f.id };
 }
 
-export function addItem(p: Project, it: Item): Project {
-  const s = snapToWall(p, it, 30);
+/** mobili che stanno al centro della stanza: tutti gli altri, posati vicino a un muro, ci si appoggiano */
+const FREESTANDING = new Set(['coffee-table', 'dining-table', 'chair', 'stool', 'office-chair', 'armchair', 'rug', 'plant', 'floor-lamp']);
+
+export function addItem(p: Project, it: Item, reach = 30): Project {
+  const s = snapToWall(p, it, FREESTANDING.has(it.type) ? 30 : reach);
   return { ...p, items: [...p.items, s ?? it] };
 }
 

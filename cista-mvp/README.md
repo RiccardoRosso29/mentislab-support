@@ -20,7 +20,9 @@ npm run build && npm run e2e   # test end-to-end con Playwright
 
 Il catalogo è `data/seed-products.json`, generato da `npm run seed` a partire da:
 
-- `data/sources/*.json` — prodotti raccolti a mano nella sessione di progettazione (IKEA, Leroy Merlin, Amazon);
+- `data/sources/it-products-2026-11.json` — 160 prodotti italiani (IKEA Italia, Leroy Merlin Italia, Amazon.it) da pagine pubbliche
+  e risultati di ricerca: le misure di Leroy Merlin e Amazon sono lette dai risultati di ricerca e restano «da verificare»;
+- `data/sources/session-products-2026-10.json` — prodotti spagnoli raccolti durante il rilievo (IKEA, Leroy Merlin, Amazon.es);
 - `data/imported/*.json` — prodotti dai feed ufficiali (non versionati).
 
 Non si fa scraping: i dati arrivano da feed di affiliazione o da file curati a mano.
@@ -35,6 +37,8 @@ Non si fa scraping: i dati arrivano da feed di affiliazione o da file curati a m
 | `npm run seed` | unisce tutto nel catalogo del sito | — |
 
 Le misure con fiducia < 0,8 compaiono nella pagina `#revisione`, dove si correggono a mano.
+
+Il mercato (Italia di default, Spagna selezionabile nel piè di pagina) decide quali schede si vedono, in base al dominio del negozio.
 
 ## Variabili d'ambiente
 
@@ -54,4 +58,5 @@ un unico file HTML in `dist-artifact/` per l'anteprima.
 - L'integrazione con la Creators API di Amazon è predisposta ma non implementata finché l'account non ha accesso.
 - Le analisi sono salvate nel browser e, se configurato, inviate a `VITE_ANALYTICS_URL` (nessun servizio di terze parti).
 
-Documenti di progetto in `docs/` (matrice concorrenti, checklist di parità, differenziatori, ADR).
+Documenti di progetto in `docs/`: identità di marca (`brand.md`), scouting di usabilità (`ux-scouting.md`), matrice concorrenti,
+checklist di parità, differenziatori, ADR.

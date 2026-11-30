@@ -55,22 +55,33 @@ const PATCH: Record<string, Partial<Product>> = {
 
 const FETCHED: Record<string, string> = { IKEA: '2026-10-29', 'Leroy Merlin': '2026-10-29', Amazon: '2026-11-08' };
 
-const src = JSON.parse(fs.readFileSync(path.resolve('data/sources/session-products-2026-10.json'), 'utf8')) as Record<string, Raw[]>;
+// fonti: catalogo spagnolo del rilievo (ottobre 2026) e catalogo italiano (novembre 2026, solo pagine pubbliche e risultati di ricerca)
+const SOURCES: { file: string; market: 'es' | 'it' }[] = [
+  { file: 'data/sources/session-products-2026-10.json', market: 'es' },
+  { file: 'data/sources/it-products-2026-11.json', market: 'it' },
+];
 const out = new Map<string, Product>();
 const skuOf = (r: Raw) =>
   r.id.replace(/^(lm|az)-/, '') ||
   r.url.match(/(\d{8})(?:\.html|\/?$)/)?.[1] ||
   r.id;
 
-for (const [slot, list] of Object.entries(src)) {
+for (const { file, market } of SOURCES) {
+ if (!fs.existsSync(path.resolve(file))) continue;
+ const src = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')) as Record<string, Raw[]>;
+ for (const [slot, list] of Object.entries(src)) {
   const category = CATEGORY[slot];
   if (!category) continue;
   for (const r of list) {
-    const id = r.brand === 'IKEA' ? `ikea-${r.id}` : r.id;
+    const id = r.brand === 'IKEA' ? (market === 'it' ? `ikea-it-${r.id}` : `ikea-${r.id}`) : r.id;
     if (out.has(id)) continue;
     const parsed = parseDims(`${r.dims}`);
     let { w, d, h } = parsed;
     let confidence = parsed.confidence;
+    // misure lette solo da titoli e riassunti dei risultati di ricerca, o segnalate come incerte: da verificare
+    if (market === 'it' && (r.brand !== 'IKEA' || /verificar|incert|da controllare/i.test(r.note))) confidence = Math.min(confidence, 0.7);
+    // altezze date come intervallo (sedie regolabili): vale la più alta, che è quella che deve passare
+    const range = /h\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/.exec(r.dims);
     // letti: l'ingombro reale (testiera compresa) è nella nota «Ingombro 197 × 156 cm»
     const ing = r.note.match(/Ingombro (?:circa )?(\d+(?:[.,]\d+)?) × (\d+(?:[.,]\d+)?)/);
     if (category === 'bed' && ing) {
@@ -78,7 +89,8 @@ for (const [slot, list] of Object.entries(src)) {
       w = parseFloat(ing[2].replace(',', '.'));
       confidence = Math.max(confidence, 0.85);
     }
-    const openDepth = category === 'sofa-bed' ? parseOpenDepth(r.note) : null;
+    if (range) h = parseFloat(range[2].replace(',', '.'));
+    const openDepth = category === 'sofa-bed' ? parseOpenDepth(`${r.dims} ${r.note}`) : null;
     const ref = r.note.match(/(?:Ref\.|ASIN)\s*([A-Z0-9]+)/)?.[1];
     const p: Product = {
       id,
@@ -95,16 +107,17 @@ for (const [slot, list] of Object.entries(src)) {
       price: r.price,
       currency: 'EUR',
       url: r.url,
-      fetchedAt: FETCHED[r.brand] ?? '2026-10-29',
+      fetchedAt: (r as Raw & { seen?: string }).seen ?? FETCHED[r.brand] ?? '2026-10-29',
       dimsSource: 'manual',
       dimsConfidence: Math.round(confidence * 100) / 100,
       dimsText: r.dims,
       rating: r.rating,
       ratingCount: r.nrat,
     };
-    Object.assign(p, PATCH[r.id] ?? {});
+    if (market === 'es') Object.assign(p, PATCH[r.id] ?? {});
     out.set(id, p);
   }
+ }
 }
 
 // prodotti importati dai feed (npm run import:awin / import:csv / import:amazon)

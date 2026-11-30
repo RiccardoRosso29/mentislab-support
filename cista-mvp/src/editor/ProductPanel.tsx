@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../model/store';
 import { defOf, CATALOG_LABEL } from '../model/furniture';
 import { evaluateFit, type FitResult } from '../model/compat';
-import { affiliateUrl, eur, fmtDate, hostOf, isAffiliate, productsFor } from '../model/catalog';
+import { affiliateUrl, eur, fmtDate, isAffiliate, productsFor } from '../model/catalog';
 import { fmtCm } from '../model/geometry';
 import { track } from '../model/analytics';
 import type { FitStatus, Item, Product } from '../model/types';
@@ -52,7 +52,7 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
         <span className="price">
           {p.pack ? `${eur(p.price)} per ${p.pack}` : eur(p.price)}
           <br />
-          <small>{p.price != null ? `rilevato il ${fmtDate(p.fetchedAt)}, può cambiare` : 'il negozio non lo indica nei dati'}</small>
+          <small>{p.price != null ? `rilevato il ${fmtDate(p.fetchedAt)}, può cambiare` : 'non lo abbiamo: guardalo sul sito'}</small>
         </span>
         <a
           className="btn small"
@@ -61,7 +61,7 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
           rel={`noopener ${isAffiliate(p) ? 'sponsored nofollow' : ''}`.trim()}
           onClick={() => track('outbound_click', { retailer: p.retailer, category: p.category, status: fit?.status ?? null, price: p.price, product: p.id })}
         >
-          Vedi su {hostOf(p.url)} ↗
+          Vedi su {p.retailer} ↗
         </a>
       </div>
       {(onTry || onChoose) && (

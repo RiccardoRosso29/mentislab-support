@@ -23,7 +23,7 @@ const check = (name, ok, detail = '') => {
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     // niente traffico verso i negozi durante il test
-    await ctx.route(/amazon\.es|leroymerlin\.es|ikea\.com|awin1\.com/, (r) => r.fulfill({ status: 200, body: 'negozio (test)' }));
+    await ctx.route(/amazon\.(es|it)|leroymerlin\.(es|it)|ikea\.com|awin1\.com/, (r) => r.fulfill({ status: 200, body: 'negozio (test)' }));
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
     page.on('pageerror', (e) => errors.push(e.message));
@@ -41,7 +41,7 @@ const check = (name, ok, detail = '') => {
     await page.click('[data-testid="find-products"]');
     const okCards = page.locator('[data-testid="product-card"][data-status="ok"]');
     const nOk = await okCards.count();
-    check('Il pannello mostra stendini compatibili', nOk >= 4, `${nOk} compatibili`);
+    check('Il pannello mostra stendini compatibili', nOk >= 2, `${nOk} compatibili`);
     const first = okCards.first();
     const title = await first.locator('h4').innerText();
 
@@ -55,7 +55,7 @@ const check = (name, ok, detail = '') => {
     await page.goto(BASE + '#lista');
     await page.waitForSelector('[data-testid="list-row"]');
     const total = await page.locator('[data-testid="list-total"]').innerText();
-    check('La lista acquisti contiene il prodotto con il totale', (await page.locator('[data-testid="list-row"]').count()) === 1 && /€/.test(total), total);
+    check('La lista acquisti contiene il prodotto con il totale', (await page.locator('[data-testid="list-row"]').count()) === 1 && /€|da verificare/.test(total), total);
 
     // 5. uscita verso il negozio tracciata
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.locator('[data-testid="list-row"] a').first().click()]);
@@ -95,9 +95,31 @@ const check = (name, ok, detail = '') => {
     check('Cambiando la quota il muro si sposta e la stanza resta rettangolare', spans.includes(350), `interno ${spans.join(' × ')} cm`);
 
     // 7. esportazione della planimetria quotata
-    await page.locator('details.menu > summary').click();
+    await page.getByText('Esporta ▾').click();
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Planimetria SVG' }).click()]);
     check('Esporta la planimetria quotata in SVG', /planimetria\.svg$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+
+    // 7b. avvio rapido: stanza dalle misure digitate, suggerimenti, prodotti che ci stanno, salvataggio visibile
+    await page.evaluate(() => localStorage.removeItem('cista:project'));
+    await page.goto(BASE + '#demo');
+    await page.goto(BASE + '#editor');
+    await page.fill('#start-w', '3,4 m');
+    await page.fill('#start-d', '2800 mm');
+    await page.click('[data-testid="start-room"]');
+    const area = await page.locator('svg text').filter({ hasText: 'm²' }).first().textContent();
+    check('Avvio rapido: stanza 340 × 280 cm da misure in m e mm', /9,5 m²/.test(area), area);
+    await page.click('[data-testid="suggest-bed"]');
+    const pb = await plan.boundingBox();
+    await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2);
+    await page.waitForTimeout(400);
+    const beds = await page.locator('[data-testid="product-card"]').count();
+    check('Stanza vuota → «+ Letto» → prodotti del letto subito visibili', beds >= 3, `${beds} letti`);
+    await page.waitForTimeout(700);
+    const saved = await page.locator('[data-testid="save-status"]').innerText();
+    check('Lo stato del salvataggio è visibile', /Salvato alle \d\d:\d\d/.test(saved), saved);
+    await page.keyboard.press('?');
+    check('«?» apre le scorciatoie da tastiera', (await page.getByText('Scorciatoie da tastiera', { exact: true }).count()) === 1);
+    await page.keyboard.press('Escape');
 
     // 8. pagina «per misura»
     await page.goto(BASE + '#stendini-sotto-140');

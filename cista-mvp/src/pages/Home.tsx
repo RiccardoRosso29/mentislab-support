@@ -3,13 +3,16 @@ import { demoProject } from '../data/demo-project';
 import { evaluateFit } from '../model/compat';
 import { productById } from '../model/catalog';
 import { ProductCard } from '../editor/ProductPanel';
+import { getMarket, MARKETS } from '../model/market';
 
 /** pagina iniziale: un esempio vero (lo stendino della demo) calcolato al momento */
 export default function Home() {
   const example = useMemo(() => {
     const p = demoProject();
     const slot = p.items.find((i) => i.type === 'drying-rack')!;
-    return ['az-gimi-modular3', 'lm-leifheit-420', 'lm-torre-70']
+    // un esempio per mercato: gli stessi stendini sui negozi italiani o spagnoli
+    const ids = getMarket() === 'es' ? ['az-gimi-modular3', 'lm-leifheit-420', 'lm-torre-70'] : ['az-it-b008ow48bi', 'lm-it-89892905', 'ikea-it-80512153'];
+    return ids
       .map((id) => productById(id)!)
       .filter(Boolean)
       .map((prod) => ({ prod, fit: evaluateFit(p, slot, prod) }));
@@ -18,10 +21,10 @@ export default function Home() {
     <div className="page-in">
       <section className="hero">
         <div style={{ display: 'grid', gap: 14 }}>
-          <span className="eyebrow">Planimetria · 3D · prodotti reali</span>
-          <h1>Arreda casa solo con mobili che ci stanno davvero</h1>
+          <span className="eyebrow">Planimetria · 3D · {MARKETS[getMarket()].stores.join(' · ')}</span>
+          <h1>Mobili che ci stanno. Al centimetro.</h1>
           <p className="lead">
-            Disegni la casa con le misure vere, la vedi in 3D, e per ogni mobile CiSta ti propone solo prodotti reali di più negozi che entrano in quello spazio. Controlla anche passaggi, ante che si aprono, termosifoni e ostacoli in alto, e ti dice il motivo in centimetri.
+            Disegni la casa con le misure vere e la vedi in 3D. Per ogni mobile CiSta ti mostra i prodotti reali di IKEA, Leroy Merlin e Amazon che entrano davvero in quello spazio, controllando anche passaggi, ante, termosifoni e ostacoli in alto. Quando un prodotto non ci sta, ti dice di quanti centimetri.
           </p>
           <div className="cta">
             <a className="btn primary" href="#demo" data-testid="cta-demo">
@@ -31,7 +34,7 @@ export default function Home() {
               Disegna la tua casa
             </a>
           </div>
-          <p className="note">Gratis, senza registrazione. Il progetto resta nel tuo browser.</p>
+          <p className="note">Gratis, senza registrazione. Il progetto resta nel tuo browser. Prima le misure, poi il carrello.</p>
         </div>
         <div className="hero-sheet" aria-label="Esempio reale">
           <span className="eyebrow">Esempio dalla demo · stendino in lavanderia, spazio 99 × 80 cm sotto un motore del condizionatore a 144 cm</span>

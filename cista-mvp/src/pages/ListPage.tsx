@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
-import { affiliateUrl, eur, fmtDate, hostOf, isAffiliate, productById } from '../model/catalog';
+import { affiliateUrl, eur, fmtDate, isAffiliate, productById } from '../model/catalog';
 import { roomAt } from '../model/project';
 import { defOf } from '../model/furniture';
 import { track } from '../model/analytics';
@@ -37,7 +37,7 @@ export default function ListPage() {
     const text = [
       `Lista acquisti · ${project.name}`,
       ...list.map((r) => `- ${r.label} (${[...r.rooms].join(', ')}): ${r.p.retailer} ${r.p.title}, ${dimsText(r.p)}, ${r.qty > 1 ? `${r.qty} pz, ` : ''}${eur(r.p.price != null ? r.p.price * units(r) : null)} — ${r.p.url}`),
-      `Totale indicativo: ${eur(total)}`,
+      `Totale indicativo: ${total > 0 ? eur(total) : 'da verificare'}${missing ? ` (${missing} senza prezzo)` : ''}`,
       'Fatta con CiSta: mobili che ci stanno, al centimetro.',
     ].join('\n');
     try {
@@ -100,7 +100,7 @@ export default function ListPage() {
                         rel={`noopener ${isAffiliate(r.p) ? 'sponsored nofollow' : ''}`.trim()}
                         onClick={() => track('outbound_click', { retailer: r.p.retailer, category: r.p.category, status: 'chosen', price: r.p.price, product: r.p.id })}
                       >
-                        {hostOf(r.p.url)} ↗
+                        {r.p.retailer} ↗
                       </a>
                     </td>
                   </tr>
@@ -112,7 +112,7 @@ export default function ListPage() {
             {stores.map((x) => (
               <div key={x.st} className="total-store">
                 <span className="retailer">{x.st}</span>
-                <b>{eur(x.sum)}</b>
+                <b>{x.sum > 0 ? eur(x.sum) : 'da verificare'}</b>
                 <span className="note">
                   {x.n} {x.n > 1 ? 'prodotti' : 'prodotto'}
                 </span>
@@ -120,8 +120,13 @@ export default function ListPage() {
             ))}
             <div className="total-store all">
               <span className="retailer">Totale indicativo</span>
-              <b data-testid="list-total">{eur(total)}</b>
-              {missing > 0 && <span className="note">+ {missing} senza prezzo nei dati del negozio</span>}
+              <b data-testid="list-total">{total > 0 ? eur(total) : 'da verificare'}</b>
+              {missing > 0 && (
+                <span className="note">
+                  {total > 0 ? '+ ' : ''}
+                  {missing} {missing > 1 ? 'prodotti' : 'prodotto'} senza prezzo nei nostri dati: guardalo sul sito del negozio
+                </span>
+              )}
             </div>
           </div>
           <div className="row">
