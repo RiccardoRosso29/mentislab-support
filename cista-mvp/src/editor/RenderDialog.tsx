@@ -13,6 +13,7 @@ export function RenderDialog({ src, name, onClose }: { src: string; name: string
     <div className="modal-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal wide render-modal" role="dialog" aria-label="Render" data-testid="render-dialog">
         <img src={src} alt={`Render di ${name}`} />
+        <p className="note">Sul telefono: tieni premuta l’immagine e scegli «Salva in Foto».</p>
         <div className="row">
           {canShare && (
             <button
