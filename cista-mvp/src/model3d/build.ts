@@ -12,7 +12,8 @@ export type Piece = {
   d: number;
   h: number;
   mat: MaterialKey;
-  shape: 'box' | 'rbox' | 'cyl' | 'taper';
+  /** cushion: imbottito, spigoli morbidi e facce bombate (ingombro identico alla scatola) */
+  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion';
   /** raggio dello smusso (rbox) */
   r?: number;
   /** cilindri: rapporto raggio in alto / in basso */
@@ -192,7 +193,7 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   if (ch) {
     const cx = ch.side === 'left' ? -w / 2 + ch.w / 2 : w / 2 - ch.w / 2;
     out.push(rbox(cx, -d / 2 + (d - 0.01) / 2, baseZ, ch.w, d - 0.01, baseTop - baseZ, body, 2));
-    out.push(rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, ch.w - 3, d - s.backD - 1.5, cushT, front, 5));
+    out.push({ ...rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, ch.w - 3, d - s.backD - 1.5, cushT, front, 5), shape: 'cushion' });
   }
   // cuscini di seduta
   const seatX0 = -w / 2 + armL;
@@ -201,13 +202,13 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   const cwid = seatW / Math.max(1, s.seatCushions);
   const seatD = mainD - s.backD;
   for (let k = 0; k < s.seatCushions; k++) {
-    out.push(rbox(sx0 + cwid * (k + 0.5), -d / 2 + s.backD + seatD / 2, baseTop, cwid - 0.8, seatD - 1, cushT, front, 5));
+    out.push({ ...rbox(sx0 + cwid * (k + 0.5), -d / 2 + s.backD + seatD / 2, baseTop, cwid - 0.8, seatD - 1, cushT, front, 5), shape: 'cushion' });
   }
   // cuscini dello schienale: appoggiati davanti allo schienale, sopra la seduta
   const bw = (w - armL - armR) / Math.max(1, s.backCushions);
   const bD = 16;
   for (let k = 0; k < s.backCushions; k++) {
-    out.push(rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 - 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 6));
+    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 - 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 6), shape: 'cushion' });
   }
   // gambe
   if (legH > 0) {
@@ -302,11 +303,11 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
     const mw = Math.min(s.mattressW, iw);
     const ml = Math.min(s.mattressL, L);
     const top = s.deckZ + s.mattressH;
-    out.push(rbox(0, -(L - ml) / 2, s.deckZ, mw, ml, s.mattressH, 'materasso', 4));
+    out.push({ ...rbox(0, -(L - ml) / 2, s.deckZ, mw, ml, s.mattressH, 'materasso', 4), shape: 'cushion' });
     const two = mw > 120;
     const pw = two ? mw / 2 - 8 : mw - 16;
     const py = -L / 2 + 18;
-    for (const x of two ? [-mw / 4, mw / 4] : [0]) out.push(rbox(x, py, top, pw, 30, 11, 'biancheria', 5));
+    for (const x of two ? [-mw / 4, mw / 4] : [0]) out.push({ ...rbox(x, py, top, pw, 30, 11, 'biancheria', 5), shape: 'cushion' });
     out.push(rbox(0, -L / 2 + (L - ml) / 2 + 48 + (ml - 50) / 2 - (L - ml) / 2, top, mw, ml - 50, 4, 'biancheria', 2));
   }
   return out;

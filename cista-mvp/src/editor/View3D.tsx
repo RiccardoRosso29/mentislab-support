@@ -2,60 +2,19 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { Fixture, Item, Project, Room } from '../model/types';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Fixture, Item, Project } from '../model/types';
 import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
 import { labelPoint } from '../model/geometry';
-import { dragItemTo } from '../model/edit';
+import { snapDrag } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
+import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
 
 const M = 0.01; // cm → m
 
-const FLOOR_COL: Record<Room['floor'], string> = {
-  parquet: '#b9875e',
-  gres: '#9b9792',
-  'tiles-warm': '#d38a3c',
-  'tiles-light': '#dfe3e5',
-  concrete: '#b7b2aa',
-};
-
-function floorTexture(kind: Room['floor']) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  const base = FLOOR_COL[kind];
-  g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  if (kind === 'parquet') {
-    for (let r = 0; r < 8; r++) {
-      let x = -rnd() * 128;
-      while (x < 256) {
-        g.fillStyle = `hsla(25 40% ${38 + rnd() * 14}% / .55)`;
-        g.fillRect(x, r * 32, 128, 32);
-        g.fillStyle = 'rgba(40,20,8,.35)';
-        g.fillRect(x, r * 32, 1.5, 32);
-        x += 128;
-      }
-      g.fillStyle = 'rgba(40,20,8,.3)';
-      g.fillRect(0, r * 32, 256, 1.2);
-    }
-  } else if (kind !== 'concrete') {
-    const n = kind === 'tiles-light' ? 4 : 2;
-    g.fillStyle = 'rgba(255,255,255,.55)';
-    for (let i = 0; i <= n; i++) {
-      g.fillRect((i * 256) / n - 1.5, 0, 3, 256);
-      g.fillRect(0, (i * 256) / n - 1.5, 256, 3);
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 const MATS: Record<Exclude<Part['mat'], 'main' | 'cushion'>, THREE.MeshStandardMaterialParameters> = {
   wood: { color: '#b98f5d', roughness: 0.6 },
@@ -71,11 +30,85 @@ const MATS: Record<Exclude<Part['mat'], 'main' | 'cushion'>, THREE.MeshStandardM
 
 function partMaterial(p: Part, color: string) {
   if (p.mat === 'main') return { color, roughness: 0.75 };
-  if (p.mat === 'cushion') return { color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.15), roughness: 0.95 };
+  // tessuto: il «sheen» dà il velo chiaro radente dei tessuti veri
+  if (p.mat === 'cushion') return { color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.15), roughness: 0.95, sheen: 0.7, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff') };
   return MATS[p.mat];
 }
 
-function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
+/** lucchetto disegnato su una texture, per i mobili bloccati (niente emoji) */
+let lockTex: THREE.CanvasTexture | null = null;
+function lockTexture() {
+  if (lockTex) return lockTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#121416';
+  g.beginPath();
+  g.roundRect(8, 8, 112, 112, 10);
+  g.fill();
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 10;
+  g.beginPath();
+  g.arc(64, 54, 20, Math.PI, 0);
+  g.lineTo(84, 66);
+  g.moveTo(44, 66);
+  g.lineTo(44, 54);
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.fillRect(34, 62, 60, 42);
+  lockTex = new THREE.CanvasTexture(c);
+  lockTex.colorSpace = THREE.SRGBColorSpace;
+  return lockTex;
+}
+
+/** pedana sotto il mobile selezionato: gialla se si può spostare, grigia col lucchetto se è bloccato */
+function SelectionPad({ w, d, h, locked, lifted }: { w: number; d: number; h: number; locked: boolean; lifted: boolean }) {
+  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(w * M + 0.02, h * M + 0.02, d * M + 0.02)), [w, d, h]);
+  // pedana più larga del mobile di 15 cm per lato, con il bordo inchiostro: si vede anche sotto un letto
+  const pw = w * M + 0.3;
+  const pd = d * M + 0.3;
+  const rim = useMemo(() => {
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-pw / 2, 0, -pd / 2),
+      new THREE.Vector3(pw / 2, 0, -pd / 2),
+      new THREE.Vector3(pw / 2, 0, pd / 2),
+      new THREE.Vector3(-pw / 2, 0, pd / 2),
+    ]);
+    return g;
+  }, [pw, pd]);
+  const y0 = 0.006 - (lifted ? 0.04 : 0);
+  return (
+    <group userData={{ overlay: true }}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y0, 0]} userData={{ overlay: true }}>
+        <planeGeometry args={[pw, pd]} />
+        <meshBasicMaterial color={locked ? '#9a9c9e' : '#ffcd1c'} transparent opacity={lifted ? 0.9 : 0.7} depthWrite={false} />
+      </mesh>
+      <lineLoop geometry={rim} position={[0, y0 + 0.002, 0]} userData={{ overlay: true }}>
+        <lineBasicMaterial color="#121416" />
+      </lineLoop>
+      <lineSegments geometry={edges} position={[0, (h / 2) * M, 0]} userData={{ overlay: true }}>
+        <lineBasicMaterial color={locked ? '#6b6e72' : lifted ? '#e0a800' : '#121416'} />
+      </lineSegments>
+      {locked && (
+        <sprite position={[0, h * M + 0.25, 0]} scale={[0.32, 0.32, 1]} userData={{ overlay: true }}>
+          <spriteMaterial map={lockTexture()} depthTest={false} />
+        </sprite>
+      )}
+    </group>
+  );
+}
+
+/** contorno giallo sul mobile (o armadio) a cui ci si sta agganciando */
+function SnapGlow({ w, d, h }: { w: number; d: number; h: number }) {
+  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(w * M + 0.03, h * M + 0.03, d * M + 0.03)), [w, d, h]);
+  return (
+    <lineSegments geometry={edges} position={[0, (h / 2) * M, 0]} userData={{ overlay: true }}>
+      <lineBasicMaterial color="#e0a800" />
+    </lineSegments>
+  );
+}
+
+function ItemMesh({ it, selected, lifted, snapped }: { it: Item; selected: boolean; lifted: boolean; snapped: boolean }) {
   const def = defOf(it.type);
   const real = modelFor(it.productId);
   const parts = useMemo(() => (real ? [] : def.parts(it)), [it, def, real]);
@@ -83,8 +116,8 @@ function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
   const { select, set } = useStore.getState();
   return (
     <group
-      userData={{ itemId: it.fixed ? undefined : it.id }}
-      position={[it.x * M, (it.z ?? 0) * M, it.y * M]}
+      userData={{ itemId: it.id, locked: !!it.fixed }}
+      position={[it.x * M, (it.z ?? 0) * M + (lifted ? 0.04 : 0), it.y * M]}
       rotation={[0, (-it.rot * Math.PI) / 180, 0]}
       onClick={(e) => {
         e.stopPropagation();
@@ -95,28 +128,35 @@ function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
       {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
       {parts.map((p, i) => (
         <mesh key={i} position={[p.x * M, (p.z + p.h / 2) * M, p.y * M]} castShadow receiveShadow>
-          {p.shape === 'cyl' ? <cylinderGeometry args={[(p.w / 2) * M, (p.w / 2) * M, p.h * M, 24]} /> : <boxGeometry args={[p.w * M, p.h * M, p.d * M]} />}
-          <meshStandardMaterial {...partMaterial(p, color)} />
+          {p.shape === 'cyl' ? <cylinderGeometry args={[(p.w / 2) * M, (p.w / 2) * M, p.h * M, 32]} /> : <BevelBox w={p.w} h={p.h} d={p.d} />}
+          <meshPhysicalMaterial {...partMaterial(p, color)} />
         </mesh>
       ))}
-      {selected && (
-        <lineSegments position={[0, (it.h / 2) * M, 0]}>
-          <edgesGeometry args={[new THREE.BoxGeometry(it.w * M + 0.02, it.h * M + 0.02, it.d * M + 0.02)]} />
-          <lineBasicMaterial color="#121416" />
-        </lineSegments>
-      )}
+      {selected && <SelectionPad w={it.w} d={it.d} h={it.h} locked={!!it.fixed} lifted={lifted} />}
+      {snapped && !selected && <SnapGlow w={it.w} d={it.d} h={it.h} />}
     </group>
   );
 }
 
-function FixtureMesh({ f, low }: { f: Fixture; low: boolean }) {
+/** scatola con gli spigoli smussati di 4 mm: la luce li prende e il mobile smette di sembrare un blocco */
+function BevelBox({ w, h, d }: { w: number; h: number; d: number }) {
+  const geo = useMemo(() => {
+    const r = Math.min(0.4, w / 4, h / 4, d / 4);
+    return r < 0.15 ? new THREE.BoxGeometry(w * M, h * M, d * M) : new RoundedBoxGeometry(w * M, h * M, d * M, 2, r * M);
+  }, [w, h, d]);
+  return <primitive object={geo} attach="geometry" />;
+}
+
+function FixtureMesh({ f, low, snapped }: { f: Fixture; low: boolean; snapped?: boolean }) {
   const z1 = low ? Math.min(f.z1, 110) : f.z1;
   if (f.z0 >= z1 || f.kind === 'outlet') {
     if (f.kind !== 'outlet') return null;
   }
   const col =
-    f.kind === 'radiator' ? '#f4f4f2' : f.kind === 'kitchen' ? '#b4c21c' : f.kind === 'pillar' ? '#f3f2ef' : f.kind === 'outlet' ? '#ffffff' : f.kind === 'closet' ? '#f5f5f2' : '#e7e8e6';
+    f.kind === 'radiator' ? '#f4f4f2' : f.kind === 'kitchen' ? '#eceae4' : f.kind === 'pillar' ? '#f3f2ef' : f.kind === 'outlet' ? '#ffffff' : f.kind === 'closet' ? '#f5f5f2' : '#e7e8e6';
   const h = Math.max(1, z1 - f.z0);
+  // ante: 60 cm in cucina, 50 cm negli armadi
+  const doors = Math.max(1, Math.round(f.w / (f.kind === 'kitchen' ? 60 : 50)));
   return (
     <group position={[f.x * M, 0, f.y * M]} rotation={[0, (-f.rot * Math.PI) / 180, 0]}>
       <mesh position={[0, (f.z0 + h / 2) * M, 0]} castShadow receiveShadow>
@@ -126,16 +166,17 @@ function FixtureMesh({ f, low }: { f: Fixture; low: boolean }) {
       {f.kind === 'kitchen' && !low && (
         <mesh position={[0, (f.z1 + 2) * M, 0]} receiveShadow>
           <boxGeometry args={[f.w * M, 0.04, f.d * M + 0.02]} />
-          <meshStandardMaterial color="#f4f3ef" roughness={0.3} />
+          <meshStandardMaterial color="#cfc9bd" roughness={0.28} />
         </mesh>
       )}
-      {f.kind === 'closet' &&
-        Array.from({ length: Math.max(1, Math.round(f.w / 50)) - 1 }, (_, k) => (
-          <mesh key={k} position={[(-f.w / 2 + ((k + 1) * f.w) / Math.max(1, Math.round(f.w / 50))) * M, (h / 2) * M, (f.d / 2 + 0.3) * M]}>
+      {(f.kind === 'closet' || f.kind === 'kitchen') &&
+        Array.from({ length: doors - 1 }, (_, k) => (
+          <mesh key={k} position={[(-f.w / 2 + ((k + 1) * f.w) / doors) * M, (f.z0 + h / 2) * M, (f.d / 2 + 0.3) * M]}>
             <boxGeometry args={[0.004, h * M * 0.98, 0.004]} />
             <meshStandardMaterial color="#9aa0a4" />
           </mesh>
         ))}
+      {snapped && <SnapGlow w={f.w} d={Math.max(f.d, 1)} h={h + f.z0} />}
     </group>
   );
 }
@@ -143,8 +184,9 @@ function FixtureMesh({ f, low }: { f: Fixture; low: boolean }) {
 function Walls({ p, low }: { p: Project; low: boolean }) {
   const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f3f2ef', roughness: 0.9 }), []);
   const frameMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b3035', roughness: 0.5 }), []);
-  const glassMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d8e8f0', transparent: true, opacity: 0.25, roughness: 0 }), []);
+  const glassMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#eef5f8', transparent: true, opacity: 0.22, roughness: 0.02, metalness: 0, ior: 1.5, reflectivity: 0.5 }), []);
   const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.5 }), []);
+  const skirtMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.35 }), []);
   const cut = (h: number) => (low ? Math.min(h, 110) : h);
   return (
     <group>
@@ -164,6 +206,8 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
         return (
           <group key={w.id}>
             {solidSpans(p, w).map((s, i) => box(s.s0, s.s1, 0, w.height, wallMat, w.thickness, `s${i}`))}
+            {/* battiscopa da 8 cm su entrambe le facce */}
+            {solidSpans(p, w).map((s, i) => box(s.s0, s.s1, 0, 8, skirtMat, w.thickness + 2.4, `b${i}`))}
             {openingsOf(p, w.id).map((o) => {
               const s0 = o.offset - o.width / 2;
               const s1 = o.offset + o.width / 2;
@@ -204,10 +248,6 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
 }
 
 function Floors({ p }: { p: Project }) {
-  const tex = useMemo(() => {
-    const kinds: Room['floor'][] = ['parquet', 'gres', 'tiles-warm', 'tiles-light', 'concrete'];
-    return Object.fromEntries(kinds.map((k) => [k, floorTexture(k)])) as unknown as Record<Room['floor'], THREE.Texture>;
-  }, []);
   return (
     <group>
       {p.rooms.map((r) => {
@@ -215,14 +255,15 @@ function Floors({ p }: { p: Project }) {
         if (poly.length < 3) return null;
         const shape = new THREE.Shape(poly.map((q) => new THREE.Vector2(q.x * M, q.y * M)));
         const geo = new THREE.ShapeGeometry(shape);
-        // UV in metri: una ripetizione della texture ogni 1,6 m (parquet) o 0,9 m (piastrelle)
-        const rep = r.floor === 'parquet' ? 1.6 : 0.9;
+        // UV in metri veri: le doghe e le piastrelle hanno le loro misure reali
+        const rep = FLOOR_REPEAT_M[r.floor];
         const pos = geo.attributes.position;
         const uv = geo.attributes.uv;
         for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / rep, pos.getY(i) / rep);
+        const maps = floorMaps(r.floor);
         return (
           <mesh key={r.id} geometry={geo} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
-            <meshStandardMaterial map={tex[r.floor]} roughness={0.7} side={THREE.DoubleSide} />
+            <meshStandardMaterial map={maps.map} roughnessMap={maps.roughnessMap} roughness={FLOOR_ROUGH[r.floor] * 1.6} side={THREE.DoubleSide} />
           </mesh>
         );
       })}
@@ -292,66 +333,128 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
     if (import.meta.env.DEV) (window as unknown as { __cista3d: unknown }).__cista3d = { camera, gl };
   }, [camera, gl]);
 
-  // trascinare i mobili nel 3D: col dito o col mouse sul mobile si sposta lui, sul vuoto si gira la vista
+  /*
+   * spostare i mobili nel 3D senza toglierti la vista:
+   * - tocco breve su un mobile = lo selezioni (pedana gialla: si può spostare; grigia col lucchetto: è bloccato)
+   * - trascini un mobile GIÀ selezionato = lo sposti
+   * - tieni premuto 0,35 s su un mobile qualsiasi = lo sollevi e lo sposti
+   * - trascini altrove (o un mobile non selezionato senza aspettare) = giri la stanza
+   */
   useEffect(() => {
     if (cam === 'walk') return;
     const host = gl.domElement.parentElement;
     if (!host) return;
     const ray = new THREE.Raycaster();
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    let dragging: { pid: number; id: string; start: THREE.Vector3; orig: { x: number; y: number }; moved: boolean } | null = null;
-    const toFloor = (e: PointerEvent) => {
+    type G = { pid: number; id: string; px: { x: number; y: number }; start: THREE.Vector3; orig: { x: number; y: number }; mode: 'wait' | 'drag'; moved: boolean; timer?: number };
+    let g: G | null = null;
+    const pointers = new Set<number>();
+    const cast = (e: PointerEvent) => {
       const r = gl.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
       return ray;
     };
-    const down = (e: PointerEvent) => {
-      if (dragging || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      const rc = toFloor(e);
-      const hits = rc.intersectObjects(scene.children, true);
-      for (const h of hits) {
+    const hitItem = (e: PointerEvent) => {
+      const rc = cast(e);
+      for (const h of rc.intersectObjects(scene.children, true)) {
         let o: THREE.Object3D | null = h.object;
-        while (o && !o.userData.itemId) o = o.parent;
-        if (!o) continue;
-        const id = o.userData.itemId as string;
-        const it = useStore.getState().project.items.find((i) => i.id === id);
-        const pt = rc.ray.intersectPlane(floor, new THREE.Vector3());
-        if (!it || !pt) return;
-        e.stopPropagation();
-        e.preventDefault();
-        useStore.getState().select({ kind: 'item', id });
-        dragging = { pid: e.pointerId, id, start: pt, orig: { x: it.x, y: it.y }, moved: false };
-        if (ctl.current) ctl.current.enabled = false;
-        host.setPointerCapture?.(e.pointerId);
-        invalidate();
+        let overlay = false;
+        while (o && !o.userData.itemId) {
+          if (o.userData.overlay) overlay = true;
+          o = o.parent;
+        }
+        if (!o) {
+          if (overlay) continue;
+          return null; // il primo oggetto colpito è un muro o il pavimento
+        }
+        return { id: o.userData.itemId as string, locked: !!o.userData.locked, pt: rc.ray.intersectPlane(floor, new THREE.Vector3()) };
+      }
+      return null;
+    };
+    const startDrag = (cur: G) => {
+      cur.mode = 'drag';
+      if (ctl.current) ctl.current.enabled = false;
+      const st = useStore.getState();
+      st.select({ kind: 'item', id: cur.id });
+      st.set({ lift: { id: cur.id, snapTo: [], wall: false } });
+      navigator.vibrate?.(12);
+      invalidate();
+    };
+    const stop = () => {
+      if (!g) return;
+      clearTimeout(g.timer);
+      const wasDrag = g.mode === 'drag';
+      g = null;
+      if (ctl.current) ctl.current.enabled = true;
+      if (wasDrag) useStore.getState().set({ lift: null });
+      invalidate();
+    };
+    const down = (e: PointerEvent) => {
+      pointers.add(e.pointerId);
+      if (pointers.size > 1) return stop(); // due dita: zoom/rotazione, mai spostamento
+      if (g || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const h = hitItem(e);
+      if (!h || !h.pt) return;
+      const st = useStore.getState();
+      const it = st.project.items.find((i) => i.id === h.id);
+      if (!it) return;
+      const selected = st.sel?.kind === 'item' && st.sel.id === h.id;
+      g = { pid: e.pointerId, id: h.id, px: { x: e.clientX, y: e.clientY }, start: h.pt, orig: { x: it.x, y: it.y }, mode: 'wait', moved: false };
+      if (h.locked) {
+        g = null; // bloccato: il tocco lo seleziona soltanto (onClick) e la vista gira come al solito
         return;
       }
+      if (selected) {
+        // già in modifica: il dito lo prende subito, la vista resta ferma
+        e.stopPropagation();
+        e.preventDefault();
+        host.setPointerCapture?.(e.pointerId);
+        startDrag(g);
+        return;
+      }
+      const cur = g;
+      cur.timer = window.setTimeout(() => g === cur && cur.mode === 'wait' && startDrag(cur), 350);
     };
     const move = (e: PointerEvent) => {
-      if (!dragging || e.pointerId !== dragging.pid) return;
-      const pt = toFloor(e).ray.intersectPlane(floor, new THREE.Vector3());
-      if (!pt) return;
-      const dx = (pt.x - dragging.start.x) / M;
-      const dy = (pt.z - dragging.start.z) / M;
-      if (!dragging.moved && Math.hypot(dx, dy) < 2) return;
-      const st = useStore.getState();
-      if (!dragging.moved) {
-        st.checkpoint();
-        dragging.moved = true;
+      if (!g || e.pointerId !== g.pid) return;
+      if (g.mode === 'wait') {
+        // si è mosso prima della pressione lunga: voleva girare la stanza
+        if (Math.hypot(e.clientX - g.px.x, e.clientY - g.px.y) > 8) {
+          clearTimeout(g.timer);
+          g = null;
+        }
+        return;
       }
-      const d = dragging;
+      const pt = cast(e).ray.intersectPlane(floor, new THREE.Vector3());
+      if (!pt) return;
+      const dx = (pt.x - g.start.x) / M;
+      const dy = (pt.z - g.start.z) / M;
+      if (!g.moved && Math.hypot(dx, dy) < 2) return;
+      const st = useStore.getState();
+      if (!g.moved) {
+        st.checkpoint();
+        g.moved = true;
+      }
+      const d = g;
+      let snap: ReturnType<typeof snapDrag> | null = null;
       st.apply((p) => {
         const it = p.items.find((i) => i.id === d.id);
         if (!it) return p;
-        const next = dragItemTo(p, it, d.orig.x + dx, d.orig.y + dy, e.shiftKey);
+        snap = snapDrag(p, it, d.orig.x + dx, d.orig.y + dy, e.shiftKey);
+        const next = snap.item;
         return { ...p, items: p.items.map((i) => (i.id === d.id ? next : i)) };
       }, false);
+      const sn = snap as ReturnType<typeof snapDrag> | null;
+      if (sn) {
+        const prev = st.lift;
+        if (!prev || prev.wall !== sn.wall || prev.snapTo.join() !== sn.to.join()) st.set({ lift: { id: d.id, snapTo: sn.to, wall: sn.wall } });
+      }
       invalidate();
     };
     const up = (e: PointerEvent) => {
-      if (!dragging || e.pointerId !== dragging.pid) return;
-      dragging = null;
-      if (ctl.current) ctl.current.enabled = true;
+      pointers.delete(e.pointerId);
+      if (!g || e.pointerId !== g.pid) return;
+      stop();
     };
     host.addEventListener('pointerdown', down, { capture: true });
     addEventListener('pointermove', move);
@@ -362,7 +465,7 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
-      if (ctl.current) ctl.current.enabled = true;
+      stop();
     };
   }, [cam, gl, camera, scene, invalidate]);
 
@@ -438,8 +541,10 @@ function insidePoly(pt: { x: number; y: number }, poly: { x: number; y: number }
 export default function View3D() {
   const project = useStore((s) => s.project);
   const sel = useStore((s) => s.sel);
-  const low = useStore((s) => s.lowWalls);
   const cam = useStore((s) => s.cam);
+  // camminando dentro casa le pareti sono sempre intere: si vede la stanza come dal vero
+  const low = useStore((s) => s.lowWalls) && cam !== 'walk';
+  const lift = useStore((s) => s.lift);
   const { center, span } = useMemo(() => {
     const xs = project.nodes.map((n) => n.x);
     const ys = project.nodes.map((n) => n.y);
@@ -460,10 +565,10 @@ export default function View3D() {
         <Floors p={project} />
         <Walls p={project} low={low} />
         {project.fixtures.map((f) => (
-          <FixtureMesh key={f.id} f={f} low={low} />
+          <FixtureMesh key={f.id} f={f} low={low} snapped={!!lift?.snapTo.includes(f.id)} />
         ))}
         {project.items.map((it) => (
-          <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} />
+          <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} />
         ))}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, -0.01, center.z]} receiveShadow>
           <planeGeometry args={[60, 60]} />

@@ -47,6 +47,30 @@ export function RenderCapture() {
   useEffect(() => {
     const on = (e: Event) => {
       const req = (e as CustomEvent<RenderRequest>).detail;
+      req.onStart();
+      if (req.quality === 'photo') {
+        const phone = Math.min(screen.width, screen.height) < 600;
+        import('./pathtrace')
+          .then(({ pathTrace }) =>
+            pathTrace(gl, scene, camera, size, {
+              width: Math.min(req.width ?? 2048, phone ? 1600 : 2400),
+              samples: phone ? 96 : 220,
+              maxMs: phone ? 75000 : 90000,
+              onProgress: req.onProgress,
+              // solo per le prove automatiche (GPU emulata): meno campioni
+              ...(window as unknown as { __cistaPT?: object }).__cistaPT,
+            }),
+          )
+          .then(req.onDone, (err) => {
+            // GPU senza i requisiti del path tracing: si ripiega sul render veloce
+            console.warn('path tracing non disponibile', err);
+            fast(req);
+          });
+        return;
+      }
+      fast(req);
+    };
+    const fast = (req: RenderRequest) => {
       const prevPR = gl.getPixelRatio();
       // quote, selezioni e linee d'aiuto non vanno nel render
       const hidden: THREE.Object3D[] = [];

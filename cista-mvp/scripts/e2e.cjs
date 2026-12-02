@@ -139,6 +139,12 @@ const check = (name, ok, detail = '') => {
     // 10. app sul telefono: nuovo progetto, stanza, prodotti veri con modello 3D, render
     const m = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     m.on('pageerror', (e) => errors.push(e.message));
+    // il render fotorealistico vero gira, ma con pochissimi campioni: qui la GPU è emulata
+    await m.addInitScript(() => {
+      window.__cistaPT = { samples: 2, width: 300, maxMs: 60000 };
+    });
+    const ptWarn = [];
+    m.on('console', (msg) => /path tracing non disponibile/.test(msg.text()) && ptWarn.push(msg.text()));
     await m.goto(BASE + '#app');
     await m.evaluate(() => localStorage.removeItem('cista:project'));
     await m.reload();
@@ -158,11 +164,15 @@ const check = (name, ok, detail = '') => {
     const warn = await m.locator('.m-warn').count();
     check('Telefono: il terzo mobile trova un posto libero (nessuna sovrapposizione)', warn === 0);
     check('Telefono: la barra del mobile selezionato mostra il prodotto', /LAGKAPTEN/.test(await m.locator('[data-testid=m-selbar]').innerText()));
+    check('Telefono: il mobile selezionato dice che si può spostare', /Trascinalo/.test(await m.locator('[data-testid=m-move]').innerText()));
+    await m.click('[data-testid=m-lock]');
+    check('Telefono: «Blocca» lo blocca e lo dice', /Bloccato/.test(await m.locator('[data-testid=m-move]').innerText()));
+    await m.click('[data-testid=m-lock]');
     await m.click('[data-testid=m-3d]');
     await m.waitForTimeout(1500);
     await m.click('[data-testid=m-render]');
-    const rendered = await m.waitForSelector('[data-testid=render-dialog] img', { timeout: 40000 }).then(() => true, () => false);
-    check('Telefono: il render della stanza si crea', rendered);
+    const rendered = await m.waitForSelector('[data-testid=render-dialog] img', { timeout: 120000 }).then(() => true, () => false);
+    check('Telefono: il render fotorealistico (path tracing) della stanza si crea', rendered && ptWarn.length === 0, ptWarn.join(' '));
     await m.close();
 
     // 11. laboratorio modelli: il modello ha le misure del sito

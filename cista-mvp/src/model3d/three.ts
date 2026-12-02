@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildPieces, type Dims, type Piece } from './build';
 import type { MaterialKey, ModelSpec } from './spec';
@@ -102,7 +103,16 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
   const hit = matCache.get(ck);
   if (hit) return hit;
   const map = look.tex ? texture(look.tex, color) : null;
-  const m = new THREE.MeshStandardMaterial({ color: map ? '#ffffff' : color, roughness: look.rough, metalness: look.metal ?? 0 });
+  const fabric = look.tex === 'fabric' || key === 'materasso' || key === 'biancheria';
+  // laccati e laminati lucidi: un velo trasparente sopra (clearcoat) come la vernice vera; tessuti: sheen
+  const glossy = !fabric && !look.metal && look.rough < 0.4;
+  const m = new THREE.MeshPhysicalMaterial({
+    color: map ? '#ffffff' : color,
+    roughness: look.rough,
+    metalness: look.metal ?? 0,
+    ...(fabric ? { sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.2) } : {}),
+    ...(glossy ? { clearcoat: 0.4, clearcoatRoughness: 0.25 } : {}),
+  });
   if (map) m.map = map;
   matCache.set(ck, m);
   return m;
@@ -137,6 +147,52 @@ function scaleBoxUV(geo: THREE.BufferGeometry, p: Piece, rep: number) {
   uv.needsUpdate = true;
 }
 
+/**
+ * Cuscino: scatola a spigoli molto morbidi con le facce bombate come un'imbottitura vera.
+ * La forma di partenza è più piccola, così il rigonfiamento arriva esattamente alle misure dichiarate.
+ */
+function cushionGeometry(w: number, h: number, d: number, r: number, uvRep: number): THREE.BufferGeometry {
+  const k = 0.16; // quanto si gonfia la faccia, in proporzione
+  // si gonfia lungo lo spessore (l'asse più corto) e un poco sugli altri due
+  const ax = [w, h, d];
+  const thin = ax.indexOf(Math.min(...ax));
+  const kk = [0, 1, 2].map((i) => (i === thin ? k : k * 0.25));
+  const base = ax.map((a, i) => a / (1 + kk[i]));
+  const rad = Math.min(r * 1.6, Math.min(...base) * 0.45);
+  let g: THREE.BufferGeometry = new RoundedBoxGeometry(base[0], base[1], base[2], 6, rad);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const half = base.map((a) => a / 2);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = [v.x / half[0], v.y / half[1], v.z / half[2]];
+    const out = [0, 1, 2].map((a) => {
+      const o1 = n[(a + 1) % 3];
+      const o2 = n[(a + 2) % 3];
+      const crown = Math.max(0, 1 - o1 * o1) * Math.max(0, 1 - o2 * o2);
+      return 1 + kk[a] * crown;
+    });
+    pos.setXYZ(i, v.x * out[0], v.y * out[1], v.z * out[2]);
+  }
+  g.computeVertexNormals();
+  // UV proiettate dalla direzione dominante della normale, in centimetri reali (per la trama del tessuto)
+  const nor = g.attributes.normal as THREE.BufferAttribute;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const ax2 = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
+    const dom = ax2.indexOf(Math.max(...ax2));
+    const p3 = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const [a, b] = dom === 0 ? [2, 1] : dom === 1 ? [0, 2] : [0, 1];
+    uv[i * 2] = p3[a] / uvRep;
+    uv[i * 2 + 1] = p3[b] / uvRep;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 function geometryFor(p: Piece): THREE.BufferGeometry {
   const w = Math.max(p.w, 0.05) * M;
   const h = Math.max(p.h, 0.05) * M;
@@ -147,6 +203,7 @@ function geometryFor(p: Piece): THREE.BufferGeometry {
     const r = (Math.min(p.w, p.d) / 2) * M;
     return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, h, 24);
   }
+  if (p.shape === 'cushion') return cushionGeometry(w, h, d, Math.max(0.001, (p.r ?? 4) * M), rep * M);
   if (p.shape === 'rbox') {
     const g = new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, (p.r ?? 1) * M));
     scaleBoxUV(g, p, rep);

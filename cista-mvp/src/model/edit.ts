@@ -225,42 +225,108 @@ export function addItemFree(p: Project, it: Item, poly: Vec[]): Project {
   return first;
 }
 
-/** ingombro allineato agli assi di un mobile ruotato di un multiplo di 90° */
-function axisBox(i: Item) {
-  const r = ((i.rot % 180) + 180) % 180;
-  const w = r === 90 ? i.d : i.w;
-  const d = r === 90 ? i.w : i.d;
-  return { x0: i.x - w / 2, x1: i.x + w / 2, y0: i.y - d / 2, y1: i.y + d / 2 };
-}
+/** esito di un aggancio: il mobile spostato e a cosa si è agganciato (per evidenziarlo mentre lo trascini) */
+export type Snap = { item: Item; wall: boolean; to: string[] };
+
+const SNAP_KINDS = new Set(['item', 'fixture', 'pillar', 'radiator']);
 
 /**
- * Aggancio ai mobili vicini: se un fianco arriva entro `tol` cm dal fianco di un altro mobile, lo accosta.
- * `axis` limita lo spostamento (quando il mobile è già agganciato a un muro scorre solo lungo il muro).
+ * Aggancio ai mobili e agli elementi fissi vicini (armadi a muro, cucina, pilastri…), nel riferimento del mobile:
+ * - fianco a fianco: se un fianco arriva entro `tol` cm da quello di un vicino (o ci entra un po' dentro) lo accosta;
+ * - poi allinea schienale o fronte a quelli del vicino a cui si è accostato;
+ * - davanti/dietro: accosta il fronte allo schienale di un altro (solo se il mobile non è già contro un muro).
+ * Funziona con qualsiasi rotazione, purché i due mobili siano paralleli o a 90°.
  */
-export function snapToItems(p: Project, it: Item, tol = 8, axis: 'x' | 'y' | 'both' = 'both'): Item {
-  if (it.rot % 90 !== 0) return it;
-  const a = axisBox(it);
-  let bx: number | null = null;
-  let by: number | null = null;
-  for (const o of p.items) {
-    if (o.id === it.id || o.rot % 90 !== 0 || o.type === 'rug' || (o.z ?? 0) > 0 || (it.z ?? 0) > 0) continue;
-    const b = axisBox(o);
-    if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1 && axis !== 'y') {
-      for (const dx of [b.x0 - a.x1, b.x1 - a.x0]) if (Math.abs(dx) <= tol && (bx === null || Math.abs(dx) < Math.abs(bx))) bx = dx;
-    }
-    if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && axis !== 'x') {
-      for (const dy of [b.y0 - a.y1, b.y1 - a.y0]) if (Math.abs(dy) <= tol && (by === null || Math.abs(dy) < Math.abs(by))) by = dy;
+export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onWall?: boolean } = {}): Snap {
+  const tol = opts.tol ?? 15;
+  const th = (it.rot * Math.PI) / 180;
+  const u = { x: Math.cos(th), y: Math.sin(th) };
+  const vv = { x: -Math.sin(th), y: Math.cos(th) };
+  const hw = it.w / 2;
+  const hd = it.d / 2;
+  const z0 = it.z ?? 0;
+  type N = { id: string; cu: number; cv: number; ow: number; od: number };
+  const ns: N[] = [];
+  if (it.type !== 'rug') {
+    for (const o of collectObstacles(p, { exclude: [it.id] })) {
+      if (!o.hard || !SNAP_KINDS.has(o.kind)) continue;
+      if (Math.min(o.z1, z0 + it.h) - Math.max(o.z0, z0) <= 1) continue;
+      const src = p.items.find((x) => x.id === o.sourceId);
+      if (src && (src.type === 'rug' || companions(it, src))) continue;
+      const rel = (((o.obb.rot - it.rot) % 180) + 180) % 180;
+      const par = rel < 2 || rel > 178;
+      const perp = Math.abs(rel - 90) < 2;
+      if (!par && !perp) continue;
+      const dx = o.obb.cx - it.x;
+      const dy = o.obb.cy - it.y;
+      ns.push({
+        id: o.sourceId,
+        cu: dx * u.x + dy * u.y,
+        cv: dx * vv.x + dy * vv.y,
+        ow: (par ? o.obb.w : o.obb.d) / 2,
+        od: (par ? o.obb.d : o.obb.w) / 2,
+      });
     }
   }
-  return bx === null && by === null ? it : { ...it, x: it.x + (bx ?? 0), y: it.y + (by ?? 0) };
+  const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+  // 1) fianco a fianco (lungo u)
+  let su: { d: number; n: N } | null = null;
+  for (const n of ns) {
+    if (overlap(-hd, hd, n.cv - n.od, n.cv + n.od) <= 2) continue;
+    for (const d of [n.cu - n.ow - hw, n.cu + n.ow + hw]) {
+      // vale se è vicino, o se il mobile è entrato nel vicino meno di metà della sua larghezza
+      const inside = overlap(-hw, hw, n.cu - n.ow, n.cu + n.ow) > 0;
+      const lim = inside ? Math.max(tol, Math.min(hw, n.ow)) : tol;
+      if (Math.abs(d) <= lim && (!su || Math.abs(d) < Math.abs(su.d))) su = { d, n };
+    }
+  }
+  // 2) davanti/dietro (lungo v), solo lontano dai muri
+  let sv: { d: number; n: N } | null = null;
+  if (!opts.onWall) {
+    const du = su?.d ?? 0;
+    for (const n of ns) {
+      if (overlap(-hw + du, hw + du, n.cu - n.ow, n.cu + n.ow) <= 2) continue;
+      for (const d of [n.cv - n.od - hd, n.cv + n.od + hd]) {
+        const inside = overlap(-hd, hd, n.cv - n.od, n.cv + n.od) > 0;
+        const lim = inside ? Math.max(tol, Math.min(hd, n.od)) : tol;
+        if (Math.abs(d) <= lim && (!sv || Math.abs(d) < Math.abs(sv.d))) sv = { d, n };
+      }
+    }
+  }
+  // 3) allineamento: accostato di fianco → stesso schienale o stesso fronte (o centrato)
+  let dv = sv?.d ?? 0;
+  if (su && !sv && !opts.onWall) {
+    const n = su.n;
+    const cands = [n.cv - n.od + hd, n.cv + n.od - hd, n.cv];
+    const best = cands.reduce((b, c) => (Math.abs(c) < Math.abs(b) ? c : b));
+    if (Math.abs(best) <= tol) dv = best;
+  }
+  let du = su?.d ?? 0;
+  if (sv && !su) {
+    const n = sv.n;
+    const cands = [n.cu - n.ow + hw, n.cu + n.ow - hw, n.cu];
+    const best = cands.reduce((b, c) => (Math.abs(c) < Math.abs(b) ? c : b));
+    if (Math.abs(best) <= tol) du = best;
+  }
+  const to = [...new Set([su?.n.id, sv?.n.id].filter((x): x is string => !!x))];
+  if (!du && !dv) return { item: it, wall: !!opts.onWall, to };
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return { item: { ...it, x: r(it.x + u.x * du + vv.x * dv), y: r(it.y + u.y * du + vv.y * dv) }, wall: !!opts.onWall, to };
 }
 
-/** posizione durante il trascinamento: aggancio al muro, poi ai mobili vicini lungo quel muro */
-export function dragItemTo(p: Project, it: Item, x: number, y: number, free = false): Item {
+/** compatibilità: solo il mobile agganciato */
+export function snapToItems(p: Project, it: Item, tol = 15): Item {
+  return snapToNeighbours(p, it, { tol }).item;
+}
+
+/** posizione durante il trascinamento: aggancio al muro (si gira verso la stanza), poi ai vicini */
+export function snapDrag(p: Project, it: Item, x: number, y: number, free = false): Snap {
   const moved = { ...it, x, y };
-  if (free) return moved;
+  if (free) return { item: moved, wall: false, to: [] };
   const walled = snapToWall(p, moved, 18);
-  if (!walled) return snapToItems(p, moved);
-  const along = ((walled.rot % 180) + 180) % 180 === 0 ? 'x' : 'y';
-  return snapToItems(p, walled, 8, walled.rot % 90 === 0 ? along : 'both');
+  return snapToNeighbours(p, walled ?? moved, { onWall: !!walled });
+}
+
+export function dragItemTo(p: Project, it: Item, x: number, y: number, free = false): Item {
+  return snapDrag(p, it, x, y, free).item;
 }

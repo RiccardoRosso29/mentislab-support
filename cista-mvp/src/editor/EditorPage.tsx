@@ -52,7 +52,7 @@ const TOOLS: [Tool, string, string?][] = [
 const KEYS = Object.fromEntries(TOOLS.filter((t) => t[2]).map(([id, , k]) => [k!.toLowerCase(), id])) as Record<string, Tool>;
 
 const HINT: Partial<Record<Tool, string>> = {
-  select: 'Clic per selezionare, trascina per spostare. Rotella o pizzico per lo zoom. Canc elimina, R ruota.',
+  select: 'Clic per selezionare, trascina per spostare (si aggancia a muri e mobili; Maiusc = libero). Nel 3D: tieni premuto un mobile per spostarlo. Canc elimina, R ruota.',
   wall: 'Clic per ogni vertice. Digita la lunghezza in cm e premi Invio. Torna al primo punto per chiudere la stanza. Esc per finire. Maiusc disattiva l’aggancio.',
   room: 'Trascina da un angolo all’angolo opposto.',
   measure: 'Clic sul primo punto e poi sul secondo: la quota resta fissata.',

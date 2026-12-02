@@ -39,6 +39,8 @@ type State = {
   view: ViewMode;
   cam: CamMode;
   lowWalls: boolean;
+  /** mobile sollevato col dito in 3D e ciò a cui si sta agganciando */
+  lift: { id: string; snapTo: string[]; wall: boolean } | null;
   showZones: boolean;
   panel: SidePanel;
   wallKind: 'ext' | 'int';
@@ -57,7 +59,7 @@ type State = {
   redo: () => void;
   select: (s: Sel) => void;
   setTool: (t: Tool, placeType?: string | null) => void;
-  set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness'>>) => void;
+  set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'lift' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness'>>) => void;
 };
 
 const KEY = 'cista:project';
@@ -115,6 +117,7 @@ export const useStore = create<State>((set, get) => ({
   view: 'split',
   cam: 'orbit',
   lowWalls: false,
+  lift: null,
   showZones: true,
   panel: 'library',
   wallKind: 'int',

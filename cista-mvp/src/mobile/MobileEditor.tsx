@@ -22,6 +22,25 @@ const View3D = lazy(() => import('../editor/View3D'));
 
 type SheetId = 'add' | 'build' | 'edit' | 'products' | 'survey' | null;
 
+/** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
+function MoveHint({ locked }: { locked: boolean }) {
+  const lift = useStore((s) => s.lift);
+  const project = useStore((s) => s.project);
+  if (locked) return <span className="m-move locked" data-testid="m-move">Bloccato: tocca «Sblocca» per spostarlo</span>;
+  if (!lift) return <span className="m-move" data-testid="m-move">Trascinalo per spostarlo: si aggancia a muri e mobili</span>;
+  const names = lift.snapTo.map((id) => {
+    const it = project.items.find((i) => i.id === id);
+    if (it) return (it.label ?? defOf(it.type).label).toLowerCase();
+    return project.fixtures.find((f) => f.id === id)?.label.toLowerCase() ?? '';
+  });
+  const parts = [lift.wall ? 'al muro' : '', names.length ? `a ${names.join(' e ')}` : ''].filter(Boolean);
+  return (
+    <span className="m-move live" data-testid="m-move">
+      {parts.length ? `Agganciato ${parts.join(' e ')}` : 'Libero'}
+    </span>
+  );
+}
+
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
     <div className="m-sheet-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -208,6 +227,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
   const [start, setStart] = useState(!project.walls.length && !project.items.length && !readOnlyHint);
   const [render, setRender] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [versions, setVersions] = useState(false);
   const is3d = view === '3d';
   const low = useStore((s) => s.lowWalls);
@@ -228,7 +248,8 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
     // lascia montare la vista 3D prima di chiedere il render
     await new Promise((r) => setTimeout(r, is3d ? 50 : 1200));
     try {
-      setRender(await requestRender(2048));
+      setProgress(0);
+      setRender(await requestRender(2048, { onProgress: setProgress }));
       track('render_created', { items: project.items.length });
     } catch {
       /* vista 3D non pronta */
@@ -311,9 +332,20 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
                   {fmtCm(item.w)} × {fmtCm(item.d)} × h {fmtCm(item.h)} cm
                 </span>
               )}
+              {item && <MoveHint locked={!!item.fixed} />}
               {overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>}
             </div>
             <div className="m-actions">
+              {item && (
+                <button
+                  className={item.fixed ? 'on' : ''}
+                  aria-pressed={!!item.fixed}
+                  data-testid="m-lock"
+                  onClick={() => apply((p) => ({ ...p, items: p.items.map((i) => (i.id === item.id ? { ...i, fixed: !i.fixed } : i)) }))}
+                >
+                  {item.fixed ? 'Sblocca' : 'Blocca'}
+                </button>
+              )}
               {item && (
                 <button onClick={() => apply((p) => rotateSel(p, sel, 90))} data-testid="m-rotate">
                   Ruota
@@ -423,6 +455,16 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
       )}
       {start && <StartDialog onClose={() => setStart(false)} />}
       {versions && <VersionsDialog onClose={() => setVersions(false)} />}
+      {busy && (
+        <div className="m-rendering" role="status" data-testid="m-rendering">
+          <b>Render fotorealistico</b>
+          <span>La luce rimbalza su pareti, pavimento e mobili: più aspetti, meno grana.</span>
+          <div className="m-progress">
+            <i style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+          <span className="note">{Math.round(progress * 100)}%</span>
+        </div>
+      )}
       {render && <RenderDialog src={render} name={project.name} onClose={() => setRender(null)} />}
     </div>
   );

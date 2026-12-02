@@ -5,7 +5,7 @@ import { useStore, type Tool } from '../model/store';
 import { add, dist, fmtCm, labelPoint, mul, norm, perp, sub, uid, v } from '../model/geometry';
 import { addWall, changeWallLength, ensureNode, moveNode, roomArea, roomPolygon, snapToWall, solidSpans, wallGeom } from '../model/project';
 import { defOf, newItem, zonesOf, type Part } from '../model/furniture';
-import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, dragItemTo } from '../model/edit';
+import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, snapDrag } from '../model/edit';
 import { track } from '../model/analytics';
 
 type ViewT = { s: number; tx: number; ty: number };
@@ -36,6 +36,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const project = useStore((s) => s.project);
   const sel = useStore((s) => s.sel);
+  const lift = useStore((s) => s.lift);
   const tool = useStore((s) => s.tool);
   const placeType = useStore((s) => s.placeType);
   const showZones = useStore((s) => s.showZones);
@@ -286,11 +287,18 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     };
     if (dr.mode === 'item') {
       begin();
+      let to: string[] = [];
+      let wall = false;
       apply((p) => {
         const it = p.items.find((i) => i.id === dr.id)!;
-        const next: Item = dragItemTo(p, it, dr.orig.x + w.x - dr.start.x, dr.orig.y + w.y - dr.start.y, e.shiftKey);
+        const sn = snapDrag(p, it, dr.orig.x + w.x - dr.start.x, dr.orig.y + w.y - dr.start.y, e.shiftKey);
+        to = sn.to;
+        wall = sn.wall;
+        const next: Item = sn.item;
         return { ...p, items: p.items.map((i) => (i.id === dr.id ? next : i)) };
       }, false);
+      const lf = useStore.getState().lift;
+      if (!lf || lf.snapTo.join() !== to.join() || lf.wall !== wall) useStore.getState().set({ lift: { id: dr.id, snapTo: to, wall } });
     } else if (dr.mode === 'fixture') {
       begin();
       apply((p) => {
@@ -321,6 +329,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     pointers.current.delete(e.pointerId);
     const dr = drag.current;
     drag.current = null;
+    if (useStore.getState().lift) useStore.getState().set({ lift: null });
     if (dr?.mode === 'room-rect') {
       const a = dr.start;
       const b = dr.cur;
@@ -444,6 +453,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
           {project.items.map((it) => (
             <ItemShape key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} bad={bad.has(it.id)} showZone={showZones || (sel?.kind === 'item' && sel.id === it.id)} fs={fs} />
           ))}
+          {lift && <SnapTargets p={project} ids={lift.snapTo} />}
           <Walls p={project} sel={sel} fs={fs} tool={tool} />
           <RoomLabels p={project} fs={fs} />
           {project.dims.map((d) => (
@@ -999,3 +1009,15 @@ function CalibDialog({ len, onOk, onCancel }: { len: number; onOk: (real: number
   );
 }
 
+
+/** mentre trascini: il mobile o l'armadio a cui ti stai agganciando si accende di giallo */
+function SnapTargets({ p, ids }: { p: Project; ids: string[] }) {
+  const boxes = ids.map((id) => p.items.find((i) => i.id === id) ?? p.fixtures.find((f) => f.id === id)).filter((b): b is Item | Fixture => !!b);
+  return (
+    <g pointerEvents="none" data-testid="snap-targets">
+      {boxes.map((b) => (
+        <rect key={b.id} x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} transform={`translate(${b.x} ${b.y}) rotate(${b.rot})`} fill="var(--brand)" fillOpacity={0.35} stroke="var(--brand)" strokeWidth={4} vectorEffect="non-scaling-stroke" />
+      ))}
+    </g>
+  );
+}

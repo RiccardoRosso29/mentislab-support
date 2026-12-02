@@ -124,6 +124,7 @@ export default function ModelLab() {
   const [box, setBox] = useState(false);
   const [render, setRender] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const pm = PRODUCT_MODELS[idx];
   const p = productById(pm.productId)!;
   const dims = { w: p.w!, d: p.d!, h: p.h! };
@@ -182,13 +183,14 @@ export default function ModelLab() {
             onClick={async () => {
               setBusy(true);
               try {
-                setRender(await requestRender(2048));
+                setProgress(0);
+                setRender(await requestRender(2048, { onProgress: setProgress }));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {busy ? 'Render…' : 'Render'}
+            {busy ? `Render… ${Math.round(progress * 100)}%` : 'Render'}
           </button>
         </div>
       </div>

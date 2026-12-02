@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFromRects } from '../src/data/templates';
-import { addItemFree, collisions, dragItemTo } from '../src/model/edit';
+import { addItemFree, collisions, dragItemTo, snapDrag } from '../src/model/edit';
+import type { Fixture, Item } from '../src/model/types';
 import { newItem } from '../src/model/furniture';
 import { roomPolygon } from '../src/model/project';
 import { labelPoint } from '../src/model/geometry';
@@ -42,5 +43,55 @@ describe('posare e spostare i mobili', () => {
     // portato a 5 cm dal fianco destro del divano, vicino al muro in alto
     const moved = dragItemTo(p, b, 200 + 90 + 14 + 5, 40);
     expect(moved.x - moved.w / 2).toBeCloseTo(200 + 90, 0);
+  });
+
+  const closet: Fixture = { id: 'arm', kind: 'closet', label: 'Armadio', x: 100, y: 30, w: 160, d: 60, rot: 0, z0: 0, z1: 240, frontClearance: 60 };
+
+  it('la scrivania trascinata vicino a un armadio a muro si accosta al suo fianco', () => {
+    let p = room();
+    p = { ...p, fixtures: [closet] };
+    const desk = { ...newItem('desk', 0, 0), w: 120, d: 60, h: 73 };
+    p = { ...p, items: [desk] };
+    // lasciata a 12 cm dal fianco destro dell'armadio (180), contro il muro in alto
+    const s = snapDrag(p, desk, 180 + 60 + 12, 45);
+    expect(s.wall).toBe(true);
+    expect(s.to).toContain('arm');
+    expect(s.item.x - 60).toBeCloseTo(180, 0);
+  });
+
+  it('se la scrivania entra un po\' dentro l\'armadio, viene spinta fuori e accostata', () => {
+    let p = room();
+    p = { ...p, fixtures: [closet] };
+    const desk = { ...newItem('desk', 0, 0), w: 120, d: 60, h: 73 };
+    p = { ...p, items: [desk] };
+    const s = snapDrag(p, desk, 180 + 60 - 25, 45);
+    expect(s.item.x - 60).toBeCloseTo(180, 0);
+    expect(collisions({ ...p, items: [s.item] }).size).toBe(0);
+  });
+
+  it('in mezzo alla stanza: si accosta di fianco e allinea lo schienale', () => {
+    let p = room();
+    const a: Item = { ...newItem('sideboard', 200, 200), w: 100, d: 45, h: 80, rot: 0 };
+    const b: Item = { ...newItem('sideboard', 0, 0), w: 60, d: 30, h: 80, rot: 0 };
+    p = { ...p, items: [a, b] };
+    // a 6 cm dal fianco destro e 2 cm più in giù
+    const s = snapDrag(p, b, 250 + 30 + 6, 200 - 22.5 + 15 + 2);
+    expect(s.wall).toBe(false);
+    expect(s.item.x - 30).toBeCloseTo(250, 0);
+    expect(s.item.y - 15).toBeCloseTo(200 - 22.5, 0); // stesso schienale
+  });
+
+  it('funziona anche con i mobili ruotati in diagonale', () => {
+    let p = room();
+    const a: Item = { ...newItem('sideboard', 200, 200), w: 100, d: 45, h: 80, rot: 30 };
+    const b: Item = { ...newItem('sideboard', 0, 0), w: 60, d: 45, h: 80, rot: 30 };
+    p = { ...p, items: [a, b] };
+    const c = Math.cos(Math.PI / 6);
+    const sn = Math.sin(Math.PI / 6);
+    const gap = 5;
+    const along = 50 + 30 + gap;
+    const s = snapDrag(p, b, 200 + c * along, 200 + sn * along);
+    const back = Math.hypot(s.item.x - 200, s.item.y - 200);
+    expect(back).toBeCloseTo(80, 0);
   });
 });
