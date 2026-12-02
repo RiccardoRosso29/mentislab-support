@@ -1,0 +1,347 @@
+import type { BedFrame, Bookcase, CubeShelf, Desk, DrawerChest, MaterialKey, ModelSpec, Sofa } from './spec';
+
+/**
+ * Pezzo del modello, in cm, coordinate locali del mobile:
+ * x lungo la larghezza (centro 0), y verso il fronte (centro 0, fronte a +d/2), z da terra (z = base del pezzo).
+ */
+export type Piece = {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  mat: MaterialKey;
+  shape: 'box' | 'rbox' | 'cyl' | 'taper';
+  /** raggio dello smusso (rbox) */
+  r?: number;
+  /** cilindri: rapporto raggio in alto / in basso */
+  taper?: number;
+  /** venatura orizzontale (legno su pannelli orizzontali) */
+  grain?: 'x' | 'z';
+};
+
+export type Dims = { w: number; d: number; h: number };
+
+const box = (x: number, y: number, z: number, w: number, d: number, h: number, mat: MaterialKey, extra: Partial<Piece> = {}): Piece => ({
+  x,
+  y,
+  z,
+  w,
+  d,
+  h,
+  mat,
+  shape: 'box',
+  ...extra,
+});
+const rbox = (x: number, y: number, z: number, w: number, d: number, h: number, mat: MaterialKey, r: number): Piece => ({
+  x,
+  y,
+  z,
+  w,
+  d,
+  h,
+  mat,
+  shape: 'rbox',
+  r: Math.min(r, w / 2 - 0.01, d / 2 - 0.01, h / 2 - 0.01),
+});
+
+function cubeShelf(s: CubeShelf, m: Dims, body: MaterialKey): Piece[] {
+  const { w, d, h } = m;
+  const legH = s.legH ?? 0;
+  const H = h - legH;
+  const out: Piece[] = [];
+  const z0 = legH;
+  // fianchi, cielo e fondo
+  out.push(box(-w / 2 + s.outer / 2, 0, z0, s.outer, d, H, body, { grain: 'z' }));
+  out.push(box(w / 2 - s.outer / 2, 0, z0, s.outer, d, H, body, { grain: 'z' }));
+  out.push(box(0, 0, z0 + H - s.outer, w - 2 * s.outer, d, s.outer, body, { grain: 'x' }));
+  out.push(box(0, 0, z0, w - 2 * s.outer, d, s.outer, body, { grain: 'x' }));
+  const cw = (w - 2 * s.outer - (s.cols - 1) * s.inner) / s.cols;
+  const ch = (H - 2 * s.outer - (s.rows - 1) * s.inner) / s.rows;
+  for (let c = 1; c < s.cols; c++) {
+    const x = -w / 2 + s.outer + c * cw + (c - 0.5) * s.inner;
+    out.push(box(x, 0, z0 + s.outer, s.inner, d - 0.2, H - 2 * s.outer, body, { grain: 'z' }));
+  }
+  for (let r = 1; r < s.rows; r++) {
+    const z = z0 + s.outer + r * ch + (r - 1) * s.inner;
+    out.push(box(0, 0, z, w - 2 * s.outer, d - 0.2, s.inner, body, { grain: 'x' }));
+  }
+  if (s.back) out.push(box(0, -d / 2 + 0.25, z0 + s.outer, w - 2 * s.outer, 0.4, H - 2 * s.outer, body));
+  if (legH > 0) for (const [x, y] of corners(w - 8, d - 8)) out.push({ ...box(x, y, 0, 3, 3, legH, 'metallo-nero'), shape: 'cyl' });
+  return out;
+}
+
+const corners = (w: number, d: number): [number, number][] => [
+  [-w / 2, -d / 2],
+  [w / 2, -d / 2],
+  [-w / 2, d / 2],
+  [w / 2, d / 2],
+];
+
+function bookcase(s: Bookcase, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
+  const { w, d, h } = m;
+  const out: Piece[] = [];
+  const ov = s.topOverhang ?? 0;
+  const topT = s.shelf;
+  const sideH = h - (ov > 0 ? topT : 0);
+  const sw = w - 2 * ov;
+  const sd = d - ov;
+  const yc = -ov / 2; // il corpo sotto il cielo è arretrato della sporgenza frontale
+  out.push(box(-sw / 2 + s.side / 2, yc, 0, s.side, sd, sideH, body, { grain: 'z' }));
+  out.push(box(sw / 2 - s.side / 2, yc, 0, s.side, sd, sideH, body, { grain: 'z' }));
+  if (ov > 0) out.push(box(0, 0, h - topT, w, d, topT, body, { grain: 'x' }));
+  else out.push(box(0, yc, h - topT, sw - 2 * s.side, sd, topT, body, { grain: 'x' }));
+  // schienale sottile
+  out.push(box(0, yc - sd / 2 + 0.3, s.plinth, sw - 2 * s.side, 0.4, sideH - s.plinth - topT, body));
+  // zoccolo
+  if (s.plinth > 0) out.push(box(0, yc + sd / 2 - 2, 0, sw - 2 * s.side, 1.6, s.plinth, body));
+  const innerW = sw - 2 * s.side;
+  let z = s.plinth;
+  out.push(box(0, yc + 0.2, z, innerW, sd - 0.8, s.shelf, body, { grain: 'x' }));
+  // fascia chiusa in basso
+  const closed = s.drawers ?? s.doors;
+  if (closed) {
+    const n = closed.n;
+    const fw = innerW / n;
+    for (let k = 0; k < n; k++) {
+      const x = -innerW / 2 + fw * (k + 0.5);
+      // frontali rientrati della sporgenza della maniglia: l'ingombro resta quello dichiarato
+      const hd = s.drawers ? 1.6 : 1.2;
+      const face = yc + sd / 2 - hd;
+      out.push(box(x, face - 0.8, z + s.shelf + 0.2, fw - 0.4, 1.6, closed.h - 0.4, front));
+      if (s.drawers) out.push({ ...box(x, face + hd / 2, z + s.shelf + closed.h * 0.6, 2.6, hd, 2.6, detail), shape: 'cyl' });
+      else out.push(box(x + (k % 2 ? -1 : 1) * (fw / 2 - 4), face + hd / 2, z + s.shelf + closed.h * 0.55, 1.2, hd, Math.min(12, closed.h * 0.3), detail));
+    }
+    z += s.shelf + closed.h;
+    out.push(box(0, yc + 0.2, z, innerW, sd - 0.8, s.shelf, body, { grain: 'x' }));
+  }
+  const top = h - topT;
+  const free = top - (z + s.shelf);
+  for (let k = 1; k <= s.shelves; k++) {
+    const zz = z + s.shelf + (free * k) / (s.shelves + 1) - s.shelf / 2;
+    out.push(box(0, yc + 0.2, zz, innerW - 0.2, sd - 1.2, s.shelf, body, { grain: 'x' }));
+  }
+  return out;
+}
+
+function drawerChest(s: DrawerChest, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
+  const { w, d, h } = m;
+  const out: Piece[] = [];
+  const ov = s.topOverhang ?? 0;
+  const topT = 2;
+  const legH = s.legH ?? 0;
+  const cw = w - 2 * ov;
+  const cd = d - ov;
+  const yc = -ov / 2;
+  const z0 = legH;
+  const cH = h - legH - topT;
+  out.push(box(0, 0, h - topT, w, d, topT, body, { grain: 'x' }));
+  out.push(box(-cw / 2 + s.side / 2, yc, z0, s.side, cd, cH, body, { grain: 'z' }));
+  out.push(box(cw / 2 - s.side / 2, yc, z0, s.side, cd, cH, body, { grain: 'z' }));
+  out.push(box(0, yc - cd / 2 + 0.3, z0, cw - 2 * s.side, 0.6, cH, body));
+  if (s.plinth > 0) out.push(box(0, yc + cd / 2 - 3, z0, cw - 2 * s.side, 1.6, s.plinth, body));
+  if (legH > 0) for (const [x, y] of corners(cw - 6, cd - 6)) out.push({ ...box(x, y + yc, 0, 3.4, 3.4, legH, detail), shape: 'taper', taper: 0.7 });
+  // frontali
+  const fz0 = z0 + s.plinth;
+  const fH = cH - s.plinth;
+  const ratios = s.rowRatios ?? Array.from({ length: s.rows }, () => 1 / s.rows);
+  const gap = 0.3;
+  const fw = cw / s.cols;
+  let zTop = fz0 + fH;
+  const hd = s.handle === 'knob' ? 2.4 : s.handle === 'bar' ? 2 : 0;
+  for (let r = 0; r < s.rows; r++) {
+    const rh = fH * ratios[r];
+    const zb = zTop - rh;
+    for (let c = 0; c < s.cols; c++) {
+      const x = -cw / 2 + fw * (c + 0.5);
+      const face = yc + cd / 2 - hd;
+      const fy = face - 0.9;
+      out.push(box(x, fy, zb + gap / 2, fw - gap, 1.8, rh - gap, front));
+      if (s.handle === 'groove') out.push(box(x, face - 0.05, zb + rh - gap / 2 - 1.2, fw - gap - 0.2, 0.15, 1.2, 'fessura'));
+      else if (s.handle === 'knob') out.push({ ...box(x, face + hd / 2, zb + rh / 2 - 1.5, 3, hd, 3, detail), shape: 'cyl' });
+      else if (s.handle === 'bar') out.push(box(x, face + hd / 2, zb + rh / 2 - 0.6, Math.min(16, fw * 0.35), hd, 1.2, detail));
+    }
+    zTop = zb;
+  }
+  return out;
+}
+
+function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
+  const { w, d, h } = m;
+  const out: Piece[] = [];
+  const legH = s.legStyle === 'hidden' ? 0 : s.legH;
+  const baseZ = legH;
+  const armL = s.arms === 'both' || s.arms === 'left' ? s.armW : 0;
+  const armR = s.arms === 'both' || s.arms === 'right' ? s.armW : 0;
+  const ch = s.chaise;
+  const mainD = ch ? (ch.d ? d - ch.d : Math.min(d, 100)) : d;
+  const yMain = -d / 2 + mainD / 2;
+  const cushT = 14;
+  const baseTop = s.seatH - cushT;
+  const rr = s.armStyle === 'round' ? 7 : s.armStyle === 'square' ? 2.5 : 1.5;
+  // basamento
+  out.push(rbox(0, yMain, baseZ, w, mainD, baseTop - baseZ, body, 2));
+  // schienale (tutta la larghezza)
+  out.push(rbox(0, -d / 2 + s.backD / 2, baseTop - 1, w, s.backD, h - baseTop + 1, body, 4));
+  // braccioli
+  const armTopZ = s.armH;
+  if (armL) out.push(rbox(-w / 2 + armL / 2, yMain, baseZ, armL, mainD, armTopZ - baseZ, body, rr));
+  if (armR) out.push(rbox(w / 2 - armR / 2, yMain, baseZ, armR, mainD, armTopZ - baseZ, body, rr));
+  // chaise longue
+  if (ch) {
+    const cx = ch.side === 'left' ? -w / 2 + ch.w / 2 : w / 2 - ch.w / 2;
+    out.push(rbox(cx, -d / 2 + (d - 0.01) / 2, baseZ, ch.w, d - 0.01, baseTop - baseZ, body, 2));
+    out.push(rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, ch.w - 3, d - s.backD - 1.5, cushT, front, 5));
+  }
+  // cuscini di seduta
+  const seatX0 = -w / 2 + armL;
+  const seatW = w - armL - armR - (ch ? ch.w : 0);
+  const sx0 = ch && ch.side === 'left' ? seatX0 + ch.w : seatX0;
+  const cwid = seatW / Math.max(1, s.seatCushions);
+  const seatD = mainD - s.backD;
+  for (let k = 0; k < s.seatCushions; k++) {
+    out.push(rbox(sx0 + cwid * (k + 0.5), -d / 2 + s.backD + seatD / 2, baseTop, cwid - 0.8, seatD - 1, cushT, front, 5));
+  }
+  // cuscini dello schienale: appoggiati davanti allo schienale, sopra la seduta
+  const bw = (w - armL - armR) / Math.max(1, s.backCushions);
+  const bD = 16;
+  for (let k = 0; k < s.backCushions; k++) {
+    out.push(rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 - 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 6));
+  }
+  // gambe
+  if (legH > 0) {
+    const shape: Piece['shape'] = s.legStyle === 'taper' ? 'taper' : s.legStyle === 'metal' ? 'cyl' : 'box';
+    const lw = s.legStyle === 'metal' ? 2 : 4;
+    for (const [x, y] of corners(w - 10, mainD - 10)) out.push({ ...box(x, y + yMain, 0, lw, lw, legH, detail), shape, taper: 0.6 });
+    if (ch) {
+      const cx = ch.side === 'left' ? -w / 2 + 5 : w / 2 - 5;
+      out.push({ ...box(cx, d / 2 - 5, 0, lw, lw, legH, detail), shape, taper: 0.6 });
+    }
+  }
+  return out;
+}
+
+function desk(s: Desk, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
+  const { w, d, h } = m;
+  const out: Piece[] = [box(0, 0, h - s.top, w, d, s.top, body, { grain: 'x' })];
+  const legTop = h - s.top;
+  const castor = s.castors ? 5 : 0;
+  const ped = s.pedestal;
+  if (ped) {
+    const px = ped.side === 'left' ? -w / 2 + ped.w / 2 : w / 2 - ped.w / 2;
+    out.push(box(px, -2.5, 0, ped.w, d - 5, legTop, body, { grain: 'z' }));
+    const dh = legTop / ped.drawers;
+    for (let k = 0; k < ped.drawers; k++) {
+      out.push(box(px, d / 2 - 3.2, k * dh + 0.3, ped.w - 0.6, 1.6, dh - 0.6, front));
+      out.push(box(px, d / 2 - 1.8, k * dh + dh * 0.7, Math.min(12, ped.w * 0.4), 1.2, 1.2, detail));
+    }
+  }
+  const legSpots = corners(w - 2 * s.inset - s.legW, d - 2 * s.inset - s.legW).filter(([x]) =>
+    !ped ? true : ped.side === 'left' ? x > 0 : x < 0,
+  );
+  if (s.legStyle === 'panel') {
+    for (const sx of ped ? [ped.side === 'left' ? 1 : -1] : [-1, 1])
+      out.push(box(sx * (w / 2 - s.inset - s.legW / 2), 0, 0, s.legW, d - 2 * s.inset, legTop, body, { grain: 'z' }));
+  } else if (s.legStyle === 'trestle') {
+    for (const sx of [-1, 1]) {
+      const x = sx * (w / 2 - s.inset - s.legW / 2);
+      out.push(box(x, -d / 2 + s.inset + 2, 0, s.legW, 4, legTop, detail));
+      out.push(box(x, d / 2 - s.inset - 2, 0, s.legW, 4, legTop, detail));
+      out.push(box(x, 0, legTop * 0.15, s.legW, d - 2 * s.inset, 3, detail));
+    }
+  } else {
+    for (const [x, y] of legSpots) {
+      out.push({ ...box(x, y, castor, s.legW, s.legW, legTop - castor, detail), shape: s.legStyle === 'round' ? 'cyl' : 'box' });
+      if (castor) out.push({ ...box(x, y, 0, s.legW * 0.9, s.legW * 0.9, castor, 'plastica-nera'), shape: 'cyl' });
+    }
+  }
+  if (s.modesty) out.push(box(0, -d / 2 + s.inset + 1, legTop - 12, w - 2 * s.inset - 2 * s.legW, 1.6, 10, detail));
+  return out;
+}
+
+function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): Piece[] {
+  const { w, d } = m;
+  const out: Piece[] = [];
+  const P = s.post;
+  // testiera (dietro, -y) e pediera (davanti, +y)
+  const headY = -d / 2 + P / 2;
+  const footY = d / 2 - P / 2;
+  for (const sx of [-1, 1]) {
+    out.push(box(sx * (w / 2 - P / 2), headY, 0, P, P, s.headH, body, { grain: 'z' }));
+    out.push(box(sx * (w / 2 - P / 2), footY, 0, P, P, s.footH, body, { grain: 'z' }));
+  }
+  const panel = (y: number, top: number) => {
+    const iw = w - 2 * P;
+    const zb = s.deckZ - 4;
+    out.push(box(0, y, top - 8, iw, P * 0.8, 8, body, { grain: 'x' }));
+    if (s.headStyle === 'slats') {
+      const n = Math.max(3, Math.round(iw / 16));
+      for (let k = 0; k < n; k++) out.push(box(-iw / 2 + (iw / n) * (k + 0.5), y, zb, iw / n - 4, 2, top - 8 - zb, body, { grain: 'z' }));
+    } else if (s.headStyle === 'upholstered') {
+      out.push(rbox(0, y + 1, zb, iw, P * 0.9, top - 8 - zb, front, 3));
+    } else {
+      out.push(box(0, y, zb, iw, 2, top - 8 - zb, body, { grain: 'z' }));
+      // cornice del pannello
+      out.push(box(0, y + 1.2, zb + 4, iw - 10, 0.6, top - 8 - zb - 8, body, { grain: 'z' }));
+    }
+    out.push(box(0, y, zb - s.railH * 0.5, iw, P * 0.8, s.railH * 0.5, body, { grain: 'x' }));
+  };
+  panel(headY, s.headH);
+  panel(footY, s.footH);
+  // longheroni laterali
+  const railZ = s.deckZ - s.railH + 3;
+  for (const sx of [-1, 1]) out.push(box(sx * (w / 2 - P / 2), 0, railZ, 2.4, d - 2 * P, s.railH, body, { grain: 'x' }));
+  // doghe
+  const iw = w - 2 * P;
+  const L = d - 2 * P;
+  const n = Math.round(L / 9);
+  for (let k = 0; k < n; k++) out.push(box(0, -L / 2 + (L / n) * (k + 0.5), s.deckZ - 2, iw, 6, 1.2, 'rovere-chiaro', { grain: 'x' }));
+  if (s.showMattress !== false) {
+    // il materasso sta tra le sponde: se il letto viene ridimensionato si adegua
+    const mw = Math.min(s.mattressW, iw);
+    const ml = Math.min(s.mattressL, L);
+    const top = s.deckZ + s.mattressH;
+    out.push(rbox(0, -(L - ml) / 2, s.deckZ, mw, ml, s.mattressH, 'materasso', 4));
+    const two = mw > 120;
+    const pw = two ? mw / 2 - 8 : mw - 16;
+    const py = -L / 2 + 18;
+    for (const x of two ? [-mw / 4, mw / 4] : [0]) out.push(rbox(x, py, top, pw, 30, 11, 'biancheria', 5));
+    out.push(rbox(0, -L / 2 + (L - ml) / 2 + 48 + (ml - 50) / 2 - (L - ml) / 2, top, mw, ml - 50, 4, 'biancheria', 2));
+  }
+  return out;
+}
+
+export function buildPieces(spec: ModelSpec, m: Dims): Piece[] {
+  const body = spec.mats.body;
+  const front = spec.mats.front ?? body;
+  const detail = spec.mats.detail ?? 'metallo-nero';
+  switch (spec.family) {
+    case 'cube-shelf':
+      return cubeShelf(spec, m, body);
+    case 'bookcase':
+      return bookcase(spec, m, body, front, detail);
+    case 'drawer-chest':
+      return drawerChest(spec, m, body, front, detail);
+    case 'sofa':
+      return sofa(spec, m, body, front, detail);
+    case 'desk':
+      return desk(spec, m, body, front, detail);
+    case 'bed-frame':
+      return bedFrame(spec, m, body, front);
+  }
+}
+
+/** ingombro dei pezzi (min/max su x, y, z), per verificare che il modello rispetti le misure */
+export function piecesBounds(ps: Piece[]) {
+  const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const p of ps) {
+    b.x0 = Math.min(b.x0, p.x - p.w / 2);
+    b.x1 = Math.max(b.x1, p.x + p.w / 2);
+    b.y0 = Math.min(b.y0, p.y - p.d / 2);
+    b.y1 = Math.max(b.y1, p.y + p.d / 2);
+    b.z0 = Math.min(b.z0, p.z);
+    b.z1 = Math.max(b.z1, p.z + p.h);
+  }
+  return { ...b, w: b.x1 - b.x0, d: b.y1 - b.y0, h: b.z1 - b.z0 };
+}

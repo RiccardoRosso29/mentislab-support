@@ -7,6 +7,8 @@ import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
 import { labelPoint } from '../model/geometry';
+import { modelFor } from '../data/productModels';
+import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 
 const M = 0.01; // cm → m
 
@@ -74,7 +76,8 @@ function partMaterial(p: Part, color: string) {
 
 function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
   const def = defOf(it.type);
-  const parts = useMemo(() => def.parts(it), [it, def]);
+  const real = modelFor(it.productId);
+  const parts = useMemo(() => (real ? [] : def.parts(it)), [it, def, real]);
   const color = it.color ?? def.color;
   const { select, set } = useStore.getState();
   return (
@@ -87,6 +90,7 @@ function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
         set({ panel: 'inspector' });
       }}
     >
+      {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
       {parts.map((p, i) => (
         <mesh key={i} position={[p.x * M, (p.z + p.h / 2) * M, p.y * M]} castShadow receiveShadow>
           {p.shape === 'cyl' ? <cylinderGeometry args={[(p.w / 2) * M, (p.w / 2) * M, p.h * M, 24]} /> : <boxGeometry args={[p.w * M, p.h * M, p.d * M]} />}
@@ -365,7 +369,9 @@ export default function View3D() {
     <div className="three" data-testid="view3d">
       <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.05, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
         <color attach="background" args={[cam === 'walk' ? '#dfe6ec' : '#e9ecee']} />
-        <hemisphereLight args={['#fffaf2', '#a89c8c', 0.9]} />
+        <StudioEnvironment intensity={0.35} />
+        <RenderCapture />
+        <hemisphereLight args={['#fffaf2', '#a89c8c', 0.75]} />
         <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
         <ambientLight intensity={0.25} />
         <Floors p={project} />

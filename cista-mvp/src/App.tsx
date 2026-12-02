@@ -10,6 +10,7 @@ import SeoPage, { SEO_PAGES } from './pages/SeoPage';
 import { HowItWorks, HowWeEarn, Privacy } from './pages/InfoPages';
 import Metrics from './pages/Metrics';
 import Review from './pages/Review';
+import ModelLab from './pages/ModelLab';
 import StartDialog from './editor/StartDialog';
 import Logo from './brand/Logo';
 import { getMarket, MARKETS, setMarket, type Market } from './model/market';
@@ -84,8 +85,9 @@ export default function App() {
           {r === 'privacy' && <Privacy />}
           {r === 'metriche' && <Metrics />}
           {r === 'revisione' && <Review />}
+          {r === 'modelli' && <ModelLab />}
           {seo && <SeoPage page={seo} />}
-          {!['home', 'lista', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione'].includes(r) && !seo && (
+          {!['home', 'lista', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
             <div className="page-in narrow">
               <h1>Pagina non trovata</h1>
               <p>

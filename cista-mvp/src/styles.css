@@ -256,3 +256,25 @@ td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: now
 .menu-check { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--radius); cursor: pointer; font-size: 13.5px; }
 .menu-check:hover { background: var(--accent-soft); }
 .menu-list.left, .stagebar .menu:first-of-type .menu-list { left: 0; right: auto; }
+
+/* laboratorio modelli 3D */
+.chip { padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--ink); font: 600 15px var(--f-tech); cursor: pointer; }
+.chip.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.lab { display: grid; gap: 14px; max-width: 980px; }
+.lab h1 { margin: 0; }
+.lab .lead { margin: 0; }
+.lab-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.lab-view { position: relative; height: min(62vh, 560px); min-height: 320px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #eef0f1; touch-action: none; }
+.lab-tools { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lab-tools .menu-check { background: rgb(255 255 255 / .9); color: #18212a; box-shadow: 0 1px 4px rgb(0 0 0 / .12); padding: 6px 10px; }
+.lab-tools .btn { margin-left: auto; }
+.lab-card { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.lab-card h2 { margin: 0; font-size: 22px; }
+.lab-card p { margin: 0; }
+.lab-card .btn { justify-self: start; }
+.lab-dims { border-collapse: collapse; font-variant-numeric: tabular-nums; width: 100%; }
+.lab-dims th, .lab-dims td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; font-size: 14px; }
+.lab-dims th:first-child { text-align: left; font-weight: 500; color: var(--muted); }
+.lab-dims tr[data-testid] td { color: var(--accent); font-weight: 600; }
+.render-modal { max-width: min(1100px, 96vw); padding: 12px; }
+.render-modal img { width: 100%; height: auto; border-radius: 8px; display: block; }

@@ -1,0 +1,120 @@
+import { useEffect, useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { buildObject, disposeObject } from './three';
+import type { ModelSpec } from './spec';
+import type { Dims } from './build';
+
+/** luce ambiente da «stanza bianca»: riflessi e ombre morbide credibili senza file HDR da scaricare */
+export function StudioEnvironment({ intensity = 0.55 }: { intensity?: number }) {
+  const { gl, scene, invalidate } = useThree();
+  useEffect(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = intensity;
+    invalidate();
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      pm.dispose();
+    };
+  }, [gl, scene, intensity, invalidate]);
+  return null;
+}
+
+/** modello 3D di un prodotto reale, alle misure date */
+export function ProductObject({ spec, dims, tint }: { spec: ModelSpec; dims: Dims; tint?: string }) {
+  const obj = useMemo(() => buildObject(spec, dims, { tint }), [spec, dims.w, dims.d, dims.h, tint]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => disposeObject(obj), [obj]);
+  return <primitive object={obj} />;
+}
+
+export type RenderRequest = { width?: number; onDone: (dataUrl: string) => void };
+export const RENDER_EVENT = 'cista-render';
+
+/** richiede un render di qualità alla scena 3D aperta */
+export function requestRender(width?: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('Nessuna vista 3D aperta')), 15000);
+    dispatchEvent(
+      new CustomEvent<RenderRequest>(RENDER_EVENT, {
+        detail: {
+          width,
+          onDone: (u) => {
+            clearTimeout(t);
+            resolve(u);
+          },
+        },
+      }),
+    );
+  });
+}
+
+/**
+ * Render di qualità: risoluzione più alta, ombre più fini e occlusione ambientale (GTAO) per i contatti
+ * tra mobili, pareti e pavimento. Gira sulla stessa scena, così il render è esattamente quello che vedi.
+ */
+export function RenderCapture() {
+  const { gl, scene, camera, size } = useThree();
+  useEffect(() => {
+    const on = (e: Event) => {
+      const req = (e as CustomEvent<RenderRequest>).detail;
+      const prevPR = gl.getPixelRatio();
+      // quote, selezioni e linee d'aiuto non vanno nel render
+      const hidden: THREE.Object3D[] = [];
+      scene.traverse((o) => {
+        if ((o.userData.overlay || (o as THREE.LineSegments).isLineSegments || (o as THREE.Line).isLine) && o.visible) hidden.push(o);
+      });
+      hidden.forEach((o) => (o.visible = false));
+      const W = Math.min(req.width ?? 2048, 3200);
+      const pr = W / size.width;
+      const lights: THREE.DirectionalLight[] = [];
+      scene.traverse((o) => {
+        if ((o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) lights.push(o as THREE.DirectionalLight);
+      });
+      const prevMaps = lights.map((l) => l.shadow.mapSize.clone());
+      for (const l of lights) {
+        l.shadow.mapSize.set(4096, 4096);
+        l.shadow.radius = 4;
+        l.shadow.map?.dispose();
+        l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+      }
+      gl.setPixelRatio(pr);
+      gl.setSize(size.width, size.height, false);
+      const w = Math.round(size.width * pr);
+      const h = Math.round(size.height * pr);
+      const composer = new EffectComposer(gl);
+      composer.setPixelRatio(1);
+      composer.setSize(w, h);
+      composer.addPass(new RenderPass(scene, camera));
+      const ao = new GTAOPass(scene, camera, w, h);
+      ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples: 16 });
+      ao.blendIntensity = 0.9;
+      composer.addPass(ao);
+      composer.addPass(new OutputPass());
+      composer.render();
+      const url = gl.domElement.toDataURL('image/jpeg', 0.92);
+      composer.dispose();
+      ao.dispose();
+      lights.forEach((l, i) => {
+        l.shadow.mapSize.copy(prevMaps[i]);
+        l.shadow.map?.dispose();
+        l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+      });
+      gl.setPixelRatio(prevPR);
+      gl.setSize(size.width, size.height, false);
+      hidden.forEach((o) => (o.visible = true));
+      gl.render(scene, camera);
+      req.onDone(url);
+    };
+    addEventListener(RENDER_EVENT, on);
+    return () => removeEventListener(RENDER_EVENT, on);
+  }, [gl, scene, camera, size]);
+  return null;
+}
