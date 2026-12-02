@@ -200,7 +200,10 @@ export const wallPoint = (p: Project, wallId: string, s: number) => {
  */
 export function addItemFree(p: Project, it: Item, poly: Vec[]): Project {
   const first = addItem(p, it, 150);
-  if (!collisions(first).has(it.id) || poly.length < 3) return first;
+  const placed = first.items[first.items.length - 1];
+  // libero e (per i mobili da parete) appoggiato a un muro: va bene così
+  const onWall = FREESTANDING.has(it.type) || placed.rot !== it.rot || placed.x !== it.x || placed.y !== it.y;
+  if ((!collisions(first).has(it.id) && onWall) || poly.length < 3) return first;
   const cx = poly.reduce((s, q) => s + q.x, 0) / poly.length;
   const cy = poly.reduce((s, q) => s + q.y, 0) / poly.length;
   for (const t of [0.5, 0.25, 0.75, 0.12, 0.88]) {
@@ -220,4 +223,44 @@ export function addItemFree(p: Project, it: Item, poly: Vec[]): Project {
     }
   }
   return first;
+}
+
+/** ingombro allineato agli assi di un mobile ruotato di un multiplo di 90° */
+function axisBox(i: Item) {
+  const r = ((i.rot % 180) + 180) % 180;
+  const w = r === 90 ? i.d : i.w;
+  const d = r === 90 ? i.w : i.d;
+  return { x0: i.x - w / 2, x1: i.x + w / 2, y0: i.y - d / 2, y1: i.y + d / 2 };
+}
+
+/**
+ * Aggancio ai mobili vicini: se un fianco arriva entro `tol` cm dal fianco di un altro mobile, lo accosta.
+ * `axis` limita lo spostamento (quando il mobile è già agganciato a un muro scorre solo lungo il muro).
+ */
+export function snapToItems(p: Project, it: Item, tol = 8, axis: 'x' | 'y' | 'both' = 'both'): Item {
+  if (it.rot % 90 !== 0) return it;
+  const a = axisBox(it);
+  let bx: number | null = null;
+  let by: number | null = null;
+  for (const o of p.items) {
+    if (o.id === it.id || o.rot % 90 !== 0 || o.type === 'rug' || (o.z ?? 0) > 0 || (it.z ?? 0) > 0) continue;
+    const b = axisBox(o);
+    if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1 && axis !== 'y') {
+      for (const dx of [b.x0 - a.x1, b.x1 - a.x0]) if (Math.abs(dx) <= tol && (bx === null || Math.abs(dx) < Math.abs(bx))) bx = dx;
+    }
+    if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && axis !== 'x') {
+      for (const dy of [b.y0 - a.y1, b.y1 - a.y0]) if (Math.abs(dy) <= tol && (by === null || Math.abs(dy) < Math.abs(by))) by = dy;
+    }
+  }
+  return bx === null && by === null ? it : { ...it, x: it.x + (bx ?? 0), y: it.y + (by ?? 0) };
+}
+
+/** posizione durante il trascinamento: aggancio al muro, poi ai mobili vicini lungo quel muro */
+export function dragItemTo(p: Project, it: Item, x: number, y: number, free = false): Item {
+  const moved = { ...it, x, y };
+  if (free) return moved;
+  const walled = snapToWall(p, moved, 18);
+  if (!walled) return snapToItems(p, moved);
+  const along = ((walled.rot % 180) + 180) % 180 === 0 ? 'x' : 'y';
+  return snapToItems(p, walled, 8, walled.rot % 90 === 0 ? along : 'both');
 }

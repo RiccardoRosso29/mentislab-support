@@ -2,6 +2,7 @@ import { loadSaved, useStore } from '../model/store';
 import { emptyProject } from '../model/project';
 import Logo from '../brand/Logo';
 import { roomArea } from '../model/project';
+import { ProjectThumb } from '../brand/Drawings';
 
 const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -19,6 +20,7 @@ export default function MobileHome() {
       <div className="m-projects">
         {saved && (saved.walls.length > 0 || saved.items.length > 0) ? (
           <a className="m-project" href="#editor" data-testid="m-open-saved">
+            <ProjectThumb p={saved} className="m-thumb" />
             <b>{saved.name}</b>
             <span>
               {saved.rooms.length} stanze · {area.toLocaleString('it-IT', { maximumFractionDigits: 1 })} m² · {saved.items.length} mobili
@@ -34,7 +36,7 @@ export default function MobileHome() {
               location.hash = '#editor';
             }}
           >
-            <b>＋ Nuovo progetto</b>
+            <b>Nuovo progetto</b>
             <span>Disegna la prima stanza con le misure prese col metro</span>
           </button>
         )}

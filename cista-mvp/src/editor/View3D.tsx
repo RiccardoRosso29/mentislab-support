@@ -7,6 +7,7 @@ import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
 import { labelPoint } from '../model/geometry';
+import { dragItemTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 
@@ -82,6 +83,7 @@ function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
   const { select, set } = useStore.getState();
   return (
     <group
+      userData={{ itemId: it.fixed ? undefined : it.id }}
       position={[it.x * M, (it.z ?? 0) * M, it.y * M]}
       rotation={[0, (-it.rot * Math.PI) / 180, 0]}
       onClick={(e) => {
@@ -100,7 +102,7 @@ function ItemMesh({ it, selected }: { it: Item; selected: boolean }) {
       {selected && (
         <lineSegments position={[0, (it.h / 2) * M, 0]}>
           <edgesGeometry args={[new THREE.BoxGeometry(it.w * M + 0.02, it.h * M + 0.02, it.d * M + 0.02)]} />
-          <lineBasicMaterial color="#2453c7" />
+          <lineBasicMaterial color="#121416" />
         </lineSegments>
       )}
     </group>
@@ -232,7 +234,7 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
   const cam = useStore((s) => s.cam);
   const sel = useStore((s) => s.sel);
   const project = useStore((s) => s.project);
-  const { camera, gl, invalidate, size } = useThree();
+  const { camera, gl, invalidate, size, scene } = useThree();
   const ctl = useRef<OrbitControls>();
   const keys = useRef(new Set<string>());
   const look = useRef({ yaw: 0, pitch: 0 });
@@ -284,6 +286,85 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
     (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
     invalidate();
   }, [cam, center, span, size.width > size.height]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // solo in sviluppo: i test e2e proiettano i mobili sullo schermo per trascinarli
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __cista3d: unknown }).__cista3d = { camera, gl };
+  }, [camera, gl]);
+
+  // trascinare i mobili nel 3D: col dito o col mouse sul mobile si sposta lui, sul vuoto si gira la vista
+  useEffect(() => {
+    if (cam === 'walk') return;
+    const host = gl.domElement.parentElement;
+    if (!host) return;
+    const ray = new THREE.Raycaster();
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let dragging: { pid: number; id: string; start: THREE.Vector3; orig: { x: number; y: number }; moved: boolean } | null = null;
+    const toFloor = (e: PointerEvent) => {
+      const r = gl.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      return ray;
+    };
+    const down = (e: PointerEvent) => {
+      if (dragging || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const rc = toFloor(e);
+      const hits = rc.intersectObjects(scene.children, true);
+      for (const h of hits) {
+        let o: THREE.Object3D | null = h.object;
+        while (o && !o.userData.itemId) o = o.parent;
+        if (!o) continue;
+        const id = o.userData.itemId as string;
+        const it = useStore.getState().project.items.find((i) => i.id === id);
+        const pt = rc.ray.intersectPlane(floor, new THREE.Vector3());
+        if (!it || !pt) return;
+        e.stopPropagation();
+        e.preventDefault();
+        useStore.getState().select({ kind: 'item', id });
+        dragging = { pid: e.pointerId, id, start: pt, orig: { x: it.x, y: it.y }, moved: false };
+        if (ctl.current) ctl.current.enabled = false;
+        host.setPointerCapture?.(e.pointerId);
+        invalidate();
+        return;
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== dragging.pid) return;
+      const pt = toFloor(e).ray.intersectPlane(floor, new THREE.Vector3());
+      if (!pt) return;
+      const dx = (pt.x - dragging.start.x) / M;
+      const dy = (pt.z - dragging.start.z) / M;
+      if (!dragging.moved && Math.hypot(dx, dy) < 2) return;
+      const st = useStore.getState();
+      if (!dragging.moved) {
+        st.checkpoint();
+        dragging.moved = true;
+      }
+      const d = dragging;
+      st.apply((p) => {
+        const it = p.items.find((i) => i.id === d.id);
+        if (!it) return p;
+        const next = dragItemTo(p, it, d.orig.x + dx, d.orig.y + dy, e.shiftKey);
+        return { ...p, items: p.items.map((i) => (i.id === d.id ? next : i)) };
+      }, false);
+      invalidate();
+    };
+    const up = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== dragging.pid) return;
+      dragging = null;
+      if (ctl.current) ctl.current.enabled = true;
+    };
+    host.addEventListener('pointerdown', down, { capture: true });
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    return () => {
+      host.removeEventListener('pointerdown', down, { capture: true });
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      if (ctl.current) ctl.current.enabled = true;
+    };
+  }, [cam, gl, camera, scene, invalidate]);
 
   useEffect(() => {
     if (cam !== 'walk') return;
@@ -370,7 +451,7 @@ export default function View3D() {
   return (
     <div className="three" data-testid="view3d">
       <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.05, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
-        <color attach="background" args={[cam === 'walk' ? '#dfe6ec' : '#e9ecee']} />
+        <color attach="background" args={[cam === 'walk' ? '#e6e5df' : '#ecebe6']} />
         <StudioEnvironment intensity={0.35} />
         <RenderCapture />
         <hemisphereLight args={['#fffaf2', '#a89c8c', 0.75]} />

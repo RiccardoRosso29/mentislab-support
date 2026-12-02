@@ -5,7 +5,7 @@
 export function Mark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="mark">
-      <rect width="32" height="32" rx="7" fill="var(--brand)" />
+      <rect width="32" height="32" rx="3" fill="var(--brand)" stroke="var(--brand-ink)" strokeWidth="1.5" />
       <path d="M7 9v14M25 9v14" stroke="var(--brand-ink)" strokeWidth="2.6" strokeLinecap="round" />
       <path d="M7 16h18" stroke="var(--brand-ink)" strokeWidth="2.2" />
       <path d="M11.5 12.5 7.8 16l3.7 3.5M20.5 12.5l3.7 3.5-3.7 3.5" fill="none" stroke="var(--brand-ink)" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />

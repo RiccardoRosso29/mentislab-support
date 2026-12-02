@@ -14,6 +14,7 @@ import { modelFor, PRODUCT_MODELS } from '../data/productModels';
 import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
 import { requestRender } from '../model3d/renderRequest';
+import { Elevation, Icon } from '../brand/Drawings';
 import { track } from '../model/analytics';
 import type { Product, Project, Vec } from '../model/types';
 
@@ -29,7 +30,7 @@ function Sheet({ title, onClose, children, testId }: { title: string; onClose: (
           <span className="m-grip" aria-hidden="true" />
           <h2>{title}</h2>
           <button className="m-icon" onClick={onClose} aria-label="Chiudi">
-            ✕
+            <Icon name="close" />
           </button>
         </header>
         <div className="m-sheet-body">{children}</div>
@@ -126,7 +127,8 @@ function AddSheet({ onDone }: { onDone: () => void }) {
           <ul className="m-products">
             {shown.map((p) => (
               <li key={p.id}>
-                <div>
+                <Elevation product={p} className="m-elev" />
+                <div className="m-prod-txt">
                   <b>{p.title}</b>
                   <span className="note">
                     {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
@@ -239,19 +241,20 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
     <div className="m-app" data-testid="m-editor">
       <header className="m-top">
         <a className="m-icon" href="#app" aria-label="I tuoi progetti">
-          ‹
+          <Icon name="back" />
         </a>
         <div className="m-title">
           <b>{project.name}</b>
           <SaveStatus readOnly={!!readOnlyHint} onVersions={() => setVersions(true)} />
         </div>
         <button className="m-icon" onClick={undo} disabled={!past.length} aria-label="Annulla">
-          ↶
+          <Icon name="undo" />
         </button>
         <button className="m-icon" onClick={redo} disabled={!future.length} aria-label="Ripeti">
-          ↷
+          <Icon name="redo" />
         </button>
         <button className="btn primary m-render" onClick={doRender} disabled={busy} data-testid="m-render">
+          <Icon name="render" />
           {busy ? 'Render…' : 'Render'}
         </button>
       </header>
@@ -351,16 +354,20 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
       </main>
       <nav className="m-tabs" aria-label="Azioni">
         <button onClick={() => setSheet('add')} data-testid="m-add">
-          <span aria-hidden="true">＋</span>Aggiungi
+          <Icon name="add" />
+          Aggiungi
         </button>
         <button onClick={() => setSheet('build')} data-testid="m-build">
-          <span aria-hidden="true">▭</span>Costruisci
+          <Icon name="build" />
+          Costruisci
         </button>
         <button onClick={() => setSheet('survey')}>
-          <span aria-hidden="true">⇤⇥</span>Misure
+          <Icon name="measure" />
+          Misure
         </button>
         <a href="#lista">
-          <span aria-hidden="true">☰</span>Lista
+          <Icon name="list" />
+          Lista
         </a>
       </nav>
 

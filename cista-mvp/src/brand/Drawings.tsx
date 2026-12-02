@@ -1,0 +1,183 @@
+import type { Product, Project } from '../model/types';
+import { roomPolygon, wallGeom } from '../model/project';
+import { defOf, FURNITURE, newItem, type Mat } from '../model/furniture';
+import { buildPieces } from '../model3d/build';
+import { modelFor } from '../data/productModels';
+import type { MaterialKey } from '../model3d/spec';
+import { fmtCm } from '../model/geometry';
+
+/** miniatura del progetto: la pianta come su una tavola, muri pieni e arredi a tratto */
+export function ProjectThumb({ p, className }: { p: Project; className?: string }) {
+  const xs = p.nodes.map((n) => n.x);
+  const ys = p.nodes.map((n) => n.y);
+  if (!xs.length) return <svg className={className} viewBox="0 0 100 60" aria-hidden="true" />;
+  const pad = 30;
+  const x0 = Math.min(...xs) - pad;
+  const y0 = Math.min(...ys) - pad;
+  const w = Math.max(...xs) - x0 + pad;
+  const h = Math.max(...ys) - y0 + pad;
+  return (
+    <svg className={className} viewBox={`${x0} ${y0} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {p.rooms.map((r) => {
+        const poly = roomPolygon(p, r);
+        return <polygon key={r.id} points={poly.map((q) => `${q.x},${q.y}`).join(' ')} fill="var(--bg)" />;
+      })}
+      {p.items.map((it) => (
+        <rect
+          key={it.id}
+          x={-it.w / 2}
+          y={-it.d / 2}
+          width={it.w}
+          height={it.d}
+          transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`}
+          fill={it.productId ? 'var(--brand)' : 'var(--concrete)'}
+          stroke="var(--ink)"
+          strokeWidth={1.2}
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+      {p.walls.map((wl) => {
+        const g = wallGeom(p, wl);
+        return <line key={wl.id} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke="var(--wall)" strokeWidth={wl.thickness} strokeLinecap="square" />;
+      })}
+    </svg>
+  );
+}
+
+const ELEV_FILL: Partial<Record<MaterialKey | Mat, string>> = {
+  'rovere-chiaro': '#d9bd94',
+  'rovere-sonoma': '#d4b27f',
+  noce: '#8a6448',
+  'marrone-nero': '#4a3d36',
+  'tessuto-grigio-scuro': '#6b6f75',
+  'tessuto-grigio-chiaro': '#bdbebb',
+  'tessuto-beige': '#d8ccb6',
+  'tessuto-verde': '#7b8a68',
+  'metallo-nero': '#2a2c2f',
+  'plastica-nera': '#2a2c2f',
+  'metallo-cromo': '#c9ccce',
+  fessura: '#9c9a94',
+  materasso: '#f6f4ef',
+  biancheria: '#e2e6ea',
+  wood: '#d9bd94',
+  dark: '#2a2c2f',
+  metal: '#c9ccce',
+  cushion: 'var(--concrete)',
+};
+
+/**
+ * Prospetto frontale quotato: il prodotto disegnato alle sue misure, con larghezza e altezza sul nastro.
+ * Usa il modello 3D fedele se c'è, altrimenti il mobile generico della stessa categoria.
+ */
+export function Elevation({ product, className }: { product: Product; className?: string }) {
+  const W = product.w ?? 80;
+  const H = product.h ?? 80;
+  const D = product.d ?? 40;
+  const m = modelFor(product.id);
+  type R = { x: number; z: number; w: number; h: number; y: number; d: number; fill: string };
+  let rects: R[];
+  if (m) {
+    rects = buildPieces(m.spec, { w: W, d: D, h: H }).map((q) => ({ x: q.x, z: q.z, w: q.w, h: q.h, y: q.y, d: q.d, fill: ELEV_FILL[q.mat] ?? 'var(--bg)' }));
+  } else {
+    const def = FURNITURE.find((f) => f.catalog === product.category) ?? defOf('sideboard');
+    const it = { ...newItem(def.type, 0, 0), w: W, d: D, h: H };
+    rects = def.parts(it).map((q) => ({ x: q.x, z: q.z, w: q.w, h: q.h, y: q.y, d: q.d, fill: ELEV_FILL[q.mat] ?? 'var(--bg)' }));
+  }
+  // dal fondo verso il fronte: i pezzi davanti coprono quelli dietro
+  rects.sort((a, b) => a.y + a.d / 2 - (b.y + b.d / 2));
+  const S = Math.max(W, H);
+  const padL = S * 0.04;
+  const padR = S * 0.2;
+  const padB = S * 0.2;
+  const vb = `${-W / 2 - padL} ${-H - S * 0.05} ${W + padL + padR} ${H + S * 0.05 + padB}`;
+  const fs = S * 0.09;
+  const tape = (x: number, y: number, t: string, vertical = false) => {
+    const tw = fs * 0.52 * t.length + fs * 0.6;
+    const th = fs * 1.25;
+    return (
+      <g transform={`translate(${x} ${y})${vertical ? ' rotate(-90)' : ''}`}>
+        <rect x={-tw / 2} y={-th / 2} width={tw} height={th} rx={fs * 0.12} fill="var(--brand)" stroke="var(--brand-ink)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <text x={0} y={0} fontSize={fs} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="var(--brand-ink)" fontFamily="var(--f-tech)">
+          {t}
+        </text>
+      </g>
+    );
+  };
+  const yb = S * 0.1;
+  const xr = W / 2 + S * 0.1;
+  return (
+    <svg className={className} viewBox={vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <line x1={-W / 2 - padL} y1={0} x2={W / 2 + padR} y2={0} stroke="var(--ink)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      {rects.map((r, i) =>
+        r.w > 0.3 && r.h > 0.3 ? (
+          <rect key={i} x={r.x - r.w / 2} y={-(r.z + r.h)} width={r.w} height={r.h} fill={r.fill} stroke="var(--ink)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+        ) : null,
+      )}
+      <g stroke="var(--ink)" strokeWidth={1} vectorEffect="non-scaling-stroke">
+        <line x1={-W / 2} y1={yb} x2={W / 2} y2={yb} vectorEffect="non-scaling-stroke" />
+        <line x1={-W / 2} y1={yb - fs * 0.4} x2={-W / 2} y2={yb + fs * 0.4} vectorEffect="non-scaling-stroke" />
+        <line x1={W / 2} y1={yb - fs * 0.4} x2={W / 2} y2={yb + fs * 0.4} vectorEffect="non-scaling-stroke" />
+        <line x1={xr} y1={0} x2={xr} y2={-H} vectorEffect="non-scaling-stroke" />
+        <line x1={xr - fs * 0.4} y1={-H} x2={xr + fs * 0.4} y2={-H} vectorEffect="non-scaling-stroke" />
+        <line x1={xr - fs * 0.4} y1={0} x2={xr + fs * 0.4} y2={0} vectorEffect="non-scaling-stroke" />
+      </g>
+      {tape(0, yb, fmtCm(W))}
+      {tape(xr, -H / 2, fmtCm(H), true)}
+    </svg>
+  );
+}
+
+/** icone a tratto della barra in basso, disegnate come segni da tavola */
+export function Icon({ name }: { name: 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' }) {
+  const d: Record<string, JSX.Element> = {
+    add: (
+      <>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
+        <path d="M12 8v8M8 12h8" />
+      </>
+    ),
+    build: (
+      <>
+        <path d="M3 20h18M3 20V5h18v15" />
+        <path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v5" />
+      </>
+    ),
+    measure: (
+      <>
+        <path d="M3 8v8M21 8v8M3 12h18" />
+        <path d="M7 9.5 3.5 12 7 14.5M17 9.5l3.5 2.5-3.5 2.5" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M8 6h13M8 12h13M8 18h13" />
+        <path d="M3.5 6h1M3.5 12h1M3.5 18h1" />
+      </>
+    ),
+    back: <path d="M15 4 7 12l8 8" />,
+    close: <path d="M6 6l12 12M18 6 6 18" />,
+    undo: (
+      <>
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+      </>
+    ),
+    redo: (
+      <>
+        <path d="m15 14 5-5-5-5" />
+        <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+      </>
+    ),
+    render: (
+      <>
+        <path d="M4 7h4l2-2.5h4L16 7h4v12H4z" />
+        <circle cx="12" cy="13" r="3.5" />
+      </>
+    ),
+  };
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {d[name]}
+    </svg>
+  );
+}

@@ -29,21 +29,32 @@ Uso del marchio:
 - Mai ruotarlo, mai cambiare il giallo, mai metterlo su sfondi gialli o a righe.
 
 ## Colori
+L'idea: la tavola tecnica dell'architetto più il metro snodato giallo. Carta bianca, inchiostro nero, giallo metro.
+
 | Token | Chiaro | Ruolo |
 |---|---|---|
-| `--brand` giallo metro | #F4C430 | Marchio, evidenziatori, badge «nuovo». Mai per il testo. |
-| `--brand-ink` inchiostro | #18212A | Testo principale, quota del marchio, muri della pianta. |
-| `--accent` blu quota | #1F4FD8 | Azioni (pulsanti primari, link), misure prese in casa. |
-| `--est` grigio stima | #8A949B | Misure dedotte dal disegno, sempre con «≈». |
-| `--ok` / `--warn` / `--no` | #2F7A48 / #A2650C / #B2392C | Solo per l'esito: ci sta / con riserva / non ci sta. |
+| `--bg` carta | #FFFFFF | Fondo della pianta e dei fogli. |
+| `--sheet` cemento chiaro | #F4F4F1 | Fondo dell'app e dei riquadri dei disegni. |
+| `--ink` inchiostro | #121416 | Testo, bordi da 1,5 px, muri, barra in basso del telefono, selezione. |
+| `--brand` giallo metro | #FFCD1C | Azioni principali, quote come nastri gialli, mobile selezionato, bordo-metro dei fogli. |
+| `--concrete` | #E4E3DE | Cuscini, mobili generici, piani secondari. |
+| `--est` grigio stima | — | Misure dedotte dal disegno, sempre con «≈». |
+| `--ok` / `--warn` / `--no` | #17804A / ambra / #D23A1F | Solo per l'esito: ci sta / con riserva / non ci sta. |
 
-Regola: il verde, l'ambra e il rosso significano **solo** compatibilità. Non usarli per decorare.
-Il blu significa **misurato o cliccabile**. Il giallo è **CiSta**.
+Regole: il verde, l'ambra e il rosso significano **solo** compatibilità. Niente blu: le azioni sono gialle con bordo
+inchiostro, i link sono inchiostro sottolineato. Angoli a 3 px, niente ombre morbide: i bordi fanno il lavoro.
+Il bordo-metro (`.ruler`, tacche ogni centimetro e ogni 5) apre fogli, barra di selezione e card «Nuovo progetto».
 
 ## Caratteri
-- **Barlow Condensed** (titoli, etichette, numeri delle quote): ricorda il lettering delle tavole tecniche ed è stretto, quindi le misure
-  stanno sulle linee senza coprire il disegno. Numeri sempre tabellari.
-- **IBM Plex Sans** (testo): leggibile a 13–15 px nei pannelli, con buone cifre.
+- **Barlow Condensed** (titoli, etichette, pulsanti, numeri delle quote): ricorda il lettering delle tavole tecniche ed è stretto,
+  quindi le misure stanno sulle linee senza coprire il disegno.
+- **Barlow** (testo): stessa famiglia, leggibile a 14–16 px.
+- Etichette in maiuscolo/minuscolo normale: niente maiuscoletto spaziato.
+
+## Disegni
+- Miniatura del progetto = la sua pianta (muri pieni, prodotti veri in giallo).
+- Ogni prodotto del catalogo ha il suo prospetto frontale disegnato alle misure del negozio, con larghezza e altezza sul nastro.
+- Icone a tratto 1,8 px disegnate per CiSta, niente emoji.
 
 ## Tono di voce
 Parliamo come un amico che fa il geometra: preciso, concreto, mai saccente.

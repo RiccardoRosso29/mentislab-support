@@ -5,7 +5,7 @@ import { useStore, type Tool } from '../model/store';
 import { add, dist, fmtCm, labelPoint, mul, norm, perp, sub, uid, v } from '../model/geometry';
 import { addWall, changeWallLength, ensureNode, moveNode, roomArea, roomPolygon, snapToWall, solidSpans, wallGeom } from '../model/project';
 import { defOf, newItem, zonesOf, type Part } from '../model/furniture';
-import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening } from '../model/edit';
+import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, dragItemTo } from '../model/edit';
 import { track } from '../model/analytics';
 
 type ViewT = { s: number; tx: number; ty: number };
@@ -288,8 +288,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       begin();
       apply((p) => {
         const it = p.items.find((i) => i.id === dr.id)!;
-        let next: Item = { ...it, x: dr.orig.x + w.x - dr.start.x, y: dr.orig.y + w.y - dr.start.y };
-        if (!e.shiftKey) next = snapToWall(p, next, 18) ?? next;
+        const next: Item = dragItemTo(p, it, dr.orig.x + w.x - dr.start.x, dr.orig.y + w.y - dr.start.y, e.shiftKey);
         return { ...p, items: p.items.map((i) => (i.id === dr.id ? next : i)) };
       }, false);
     } else if (dr.mode === 'fixture') {
@@ -452,8 +451,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
           ))}
           {clr.map((c, i) => (
             <g key={i} pointerEvents="none">
-              <line x1={c.from.x} y1={c.from.y} x2={c.to.x} y2={c.to.y} stroke="var(--accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-              <Label at={mul(add(c.from, c.to), 0.5)} text={fmtCm(c.value)} fs={fs} color="var(--accent)" />
+              <line x1={c.from.x} y1={c.from.y} x2={c.to.x} y2={c.to.y} stroke="var(--ink)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+              <Label at={mul(add(c.from, c.to), 0.5)} text={fmtCm(c.value)} fs={fs} color="var(--accent)" boxed size={11} />
             </g>
           ))}
           {/* anteprime degli strumenti */}
@@ -556,6 +555,19 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
 // ---------- componenti di disegno ----------
 
 function Label({ at, text, fs, color = 'var(--ink)', boxed, size = 12, weight = 600 }: { at: Vec; text: string; fs: (n: number) => number; color?: string; boxed?: boolean; size?: number; weight?: number }) {
+  // le misure in evidenza sono un pezzo di metro giallo con la cifra in inchiostro
+  if (boxed) {
+    const h = fs(size + 7);
+    const w = fs(size * 0.5 * text.length + 10);
+    return (
+      <g pointerEvents="none">
+        <rect x={at.x - w / 2} y={at.y - h / 2} width={w} height={h} rx={fs(2)} fill="var(--brand)" stroke="var(--brand-ink)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+        <text x={at.x} y={at.y} fontSize={fs(size)} fontWeight={700} fill="var(--brand-ink)" textAnchor="middle" dominantBaseline="central">
+          {text}
+        </text>
+      </g>
+    );
+  }
   return (
     <text
       x={at.x}
@@ -565,7 +577,7 @@ function Label({ at, text, fs, color = 'var(--ink)', boxed, size = 12, weight = 
       fill={color}
       textAnchor="middle"
       dominantBaseline="central"
-      style={{ paintOrder: 'stroke', stroke: 'var(--sheet)', strokeWidth: boxed ? fs(5) : fs(3.5), strokeLinejoin: 'round' }}
+      style={{ paintOrder: 'stroke', stroke: 'var(--bg)', strokeWidth: fs(3.5), strokeLinejoin: 'round' }}
       pointerEvents="none"
     >
       {text}
@@ -590,7 +602,7 @@ function Rooms({ p, sel, fs }: { p: Project; sel: ReturnType<typeof useStore.get
         const selected = sel?.kind === 'room' && sel.id === r.id;
         return (
           <g key={r.id}>
-            <polygon data-k="room" data-id={r.id} points={poly.map((q) => `${q.x},${q.y}`).join(' ')} fill={FLOOR[r.floor]} stroke={selected ? 'var(--accent)' : 'none'} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            <polygon data-k="room" data-id={r.id} points={poly.map((q) => `${q.x},${q.y}`).join(' ')} fill={FLOOR[r.floor]} stroke={selected ? 'var(--ink)' : 'none'} strokeWidth={2} vectorEffect="non-scaling-stroke" />
             {selected &&
               poly.map((a, i) => {
                 const b = poly[(i + 1) % poly.length];
@@ -819,7 +831,7 @@ function ItemShape({ it, selected, bad, showZone, fs }: { it: Item; selected: bo
   const def = defOf(it.type);
   const parts = def.parts(it).slice().sort((a, b) => a.z + a.h - (b.z + b.h));
   const color = it.color ?? def.color;
-  const stroke = bad ? 'var(--no)' : selected ? 'var(--accent)' : 'var(--ink)';
+  const stroke = bad ? 'var(--no)' : 'var(--ink)';
   return (
     <g transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`} data-k="item" data-id={it.id} style={{ cursor: it.fixed ? 'pointer' : 'move' }} data-testid={`item-${it.type}`}>
       {showZone &&
@@ -827,17 +839,19 @@ function ItemShape({ it, selected, bad, showZone, fs }: { it: Item; selected: bo
           <rect key={i} x={z.x - z.w / 2} y={z.y - z.d / 2} width={z.w} height={z.d} fill="var(--zone)" stroke="var(--accent)" strokeDasharray="3 3" strokeWidth={0.6} vectorEffect="non-scaling-stroke" pointerEvents="none" />
         ))}
       {parts.map((pt, i) => {
-        const fill = pt.mat === 'main' ? color : pt.mat === 'cushion' ? color : MAT_2D[pt.mat];
-        const op = pt.mat === 'cushion' ? 0.75 : 1;
+        // tavola tecnica: arredi a tratto su fondo carta, il selezionato evidenziato in giallo metro
+        void color;
+        const fill = selected ? 'var(--brand)' : pt.mat === 'cushion' ? 'var(--concrete)' : pt.mat === 'main' ? 'var(--bg)' : MAT_2D[pt.mat];
+        const op = selected && pt.mat === 'cushion' ? 0.55 : 1;
         if (pt.shape === 'cyl')
-          return <ellipse key={i} cx={pt.x} cy={pt.y} rx={pt.w / 2} ry={pt.d / 2} fill={fill} fillOpacity={op} stroke={stroke} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />;
+          return <ellipse key={i} cx={pt.x} cy={pt.y} rx={pt.w / 2} ry={pt.d / 2} fill={fill} fillOpacity={op} stroke={stroke} strokeWidth={0.9} vectorEffect="non-scaling-stroke" />;
         return (
-          <rect key={i} x={pt.x - pt.w / 2} y={pt.y - pt.d / 2} width={pt.w} height={pt.d} rx={pt.shape === 'round' ? Math.min(4, pt.w / 4, pt.d / 4) : 0} fill={fill} fillOpacity={op} stroke={stroke} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />
+          <rect key={i} x={pt.x - pt.w / 2} y={pt.y - pt.d / 2} width={pt.w} height={pt.d} rx={pt.shape === 'round' ? Math.min(4, pt.w / 4, pt.d / 4) : 0} fill={fill} fillOpacity={op} stroke={stroke} strokeWidth={0.9} vectorEffect="non-scaling-stroke" />
         );
       })}
       <rect x={-it.w / 2} y={-it.d / 2} width={it.w} height={it.d} fill="transparent" stroke={selected || bad ? stroke : 'transparent'} strokeWidth={2} vectorEffect="non-scaling-stroke" />
       {selected && (
-        <text y={-it.d / 2 - fs(10)} fontSize={fs(11)} textAnchor="middle" fill="var(--accent)" fontWeight={600} transform={`rotate(${-it.rot} 0 ${-it.d / 2 - fs(10)})`} pointerEvents="none">
+        <text y={-it.d / 2 - fs(10)} fontSize={fs(12)} textAnchor="middle" fill="var(--ink)" fontWeight={700} transform={`rotate(${-it.rot} 0 ${-it.d / 2 - fs(10)})`} pointerEvents="none" style={{ paintOrder: 'stroke', stroke: 'var(--bg)', strokeWidth: fs(3.5) }}>
           {`${fmtCm(it.w)} × ${fmtCm(it.d)} · h ${fmtCm(it.h)}`}
         </text>
       )}
