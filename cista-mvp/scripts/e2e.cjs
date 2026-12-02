@@ -135,6 +135,44 @@ const check = (name, ok, detail = '') => {
       check(`Telefono ${r || 'home'}: nessuno scorrimento orizzontale`, over <= 1, `${over}px`);
     }
     await phone.close();
+
+    // 10. app sul telefono: nuovo progetto, stanza, prodotti veri con modello 3D, render
+    const m = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    m.on('pageerror', (e) => errors.push(e.message));
+    await m.goto(BASE + '#app');
+    await m.evaluate(() => localStorage.removeItem('cista:project'));
+    await m.reload();
+    await m.click('[data-testid=m-new]');
+    await m.fill('#start-w', '3,6 m');
+    await m.fill('#start-d', '300');
+    await m.click('[data-testid=start-room]');
+    check('Telefono: il nuovo progetto apre l’editor a tutto schermo', (await m.locator('[data-testid=m-editor]').count()) === 1);
+    for (const id of ['ikea-it-20522046', 'ikea-it-50341148', 'ikea-it-s49416776']) {
+      await m.click('[data-testid=m-add]');
+      await m.click(`[data-testid=m-add-${id}]`);
+      await m.waitForTimeout(200);
+    }
+    await m.waitForTimeout(1000);
+    const ov = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.length);
+    check('Telefono: tre prodotti veri aggiunti dal catalogo', ov === 3, `${ov} mobili`);
+    const warn = await m.locator('.m-warn').count();
+    check('Telefono: il terzo mobile trova un posto libero (nessuna sovrapposizione)', warn === 0);
+    check('Telefono: la barra del mobile selezionato mostra il prodotto', /LAGKAPTEN/.test(await m.locator('[data-testid=m-selbar]').innerText()));
+    await m.click('[data-testid=m-3d]');
+    await m.waitForTimeout(1500);
+    await m.click('[data-testid=m-render]');
+    const rendered = await m.waitForSelector('[data-testid=render-dialog] img', { timeout: 40000 }).then(() => true, () => false);
+    check('Telefono: il render della stanza si crea', rendered);
+    await m.close();
+
+    // 11. laboratorio modelli: il modello ha le misure del sito
+    const lab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    lab.on('pageerror', (e) => errors.push(e.message));
+    await lab.goto(BASE + '#modelli');
+    await lab.click('[data-testid=lab-ikea-it-80275887]');
+    const md = await lab.locator('[data-testid=lab-model-dims]').innerText();
+    check('Laboratorio: il KALLAX del modello misura 77 × 39 × 147', /77\s+39\s+147/.test(md.replace(/\s+/g, ' ')), md.replace(/\s+/g, ' '));
+    await lab.close();
     check('Nessun errore JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     check('Esecuzione', false, e.message);

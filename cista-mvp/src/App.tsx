@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore, loadSaved } from './model/store';
 import { demoProject } from './data/demo-project';
 import { decodeProject } from './model/share';
@@ -10,7 +10,9 @@ import SeoPage, { SEO_PAGES } from './pages/SeoPage';
 import { HowItWorks, HowWeEarn, Privacy } from './pages/InfoPages';
 import Metrics from './pages/Metrics';
 import Review from './pages/Review';
-import ModelLab from './pages/ModelLab';
+const ModelLab = lazy(() => import('./pages/ModelLab'));
+import MobileEditor from './mobile/MobileEditor';
+import MobileHome from './mobile/MobileHome';
 import StartDialog from './editor/StartDialog';
 import Logo from './brand/Logo';
 import { getMarket, MARKETS, setMarket, type Market } from './model/market';
@@ -21,6 +23,7 @@ const route = () => decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'h
 export default function App() {
   const [r, setR] = useState(route());
   const [start, setStart] = useState(false);
+  const phone = usePhone();
   const project = useStore((s) => s.project);
   const chosen = project.items.filter((i) => i.chosen && i.productId).length;
 
@@ -59,6 +62,10 @@ export default function App() {
   ];
   const current = isEditor ? (r === 'demo' ? 'demo' : 'editor') : r;
 
+  // sul telefono: app a tutto schermo, con i progetti come schermata iniziale
+  if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;
+  if (isEditor && phone) return <MobileEditor key={project.id} readOnlyHint={r.startsWith('progetto-')} />;
+
   return (
     <div className="app">
       <header className="top">
@@ -85,7 +92,11 @@ export default function App() {
           {r === 'privacy' && <Privacy />}
           {r === 'metriche' && <Metrics />}
           {r === 'revisione' && <Review />}
-          {r === 'modelli' && <ModelLab />}
+          {r === 'modelli' && (
+            <Suspense fallback={<p className="page-in">Carico i modelli 3D…</p>}>
+              <ModelLab />
+            </Suspense>
+          )}
           {seo && <SeoPage page={seo} />}
           {!['home', 'lista', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
             <div className="page-in narrow">
@@ -129,6 +140,18 @@ export default function App() {
       {start && <StartDialog onClose={() => setStart(false)} />}
     </div>
   );
+}
+
+function usePhone() {
+  const q = '(max-width: 760px)';
+  const [m, setM] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => {
+    const mq = matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return m;
 }
 
 function alertLater(msg: string) {

@@ -232,7 +232,7 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
   const cam = useStore((s) => s.cam);
   const sel = useStore((s) => s.sel);
   const project = useStore((s) => s.project);
-  const { camera, gl, invalidate } = useThree();
+  const { camera, gl, invalidate, size } = useThree();
   const ctl = useRef<OrbitControls>();
   const keys = useRef(new Set<string>());
   const look = useRef({ yaw: 0, pitch: 0 });
@@ -274,14 +274,16 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
       c.enabled = true;
       (camera as THREE.PerspectiveCamera).fov = 40;
       c.target.copy(center);
-      const d = Math.max(span, 7);
+      // in verticale (telefono) l'angolo orizzontale è stretto: la camera si allontana per vedere tutta la casa
+      const asp = size.width / Math.max(1, size.height);
+      const d = Math.max(span, 5) * (asp < 1 ? 1.25 / Math.max(asp, 0.45) : 1);
       if (cam === 'top') camera.position.set(center.x, d * 1.6, center.z + 0.01);
       else camera.position.set(center.x + d * 0.5, d * 0.95, center.z + d * 0.9);
       c.update();
     }
     (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
     invalidate();
-  }, [cam, center, span]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cam, center, span, size.width > size.height]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (cam !== 'walk') return;

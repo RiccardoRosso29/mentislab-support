@@ -35,26 +35,8 @@ export function ProductObject({ spec, dims, tint }: { spec: ModelSpec; dims: Dim
   return <primitive object={obj} />;
 }
 
-export type RenderRequest = { width?: number; onDone: (dataUrl: string) => void };
-export const RENDER_EVENT = 'cista-render';
-
-/** richiede un render di qualità alla scena 3D aperta */
-export function requestRender(width?: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('Nessuna vista 3D aperta')), 15000);
-    dispatchEvent(
-      new CustomEvent<RenderRequest>(RENDER_EVENT, {
-        detail: {
-          width,
-          onDone: (u) => {
-            clearTimeout(t);
-            resolve(u);
-          },
-        },
-      }),
-    );
-  });
-}
+import { RENDER_EVENT, type RenderRequest } from './renderRequest';
+export { requestRender } from './renderRequest';
 
 /**
  * Render di qualità: risoluzione più alta, ombre più fini e occlusione ambientale (GTAO) per i contatti

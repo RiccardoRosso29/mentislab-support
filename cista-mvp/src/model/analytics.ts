@@ -13,7 +13,8 @@ export type EventName =
   | 'product_tried_in_3d'
   | 'product_chosen'
   | 'outbound_click'
-  | 'list_viewed';
+  | 'list_viewed'
+  | 'render_created';
 
 export type Event = { name: EventName; at: string; props?: Record<string, string | number | boolean | null> };
 
