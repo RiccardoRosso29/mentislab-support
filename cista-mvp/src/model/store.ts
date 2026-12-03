@@ -121,7 +121,7 @@ export const useStore = create<State>((set, get) => ({
   lowWalls: false,
   daytime: 'day',
   lift: null,
-  showZones: true,
+  showZones: false,
   panel: 'library',
   wallKind: 'int',
   wallThickness: 10,

@@ -20,7 +20,7 @@ export function ProjectThumb({ p, className }: { p: Project; className?: string 
     <svg className={className} viewBox={`${x0} ${y0} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {p.rooms.map((r) => {
         const poly = roomPolygon(p, r);
-        return <polygon key={r.id} points={poly.map((q) => `${q.x},${q.y}`).join(' ')} fill="var(--bg)" />;
+        return <polygon key={r.id} points={poly.map((q) => `${q.x},${q.y}`).join(' ')} fill={`var(--floor-${r.floor})`} />;
       })}
       {p.items.map((it) => (
         <rect
@@ -30,8 +30,8 @@ export function ProjectThumb({ p, className }: { p: Project; className?: string 
           width={it.w}
           height={it.d}
           transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`}
-          fill={it.productId ? 'var(--brand)' : 'var(--concrete)'}
-          stroke="var(--ink)"
+          fill={it.productId ? 'var(--brand-soft)' : 'var(--concrete)'}
+          stroke={it.productId ? 'var(--brand)' : 'var(--faint)'}
           strokeWidth={1.2}
           vectorEffect="non-scaling-stroke"
         />
@@ -128,7 +128,7 @@ export function Elevation({ product, className }: { product: Product; className?
 }
 
 /** icone a tratto della barra in basso, disegnate come segni da tavola */
-export function Icon({ name }: { name: 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' }) {
+export function Icon({ name }: { name: 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube' }) {
   const d: Record<string, JSX.Element> = {
     add: (
       <>
@@ -152,6 +152,32 @@ export function Icon({ name }: { name: 'add' | 'build' | 'measure' | 'list' | 'b
       <>
         <path d="M8 6h13M8 12h13M8 18h13" />
         <path d="M3.5 6h1M3.5 12h1M3.5 18h1" />
+      </>
+    ),
+    gallery: (
+      <>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+        <circle cx="9" cy="10" r="1.8" />
+        <path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5" />
+      </>
+    ),
+    sofa: (
+      <>
+        <path d="M5 11V8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5V11" />
+        <path d="M3.5 12.5a1.8 1.8 0 0 1 3.5 0V14h10v-1.5a1.8 1.8 0 0 1 3.5 0V18h-17z" />
+        <path d="M6 18v1.5M18 18v1.5" />
+      </>
+    ),
+    check: (
+      <>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+        <path d="m8 12.5 3 3 5-6" />
+      </>
+    ),
+    cube: (
+      <>
+        <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z" />
+        <path d="M4 7.5 12 12l8-4.5M12 12v9" />
       </>
     ),
     back: <path d="M15 4 7 12l8 8" />,

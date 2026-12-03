@@ -18,38 +18,48 @@ Cosa promettiamo (e cosa no):
 - ✔ Gratis, senza registrazione, il progetto resta nel browser.
 - ✘ Niente «render da sogno» o «AI che arreda per te»: non è il nostro mestiere e non lo diciamo.
 
-## Stile «costruisci la tua casa» (da dicembre 2026)
-L'app si usa come un gioco di costruzione: una casa delle bambole sul prato, sotto il cielo, che si arreda con le mani.
-Il gioco rende il processo leggero; i numeri restano veri. **Ispirazione di genere, identità nostra**: nessun elemento,
-icona, colore-firma o interfaccia presi da giochi esistenti.
+## Il marchio (dicembre 2026)
+**Il segno è una C che abbraccia un mobile.** La C è il nome (cista) e insieme le pareti di una stanza vista in pianta;
+il quadrato color cotto al centro è il mobile che *ci sta*, con il suo margine tutto intorno. Si legge a 16 px come
+favicon e funziona a un colore solo.
+
+- File: `src/brand/Logo.tsx` (`Mark` e `Logo`), `public/favicon.svg`.
+- Logotipo: **cista** in minuscolo, Bricolage Grotesque 750, spaziatura −0,04 em. Nei testi il nome resta **CiSta**.
+- Versioni: piastrella inchiostro con C crema (standard), piastrella crema con C inchiostro (tema scuro), senza piastrella su fondi pieni.
+- Il quadrato è sempre cotto. Non ruotare il segno, non aggiungere ombre o sfumature, non mettere la C a colori.
+- Area di rispetto: metà del lato della piastrella su ogni lato.
+
+## Colori: «quaderno dell'architetto»
+Carta calda, inchiostro blu-notte e un solo colore caldo, il **cotto** dei pavimenti e dei tetti italiani.
+Il cotto è l'unico colore d'azione: se un elemento è cotto, si può toccare o è la cosa più importante sullo schermo.
 
 | Token | Chiaro | Scuro | Ruolo |
 |---|---|---|---|
-| `--bg` | #FFFDF7 | navy | Fondo dei fogli. |
-| `--sheet` | #EEF7FF | navy più chiaro | Fondo dell'app (cielo). |
-| `--ink` | #23304A | chiaro | Testo, contorni morbidi. |
-| `--accent` blu cielo | #2F8CFF | — | Scelte attive (segmenti, vista selezionata). |
-| `--brand` giallo metro | #FFC83A | — | Azione principale (Render, Aggiungi), segnalino sopra il mobile selezionato. |
-| `--ok` / `--no` | #2FAE58 / #F0524F | — | **Solo** esito: ci sta / non ci sta; pedana verde o rossa sotto il mobile. |
-| `--grass`, `--sky-1/2` | — | — | Prato e cielo della scena 3D e delle miniature. |
+| `--bg` carta | #FBF8F3 | #12151C | Fondo dell'app. |
+| `--panel` | #FFFFFF | #1F2430 | Carte, fogli, pannelli. |
+| `--ink` inchiostro | #1C2230 | #F3EFE8 | Testo, contorni, sezione dei muri nel 3D. |
+| `--muted` | #6B6F7A | #A2A6B0 | Testo secondario. |
+| `--brand` cotto | #E0603F | #EC7050 | Azione principale, selezione nella pianta e nel 3D, quadrato del segno. |
+| `--ok` / `--no` | verde / rosso | — | **Solo** esito: ci sta / non ci sta; pedana sotto il mobile. |
 
-Forme: pulsanti a pillola che «si schiacciano» (ombra sotto che sparisce alla pressione), angoli 14 px, fogli che salgono con un
-piccolo rimbalzo, dock in basso con icone in bolle colorate (verde Aggiungi, arancio Costruisci, blu Misure, viola Lista).
-Nel 3D: cielo a sfumatura, prato, segnalino giallo che ruota sopra il mobile selezionato, pedana colorata, **Giorno/Sera**
-(di sera si accendono le plafoniere delle stanze).
+Nel 3D: prato salvia e cielo velato (niente verdi e azzurri saturi), sommità dei muri scura come il «poché» delle piante.
 
 ## Caratteri
-- **Fredoka** (titoli, pulsanti, numeri grandi): rotondo e amichevole, da gioco.
-- **Nunito** (testo): leggibile a 14–16 px, stesso spirito morbido.
+- **Bricolage Grotesque** (titoli, numeri, logotipo): grottesco con carattere, stretto nei titoli grandi.
+- **DM Sans** (testo e interfaccia): neutro e leggibile a 13–16 px.
+- Quattro misure: 31–34 px titolo della home, 21 px sezioni, 15–16 px testo, 13 px note. Mai sotto i 12 px.
 
-## Il segno: la quota
-Il marchio resta la **quota** su quadrato **giallo metro** (`public/favicon.svg`, `src/brand/Logo.tsx`).
-Il quadrato resta giallo anche nel tema scuro; mai ruotarlo o cambiarne il giallo.
+## Forme
+Angoli 12 px per pulsanti e campi, 18–26 px per carte e fogli. Ombre morbide a tre livelli (`--sh-1/2/3`).
+Controlli segmentati come in iOS (fondo grigio-carta, cursore bianco), barra in basso semplice con un'icona per voce.
+La home segue lo schema delle app di arredo più curate: copertina con immagine vera del 3D, «I tuoi progetti»,
+caroselli orizzontali (piante da cui partire, mobili veri in 3D, render), tre passi «Misura · Scegli · Ci sta».
 
 ## Disegni
-- Miniatura del progetto = la sua pianta su prato e cielo.
+- Miniatura del progetto = la sua pianta, con i pavimenti delle stanze e i mobili veri in cotto chiaro.
+- Ogni mobile vero ha la sua foto 3D (generata nell'app, sfondo carta e ombra a terra).
 - Ogni prodotto del catalogo ha il suo prospetto frontale alle misure del negozio.
-- Le emoji sono ammesse solo come icone di stato brevi (☀️ Giorno, 🌙 Sera, 📷 foto), mai nei testi.
+- Icone a tratto 1,8 px, angoli arrotondati; le emoji solo come stato brevissimo (☀️ Giorno, 🌙 Sera), mai nei testi.
 
 ## Tono di voce
 Parliamo come un amico che fa il geometra: preciso, concreto, mai saccente.

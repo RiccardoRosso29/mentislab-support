@@ -14,7 +14,8 @@ import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
-import { Elevation, Icon } from '../brand/Drawings';
+import { Icon } from '../brand/Drawings';
+import { ProductShot } from '../brand/ProductShot';
 import { track } from '../model/analytics';
 import type { Product, Project, Vec } from '../model/types';
 
@@ -146,7 +147,7 @@ function AddSheet({ onDone }: { onDone: () => void }) {
           <ul className="m-products">
             {shown.map((p) => (
               <li key={p.id}>
-                <Elevation product={p} className="m-elev" />
+                <ProductShot product={p} className="m-elev" />
                 <div className="m-prod-txt">
                   <b>{p.title}</b>
                   <span className="note">

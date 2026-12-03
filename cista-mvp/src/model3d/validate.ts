@@ -57,7 +57,7 @@ export function validateSpec(spec: ModelSpec, dims: Dims): Check {
       if (spec.shelves < 0 || spec.shelves > 15) e('ripiani fuori misura (0–15)');
       if (spec.side < 0.8 || spec.side > 6 || spec.shelf < 0.8 || spec.shelf > 6) e('spessori non plausibili (0,8–6 cm)');
       if (spec.plinth < 0 || spec.plinth > 20) e('zoccolo non plausibile (0–20 cm)');
-      if ((spec.drawers?.h ?? 0) + (spec.doors?.h ?? 0) > H - spec.plinth - 10) e('ante/cassetti più alti del mobile');
+      if ((spec.drawers || spec.doors) && (spec.drawers?.h ?? 0) + (spec.doors?.h ?? 0) > H - spec.plinth - 10) e('ante/cassetti più alti del mobile');
       break;
     case 'drawer-chest':
       if (spec.cols < 1 || spec.rows < 1 || spec.cols > 6 || spec.rows > 12) e('griglia di cassetti fuori misura');

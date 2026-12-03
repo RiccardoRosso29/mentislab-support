@@ -12,6 +12,8 @@ import { collisions, snapDrag } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
+import { genericSpec } from '../model3d/generic';
+import { validateSpec } from '../model3d/validate';
 
 const M = 0.01; // cm → m
 
@@ -73,8 +75,8 @@ function SkyDome({ center, night }: { center: THREE.Vector3; night: boolean }) {
   const geo = useMemo(() => {
     const g = new THREE.SphereGeometry(80, 32, 16);
     const col = new Float32Array(g.attributes.position.count * 3);
-    const top = new THREE.Color(night ? '#0d1532' : '#6fc0ff');
-    const hor = new THREE.Color(night ? '#3a4a7a' : '#e9f6ff');
+    const top = new THREE.Color(night ? '#0d1532' : '#8ec3e6');
+    const hor = new THREE.Color(night ? '#3a4a7a' : '#f1f4f2');
     const c = new THREE.Color();
     for (let i = 0; i < g.attributes.position.count; i++) {
       const y = Math.max(0, g.attributes.position.getY(i) / 80);
@@ -175,12 +177,12 @@ function grassTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#7cc86a';
+  g.fillStyle = '#9dbb7f';
   g.fillRect(0, 0, 256, 256);
   let seed = 3;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 2600; i++) {
-    g.fillStyle = `hsla(${95 + rnd() * 25} ${40 + rnd() * 25}% ${36 + rnd() * 22}% / .55)`;
+    g.fillStyle = `hsla(${88 + rnd() * 20} ${22 + rnd() * 18}% ${42 + rnd() * 18}% / .45)`;
     g.fillRect(rnd() * 256, rnd() * 256, 1.5, 3 + rnd() * 3);
   }
   grassTex = new THREE.CanvasTexture(c);
@@ -209,7 +211,7 @@ function SelectionPin({ h, locked }: { h: number; locked: boolean }) {
     ref.current.rotation.y = t * 1.6;
     invalidate();
   });
-  const col = locked ? '#9aa6bf' : '#ffc83a';
+  const col = locked ? '#9aa6bf' : '#e0603f';
   return (
     <group ref={ref} userData={{ overlay: true }}>
       <mesh rotation={[Math.PI, 0, 0]} userData={{ overlay: true }}>
@@ -249,7 +251,7 @@ function SelectionPad({ w, d, h, locked, lifted, bad }: { w: number; d: number; 
         <lineBasicMaterial color="#121416" />
       </lineLoop>
       <lineSegments geometry={edges} position={[0, (h / 2) * M, 0]} userData={{ overlay: true }}>
-        <lineBasicMaterial color={locked ? '#6b6e72' : lifted ? '#e0a800' : '#121416'} />
+        <lineBasicMaterial color={locked ? '#6b6e72' : lifted ? '#e0603f' : '#121416'} />
       </lineSegments>
       {!lifted && <SelectionPin h={h} locked={locked} />}
       {locked && (
@@ -274,7 +276,13 @@ function SnapGlow({ w, d, h }: { w: number; d: number; h: number }) {
 function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: boolean; lifted: boolean; snapped: boolean; bad: boolean }) {
   const def = defOf(it.type);
   const real = modelFor(it.productId);
-  const parts = useMemo(() => (real ? [] : def.parts(it)), [it, def, real]);
+  // senza prodotto vero: lo stesso costruttore dei prodotti veri (cuscini, gambe, maniglie), se il tipo ce l'ha
+  const generic = useMemo(() => {
+    if (real) return null;
+    const s = genericSpec(it);
+    return s && validateSpec(s, { w: it.w, d: it.d, h: it.h }).errors.length === 0 ? s : null;
+  }, [it, real]);
+  const parts = useMemo(() => (real || generic ? [] : def.parts(it)), [it, def, real, generic]);
   const color = it.color ?? def.color;
   const { select, set } = useStore.getState();
   return (
@@ -289,6 +297,7 @@ function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: 
       }}
     >
       {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
+      {generic && <ProductObject spec={generic} dims={{ w: it.w, d: it.d, h: it.h }} tint={it.color} />}
       {parts.map((p, i) => (
         <mesh key={i} position={[p.x * M, (p.z + p.h / 2) * M, p.y * M]} castShadow receiveShadow>
           {p.shape === 'cyl' ? <cylinderGeometry args={[(p.w / 2) * M, (p.w / 2) * M, p.h * M, 32]} /> : <BevelBox w={p.w} h={p.h} d={p.d} />}
@@ -350,6 +359,9 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
   const glassMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#eef5f8', transparent: true, opacity: 0.22, roughness: 0.02, metalness: 0, ior: 1.5, reflectivity: 0.5 }), []);
   const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.5 }), []);
   const skirtMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.35 }), []);
+  // la sezione dei muri, vista dall'alto, è scura come il «poché» delle piante: le stanze si leggono a colpo d'occhio
+  const capMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3b404b', roughness: 0.8 }), []);
+  const wallMats = useMemo(() => [wallMat, wallMat, capMat, wallMat, wallMat, wallMat], [wallMat, capMat]);
   const cut = (h: number) => (low ? Math.min(h, 110) : h);
   return (
     <group>
@@ -361,7 +373,7 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
           if (zt - z0 < 0.5 || s1 - s0 < 0.2) return null;
           const c = { x: g.a.x + g.dir.x * ((s0 + s1) / 2), y: g.a.y + g.dir.y * ((s0 + s1) / 2) };
           return (
-            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={mat} castShadow receiveShadow>
+            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={mat === wallMat && z1 >= w.height - 0.01 ? wallMats : mat} castShadow receiveShadow>
               <boxGeometry args={[(s1 - s0) * M, (zt - z0) * M, t * M]} />
             </mesh>
           );
@@ -721,11 +733,11 @@ export default function View3D() {
   return (
     <div className="three" data-testid="view3d">
       <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.05, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
-        <color attach="background" args={[night ? '#16203d' : '#bfe5ff']} />
+        <color attach="background" args={[night ? '#16203d' : '#d6e6ee']} />
         <SkyDome center={center} night={night} />
         <StudioEnvironment intensity={night ? 0.06 : 0.35} />
         <RenderCapture />
-        <hemisphereLight args={night ? ['#3a4a7a', '#1c2a1c', 0.18] : ['#dff1ff', '#8fbf73', 0.8]} />
+        <hemisphereLight args={night ? ['#3a4a7a', '#1c2a1c', 0.18] : ['#dff1ff', '#a9b98f', 0.8]} />
         <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={night ? 0.22 : 1.9} color={night ? '#9fb4ff' : '#fff4e0'} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
         <ambientLight intensity={night ? 0.04 : 0.25} />
         {!low && <Ceilings p={project} walk={cam === 'walk'} />}

@@ -648,10 +648,19 @@ function RoomLabels({ p, fs }: { p: Project; fs: (n: number) => number }) {
         const poly = roomPolygon(p, r);
         if (poly.length < 3) return null;
         const c = labelPoint(poly);
+        // il nome compare solo se ci sta nella stanza, alla scala attuale; altrimenti resta la superficie (o niente)
+        const xs = poly.map((q) => q.x);
+        const ys = poly.map((q) => q.y);
+        const roomW = (Math.max(...xs) - Math.min(...xs)) / fs(1);
+        const roomH = (Math.max(...ys) - Math.min(...ys)) / fs(1);
+        const nameW = r.name.length * 7.6 + 8;
+        const area = `${roomArea(p, r).toFixed(1).replace('.', ',')} m²`;
+        if (roomH < 22 || roomW < 40) return null;
+        if (roomW < nameW || roomH < 40) return <Label key={r.id} at={c} text={area} fs={fs} size={11.5} weight={500} color="var(--muted)" />;
         return (
           <g key={r.id}>
-            <Label at={v(c.x, c.y - fs(8))} text={r.name.toUpperCase()} fs={fs} size={14} weight={700} />
-            <Label at={v(c.x, c.y + fs(9))} text={`${roomArea(p, r).toFixed(1).replace('.', ',')} m²`} fs={fs} size={12} weight={500} color="var(--muted)" />
+            <Label at={v(c.x, c.y - fs(8))} text={r.name} fs={fs} size={14} weight={700} />
+            <Label at={v(c.x, c.y + fs(9))} text={area} fs={fs} size={11.5} weight={500} color="var(--muted)" />
           </g>
         );
       })}
@@ -877,6 +886,8 @@ function DimLine({ d, fs, selected }: { d: Dimension; fs: (n: number) => number;
   const color = d.measured ? 'var(--accent)' : 'var(--est)';
   const len = dist(d.a, d.b);
   const text = d.label ?? `${d.measured ? '' : '≈'}${fmtCm(len)}`;
+  // a pianta intera le quote corte si sovrapporrebbero: compaiono avvicinando la pianta (o se selezionate)
+  if (!selected && len / fs(1) < (d.measured ? Math.max(56, text.length * 9) : 320)) return null;
   const tick = (q: Vec) => {
     const k = mul(add(dir, n), fs(4));
     return <line x1={q.x - k.x} y1={q.y - k.y} x2={q.x + k.x} y2={q.y + k.y} stroke={color} strokeWidth={1.3} vectorEffect="non-scaling-stroke" />;

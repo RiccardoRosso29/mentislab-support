@@ -113,7 +113,12 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
     ...(fabric ? { sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.2) } : {}),
     ...(glossy ? { clearcoat: 0.4, clearcoatRoughness: 0.25 } : {}),
   });
-  if (map) m.map = map;
+  if (map) {
+    m.map = map;
+    // rilievo dalla stessa trama: la trama del tessuto e le venature catturano la luce radente
+    m.bumpMap = map;
+    m.bumpScale = fabric ? 2.2 : look.tex === 'wood' ? 0.8 : 0.25;
+  }
   matCache.set(ck, m);
   return m;
 }
@@ -209,7 +214,10 @@ function geometryFor(p: Piece): THREE.BufferGeometry {
     scaleBoxUV(g, p, rep);
     return g;
   }
-  const g = new THREE.BoxGeometry(w, h, d);
+  // anche i pannelli «dritti» hanno lo spigolo appena arrotondato (3 mm) come un pannello vero:
+  // la luce lo prende e il mobile smette di sembrare fatto di scatole
+  const minCm = Math.min(p.w, p.d, p.h);
+  const g = minCm >= 0.9 && p.mat !== 'fessura' ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.3, minCm * 0.3) * M) : new THREE.BoxGeometry(w, h, d);
   scaleBoxUV(g, p, rep);
   return g;
 }

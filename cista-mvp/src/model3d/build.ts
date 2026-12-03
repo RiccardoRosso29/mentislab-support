@@ -280,7 +280,7 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
       const n = Math.max(3, Math.round(iw / 16));
       for (let k = 0; k < n; k++) out.push(box(-iw / 2 + (iw / n) * (k + 0.5), y, zb, iw / n - 4, 2, top - 8 - zb, body, { grain: 'z' }));
     } else if (s.headStyle === 'upholstered') {
-      out.push(rbox(0, y + 1, zb, iw, P * 0.9, top - 8 - zb, front, 3));
+      out.push(rbox(0, y + (y < 0 ? 1 : -1) * Math.min(1, P * 0.05), zb, iw, P * 0.9, top - 8 - zb, front, 3));
     } else {
       out.push(box(0, y, zb, iw, 2, top - 8 - zb, body, { grain: 'z' }));
       // cornice del pannello
