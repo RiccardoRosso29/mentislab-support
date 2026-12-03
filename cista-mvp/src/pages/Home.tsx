@@ -24,7 +24,7 @@ export default function Home() {
           <span className="eyebrow">Planimetria · 3D · {MARKETS[getMarket()].stores.join(' · ')}</span>
           <h1>Mobili che ci stanno. Al centimetro.</h1>
           <p className="lead">
-            Disegni la casa con le misure vere e la vedi in 3D. Per ogni mobile CiSta ti mostra i prodotti reali di IKEA, Leroy Merlin e Amazon che entrano davvero in quello spazio, controllando anche passaggi, ante, termosifoni e ostacoli in alto. Quando un prodotto non ci sta, ti dice di quanti centimetri.
+            Disegni la casa con le misure vere e la vedi in 3D. Per ogni mobile CiSta! ti mostra i prodotti reali di IKEA, Leroy Merlin e Amazon che entrano davvero in quello spazio, controllando anche passaggi, ante, termosifoni e ostacoli in alto. Quando un prodotto non ci sta, ti dice di quanti centimetri.
           </p>
           <div className="cta">
             <a className="btn primary" href="#demo" data-testid="cta-demo">

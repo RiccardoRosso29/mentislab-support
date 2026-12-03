@@ -56,6 +56,8 @@ const check = (name, ok, detail = '') => {
     await page.waitForSelector('[data-testid="list-row"]');
     const total = await page.locator('[data-testid="list-total"]').innerText();
     check('La lista acquisti contiene il prodotto con il totale', (await page.locator('[data-testid="list-row"]').count()) === 1 && /€|da verificare/.test(total), total);
+    const nAll = await page.locator('[data-testid="list-item"]').count();
+    check('La lista riepiloga tutti i mobili del modello, stanza per stanza', nAll > 10 && (await page.locator('[data-testid="list-room"]').count()) > 2, `${nAll} righe`);
 
     // 5. uscita verso il negozio tracciata
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.locator('[data-testid="list-row"] a').first().click()]);

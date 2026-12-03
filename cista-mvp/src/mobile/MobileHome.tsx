@@ -51,7 +51,7 @@ export default function MobileHome() {
             <Icon name="gallery" />
             {renders.length > 0 && <i>{renders.length}</i>}
           </a>
-          <a className="h-icon" href="#lista" aria-label="Lista acquisti">
+          <a className="h-icon" href="#lista" aria-label="Lista">
             <Icon name="list" />
           </a>
         </div>

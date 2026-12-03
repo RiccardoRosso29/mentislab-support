@@ -101,7 +101,7 @@ export function planSvg(p: Project, opts: { furniture?: boolean } = { furniture:
       `<rect x="${x1 - 300}" y="${by - 6}" width="300" height="58" fill="#fff" stroke="${C.ink}"/>` +
       `<text x="${x1 - 290}" y="${by + 12}" font-weight="700" letter-spacing="1">${esc(p.name.toUpperCase())} · PIANTA QUOTATA</text>` +
       `<text x="${x1 - 290}" y="${by + 30}" fill="${C.muted}">Quote in cm: blu = misurate in casa, grigio ≈ = stimate dal disegno</text>` +
-      `<text x="${x1 - 290}" y="${by + 46}" fill="${C.muted}">Generata con CiSta il ${new Date().toLocaleDateString('it-IT')}</text></g>`,
+      `<text x="${x1 - 290}" y="${by + 46}" fill="${C.muted}">Generata con CiSta! il ${new Date().toLocaleDateString('it-IT')}</text></g>`,
   );
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0 - pad} ${y0 - pad} ${W} ${H}" width="${Math.round(W)}" height="${Math.round(H)}">${out.join('')}</svg>`;
 }

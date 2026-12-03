@@ -58,7 +58,7 @@ export default function App() {
   const nav: [string, string][] = [
     ['demo', 'Demo'],
     ['editor', 'La mia casa'],
-    ['lista', 'Lista acquisti'],
+    ['lista', 'Lista'],
     ['come-funziona', 'Come funziona'],
   ];
   const current = isEditor ? (r === 'demo' ? 'demo' : 'editor') : r;
@@ -71,7 +71,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <a className="brand" href="#" aria-label="CiSta, pagina iniziale">
+        <a className="brand" href="#" aria-label="CiSta!, pagina iniziale">
           <Logo />
         </a>
         <nav className="nav" aria-label="Sezioni">
@@ -109,7 +109,7 @@ export default function App() {
             </div>
           )}
           <footer className="footer">
-            <span>CiSta · mobili che ci stanno, al centimetro</span>
+            <span>CiSta! · mobili che ci stanno, al centimetro</span>
             <label className="market">
               Negozi
               <select

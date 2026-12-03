@@ -92,7 +92,7 @@ export default function Inspector() {
         <h3>Nessuna selezione</h3>
         <p className="note">Tocca un mobile, un muro, una porta o una stanza nella pianta (o un mobile nel 3D) per vederne le misure e modificarle.</p>
         <div className="callout">
-          Il cuore di CiSta: seleziona un mobile e apri <b>Prodotti</b> per vedere solo i prodotti reali che ci stanno in quello spazio, con il motivo in centimetri.
+          Il cuore di CiSta!: seleziona un mobile e apri <b>Prodotti</b> per vedere solo i prodotti reali che ci stanno in quello spazio, con il motivo in centimetri.
         </div>
       </>
     );

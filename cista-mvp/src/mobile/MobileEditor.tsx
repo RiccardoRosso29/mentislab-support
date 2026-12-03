@@ -3,7 +3,6 @@ import { useStore, type Tool } from '../model/store';
 import Plan2D from '../editor/Plan2D';
 import Inspector from '../editor/Inspector';
 import ProductPanel from '../editor/ProductPanel';
-import Survey from '../editor/Survey';
 import StartDialog from '../editor/StartDialog';
 import { SaveStatus, VersionsDialog } from '../editor/EditorChrome';
 import { addItemFree, collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
@@ -28,7 +27,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'add' | 'build' | 'edit' | 'products' | 'survey' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
+type SheetId = 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
 
 /** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
 function MoveHint({ locked }: { locked: boolean }) {
@@ -916,10 +915,6 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
           <Icon name="build" />
           Costruisci
         </button>
-        <button onClick={() => setSheet('survey')}>
-          <Icon name="measure" />
-          Misure
-        </button>
         <a href="#lista">
           <Icon name="list" />
           Lista
@@ -999,11 +994,6 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
       {sheet === 'products' && (
         <Sheet title="Ci sta?" onClose={() => setSheet(null)} testId="m-sheet-products">
           <ProductPanel />
-        </Sheet>
-      )}
-      {sheet === 'survey' && (
-        <Sheet title="Misure prese col metro" onClose={() => setSheet(null)}>
-          <Survey />
         </Sheet>
       )}
       {start && <StartDialog onClose={() => setStart(false)} />}
