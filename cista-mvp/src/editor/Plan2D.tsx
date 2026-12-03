@@ -8,7 +8,7 @@ import { useStore, type Tool } from '../model/store';
 import { add, dist, fmtCm, labelPoint, mul, norm, perp, sub, uid, v } from '../model/geometry';
 import { addWall, changeWallLength, ensureNode, moveNode, roomArea, roomPolygon, snapToWall, solidSpans, wallGeom } from '../model/project';
 import { defOf, newItem, zonesOf, type Part } from '../model/furniture';
-import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, snapDrag } from '../model/edit';
+import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, dragTo } from '../model/edit';
 import { track } from '../model/analytics';
 
 type ViewT = { s: number; tx: number; ty: number };
@@ -300,12 +300,10 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       let to: string[] = [];
       let wall = false;
       apply((p) => {
-        const it = p.items.find((i) => i.id === dr.id)!;
-        const sn = snapDrag(p, it, dr.orig.x + w.x - dr.start.x, dr.orig.y + w.y - dr.start.y, e.shiftKey);
-        to = sn.to;
-        wall = sn.wall;
-        const next: Item = sn.item;
-        return { ...p, items: p.items.map((i) => (i.id === dr.id ? next : i)) };
+        const r = dragTo(p, dr.id, dr.orig.x + w.x - dr.start.x, dr.orig.y + w.y - dr.start.y, e.shiftKey);
+        to = r.to;
+        wall = r.wall;
+        return r.p;
       }, false);
       const lf = useStore.getState().lift;
       if (!lf || lf.snapTo.join() !== to.join() || lf.wall !== wall) useStore.getState().set({ lift: { id: dr.id, snapTo: to, wall } });
@@ -480,7 +478,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
           {project.fixtures.map((f) => (
             <FixtureShape key={f.id} f={f} selected={sel?.kind === 'fixture' && sel.id === f.id} fs={fs} showZone={showZones} showLabel={t.s > 1.3 || (sel?.kind === 'fixture' && sel.id === f.id)} />
           ))}
-          {project.items.map((it) => (
+          {/* in pianta: le sedie infilate sotto il tavolo stanno sotto il piano, la TV e le lampade sopra il loro mobile */}
+          {[...project.items].sort((a, b) => layer(a) - layer(b)).map((it) => (
             <ItemShape key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} bad={bad.has(it.id)} showZone={showZones || (sel?.kind === 'item' && sel.id === it.id)} fs={fs} />
           ))}
           {lift && <SnapTargets p={project} ids={lift.snapTo} />}
@@ -960,6 +959,11 @@ function DimLine({ d, fs, selected }: { d: Dimension; fs: (n: number) => number;
       </text>
     </g>
   );
+}
+
+function layer(it: Item) {
+  if (!it.on) return 0;
+  return it.type === 'tv' || it.type === 'table-lamp' ? 2 : -1;
 }
 
 /** anteprima della modifica di una quota: i muri che si spostano tratteggiati e una freccia sul lato che si muove */

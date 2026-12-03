@@ -1,3 +1,4 @@
+import { linkGuests } from './hosts';
 import { create } from 'zustand';
 import type { Project } from './types';
 import { demoProject } from '../data/demo-project';
@@ -110,7 +111,7 @@ function persist(p: Project) {
 }
 
 export const useStore = create<State>((set, get) => ({
-  project: demoProject(),
+  project: linkGuests(demoProject()),
   past: [],
   future: [],
   sel: null,
@@ -128,7 +129,7 @@ export const useStore = create<State>((set, get) => ({
   saved: false,
   savedAt: null,
   saveError: false,
-  load: (p) => set({ project: p, past: [], future: [], sel: null, tool: 'select', placeType: null, saved: p.id !== 'demo-trilocale' }),
+  load: (p) => set({ project: linkGuests(p), past: [], future: [], sel: null, tool: 'select', placeType: null, saved: p.id !== 'demo-trilocale' }),
   apply: (fn, record = true) => {
     const cur = get().project;
     const next = fn(cur);

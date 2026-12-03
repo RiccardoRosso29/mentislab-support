@@ -93,6 +93,8 @@ export type Item = {
   chosen?: boolean;
   /** stato nella lista: già acquistato, oppure già presente in casa (da non comprare). Assente = da comprare */
   buy?: 'bought' | 'have';
+  /** mobile a cui è agganciato (la TV sul mobile TV, la sedia al tavolo): lo segue quando si sposta */
+  on?: string;
   /** misure del modello originale, per tornare indietro dopo «prova nel 3D» */
   model?: { w: number; d: number; h: number; x: number; y: number; color?: string; params?: Record<string, number> };
   /** mobili fissi (sanitari, elettrodomestici incassati): non si spostano trascinando */

@@ -1,3 +1,4 @@
+import { carryGuests } from '../model/hosts';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import type { Fixture, Item, Opening, Project, Room, Wall } from '../model/types';
@@ -132,7 +133,13 @@ export default function Inspector() {
     const it = project.items.find((i) => i.id === sel.id);
     if (!it) return null;
     const def = defOf(it.type);
-    const up = (patch: Partial<Item>) => apply((p) => ({ ...p, items: p.items.map((i) => (i.id === it.id ? { ...i, ...patch } : i)) }));
+    // cambiando misure o posizione, chi è appoggiato o agganciato a questo mobile lo segue
+    const up = (patch: Partial<Item>) =>
+      apply((p) => {
+        const prev = p.items.find((i) => i.id === it.id)!;
+        const next = { ...prev, ...patch };
+        return carryGuests({ ...p, items: p.items.map((i) => (i.id === it.id ? next : i)) }, prev, next);
+      });
     const upParam = (k: string, val: number) => up({ params: { ...(it.params ?? {}), [k]: val } });
     const prod = productById(it.productId);
     return (

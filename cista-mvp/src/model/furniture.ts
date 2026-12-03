@@ -625,6 +625,19 @@ export const FURNITURE: FurnitureDef[] = [
     passage: { min: 0, comfort: 0 },
     parts: (i) => [p(0, 0, 0, i.w * 0.8, i.d * 0.8, 3, 'dark', 'cyl'), p(0, 0, 3, 2, 2, i.h - 35, 'metal', 'cyl'), p(0, 0, i.h - 32, i.w, i.d, 32, 'main', 'cyl')],
   },
+  {
+    // si appoggia da sola sul comodino, sul cassettone o sulla scrivania
+    type: 'table-lamp',
+    label: 'Lampada da tavolo',
+    group: 'Decorazione',
+    w: 26,
+    d: 26,
+    h: 45,
+    z: 0,
+    color: '#e8dcc4',
+    passage: { min: 0, comfort: 0 },
+    parts: (i) => [p(0, 0, 0, i.w * 0.6, i.d * 0.6, 3, 'dark', 'cyl'), p(0, 0, 3, 2, 2, i.h * 0.55, 'metal', 'cyl'), p(0, 0, i.h * 0.55, i.w, i.d, i.h * 0.45, 'main', 'cyl')],
+  },
 ];
 
 export const DEF: Record<string, FurnitureDef> = Object.fromEntries(FURNITURE.map((f) => [f.type, f]));

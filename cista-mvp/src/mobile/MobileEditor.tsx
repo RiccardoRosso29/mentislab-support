@@ -14,6 +14,7 @@ import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
 import ListPage from '../pages/ListPage';
+import { autoHost, isOnTop } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { DEFAULT_WALL, FLOORS, PAINTS } from '../model/finishes';
@@ -31,16 +32,44 @@ const View3D = lazy(() => import('../editor/View3D'));
 type SheetId = 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
 
 /** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
-function MoveHint({ locked }: { locked: boolean }) {
+function MoveHint({ locked, item }: { locked: boolean; item?: Item }) {
   const lift = useStore((s) => s.lift);
   const project = useStore((s) => s.project);
   if (locked) return <span className="m-move locked" data-testid="m-move">Bloccato: tocca «Sblocca» per spostarlo</span>;
-  if (!lift) return <span className="m-move" data-testid="m-move">Trascinalo per spostarlo: si aggancia a muri e mobili</span>;
-  const names = lift.snapTo.map((id) => {
+  const nameOf = (id: string) => {
     const it = project.items.find((i) => i.id === id);
     if (it) return (it.label ?? defOf(it.type).label).toLowerCase();
     return project.fixtures.find((f) => f.id === id)?.label.toLowerCase() ?? '';
-  });
+  };
+  // agganciato a un altro mobile: lo dice con le parole giuste (sopra, al tavolo, accanto al letto…)
+  const cur = item ? project.items.find((i) => i.id === item.id) : undefined;
+  const host = cur?.on ? project.items.find((i) => i.id === cur.on) : undefined;
+  const guests = cur ? project.items.filter((i) => i.on === cur.id).length : 0;
+  if (cur && host) {
+    const h = nameOf(host.id);
+    const how = isOnTop(cur)
+      ? `Appoggiato ${SU[host.type] ?? `su ${h}`}, alla sua altezza`
+      : SEAT_TYPES.has(cur.type)
+        ? host.type === 'desk'
+          ? 'Sotto la scrivania, centrata'
+          : 'Al tavolo, al suo posto'
+        : cur.type === 'nightstand'
+          ? 'Accanto al letto, allineato alla testata'
+          : 'Davanti al divano, centrato';
+    return (
+      <span className={`m-move${lift ? ' live' : ''}`} data-testid="m-move">
+        {how}
+        {lift ? '' : ': segue il mobile quando lo sposti'}
+      </span>
+    );
+  }
+  if (!lift)
+    return (
+      <span className="m-move" data-testid="m-move">
+        {guests ? `Trascinalo per spostarlo: ${guests === 1 ? 'il mobile agganciato lo segue' : `i ${guests} mobili agganciati lo seguono`}` : 'Trascinalo per spostarlo: si aggancia a muri e mobili'}
+      </span>
+    );
+  const names = lift.snapTo.map(nameOf);
   const parts = [lift.wall ? 'al muro' : '', names.length ? `a ${names.join(' e ')}` : ''].filter(Boolean);
   return (
     <span className="m-move live" data-testid="m-move">
@@ -48,6 +77,15 @@ function MoveHint({ locked }: { locked: boolean }) {
     </span>
   );
 }
+const SEAT_TYPES = new Set(['chair', 'office-chair', 'stool']);
+const SU: Record<string, string> = {
+  'tv-unit': 'sul mobile TV',
+  sideboard: 'sulla credenza',
+  dresser: 'sul cassettone',
+  desk: 'sulla scrivania',
+  nightstand: 'sul comodino',
+  'coffee-table': 'sul tavolino',
+};
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -150,16 +188,26 @@ function addProduct(p: Product) {
     chosen: true,
     params: { ...(base.params ?? {}), ...(p.openDepth ? { openDepth: p.openDepth } : {}) },
   };
-  apply((q) => addItemFree(q, it, poly));
+  apply((q) => addSmart(q, it, poly));
   const placed = useStore.getState().project.items.at(-1);
   if (placed) select({ kind: 'item', id: placed.id });
   track('product_chosen', { product: p.id, from: 'catalog' });
 }
 
+/**
+ * Aggiunge un mobile: se c'è un mobile che lo può ospitare (la TV e il mobile TV, la sedia e il tavolo…)
+ * lo mette lì, preferendo quello selezionato; altrimenti cerca un posto libero contro un muro.
+ */
+function addSmart(q: Project, it: Item, poly: Vec[]): Project {
+  const sel = useStore.getState().sel;
+  const hosted = autoHost(q, it, sel?.kind === 'item' ? sel.id : undefined);
+  return hosted ? { ...q, items: [...q.items, hosted] } : addItemFree(q, it, poly);
+}
+
 function addGeneric(type: string) {
   const { apply, select } = useStore.getState();
   const { at, poly } = dropPoint(useStore.getState().project);
-  apply((q) => addItemFree(q, newItem(type, at.x, at.y), poly));
+  apply((q) => addSmart(q, newItem(type, at.x, at.y), poly));
   const placed = useStore.getState().project.items.at(-1);
   if (placed) select({ kind: 'item', id: placed.id });
 }
@@ -915,7 +963,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                   {fmtCm(item.w)} × {fmtCm(item.d)} × h {fmtCm(item.h)} cm
                 </span>
               )}
-              {item && <MoveHint locked={!!item.fixed} />}
+              {item && <MoveHint locked={!!item.fixed} item={item} />}
               {overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>}
             </div>
             {!item && !room && (

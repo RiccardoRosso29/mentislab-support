@@ -192,6 +192,25 @@ const check = (name, ok, detail = '') => {
     await m.goBack();
     await m.waitForTimeout(300);
     check('Telefono: «indietro» chiude il foglio aperto', (await m.locator('[data-testid=m-sheet-add]').count()) === 0 && (await m.locator('[data-testid=m-editor]').count()) === 1);
+    // agganci intelligenti: la TV aggiunta va sul mobile TV, alla sua altezza
+    for (const [t, l] of [['tv-unit', 'Mobile TV'], ['tv', 'Televisore']]) {
+      await m.click('[data-testid=m-add]');
+      await m.click('[data-testid=m-tab-generic]');
+      await m.fill('input[type=search]', l);
+      await m.click(`[data-testid=m-generic-${t}]`);
+      await m.waitForTimeout(250);
+    }
+    await m.waitForTimeout(700);
+    const hp = JSON.parse(await m.evaluate(() => localStorage.getItem('cista:project')));
+    const tvIt = hp.items.find((i) => i.type === 'tv');
+    const unitIt = hp.items.find((i) => i.type === 'tv-unit');
+    check('Telefono: la TV si appoggia sul mobile TV, centrata e alla sua altezza', tvIt?.on === unitIt?.id && tvIt.z === unitIt.h && Math.hypot(tvIt.x - unitIt.x, tvIt.y - unitIt.y) < unitIt.d / 2, `z ${tvIt?.z}`);
+    check('Telefono: la barra dice dove è appoggiata', /Appoggiato sul mobile TV/.test(await m.locator('[data-testid=m-move]').innerText()));
+    await m.click('[data-testid=m-delete]');
+    const ub = await m.locator('[data-testid=item-tv-unit]').first().boundingBox();
+    await m.touchscreen.tap(ub.x + ub.width / 2, ub.y + ub.height / 2);
+    await m.click('[data-testid=m-delete]');
+    await m.waitForTimeout(1200);
     await m.locator('[data-testid=item-desk], [data-testid^=item-]').last().click({ force: true }).catch(() => null);
     check('Telefono: la barra del mobile selezionato mostra il prodotto', /LAGKAPTEN/.test(await m.locator('[data-testid=m-selbar]').innerText()));
     check('Telefono: il mobile selezionato dice che si può spostare', /Trascinalo/.test(await m.locator('[data-testid=m-move]').innerText()));

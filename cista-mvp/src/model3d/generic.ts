@@ -226,6 +226,15 @@ function floorLamp({ w, d, h }: Item): P[] {
   ];
 }
 
+function tableLamp({ w, d, h }: Item): P[] {
+  const shade = h * 0.42;
+  return [
+    part('base', 'cyl', 0, 0, 0, w * 0.55, d * 0.55, 3, 'detail'),
+    part('stelo', 'cyl', 0, 0, 3, 1.6, 1.6, h - shade - 3 + 4, 'detail', { mat: 'metallo-cromo' }),
+    part('paralume', 'taper', 0, 0, h - shade, w, d, shade, 'body', { r: 0.72 }),
+  ];
+}
+
 /** scala dritta: alzata di circa 18 cm, pedate in rovere su un fianco bianco */
 function stairs({ w, d, h }: Item): P[] {
   const n = Math.max(3, Math.round(h / 18));
@@ -361,6 +370,8 @@ export function genericSpec(it: Item): ModelSpec | null {
       return { family: 'custom', parts: plant(it), mats: { body: 'foglie', detail: 'terracotta' }, source: src };
     case 'floor-lamp':
       return { family: 'custom', parts: floorLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
+    case 'table-lamp':
+      return { family: 'custom', parts: tableLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
     case 'stairs':
       return { family: 'custom', parts: stairs(it), mats: { body: 'rovere-chiaro', detail: 'laminato-bianco' }, source: src };
     case 'stool':

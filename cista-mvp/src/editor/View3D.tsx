@@ -8,7 +8,7 @@ import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
 import { labelPoint } from '../model/geometry';
-import { collisions, snapDrag } from '../model/edit';
+import { collisions, dragTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
@@ -724,15 +724,13 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
         g.moved = true;
       }
       const d = g;
-      let snap: ReturnType<typeof snapDrag> | null = null;
+      let snap: { to: string[]; wall: boolean } | null = null;
       st.apply((p) => {
-        const it = p.items.find((i) => i.id === d.id);
-        if (!it) return p;
-        snap = snapDrag(p, it, d.orig.x + dx, d.orig.y + dy, e.shiftKey);
-        const next = snap.item;
-        return { ...p, items: p.items.map((i) => (i.id === d.id ? next : i)) };
+        const r = dragTo(p, d.id, d.orig.x + dx, d.orig.y + dy, e.shiftKey);
+        snap = r;
+        return r.p;
       }, false);
-      const sn = snap as ReturnType<typeof snapDrag> | null;
+      const sn = snap as { to: string[]; wall: boolean } | null;
       if (sn) {
         const prev = st.lift;
         if (!prev || prev.wall !== sn.wall || prev.snapTo.join() !== sn.to.join()) st.set({ lift: { id: d.id, snapTo: sn.to, wall: sn.wall } });

@@ -296,6 +296,14 @@ const PICS: Record<string, ReactNode> = {
       {ground}
     </>
   ),
+  'table-lamp': (
+    <>
+      <path d="M16 12h16l4 12H12z" fill={F} />
+      <path d="M24 24v12M17 38h14" strokeWidth="2.2" />
+      <path d="M19 27l-2 3M29 27l2 3" stroke="var(--pic-glow)" />
+      {ground}
+    </>
+  ),
   'floor-lamp': (
     <>
       <path d="M17 5h14l4 10H13z" fill={F} />

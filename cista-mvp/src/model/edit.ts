@@ -1,3 +1,4 @@
+import { carryGuests, detach, hostSnap, releaseGuests } from './hosts';
 import type { Fixture, Item, Opening, Project, Vec } from './types';
 import type { Sel } from './store';
 import { add, localExtent, mul, obbCorners, obbOverlap, toWorld, uid, v, type Frame } from './geometry';
@@ -62,7 +63,7 @@ export function deleteSel(p: Project, s: Sel): Project {
   if (!s) return p;
   switch (s.kind) {
     case 'item':
-      return { ...p, items: p.items.filter((i) => i.id !== s.id) };
+      return releaseGuests({ ...p, items: p.items.filter((i) => i.id !== s.id) }, s.id);
     case 'fixture':
       return { ...p, fixtures: p.fixtures.filter((i) => i.id !== s.id) };
     case 'opening':
@@ -81,7 +82,13 @@ export function deleteSel(p: Project, s: Sel): Project {
 export function rotateSel(p: Project, s: Sel, by: number): Project {
   if (!s) return p;
   const r = (x: number) => (((x + by) % 360) + 360) % 360;
-  if (s.kind === 'item') return { ...p, items: p.items.map((i) => (i.id === s.id ? { ...i, rot: r(i.rot) } : i)) };
+  if (s.kind === 'item') {
+    const it = p.items.find((i) => i.id === s.id);
+    if (!it) return p;
+    // ruotato a mano: si sgancia da chi lo ospita; chi ospita ruota insieme ai suoi ospiti
+    const next = detach({ ...it, rot: r(it.rot) });
+    return carryGuests({ ...p, items: p.items.map((i) => (i.id === s.id ? next : i)) }, it, next);
+  }
   if (s.kind === 'fixture') return { ...p, fixtures: p.fixtures.map((i) => (i.id === s.id ? { ...i, rot: r(i.rot) } : i)) };
   return p;
 }
@@ -90,7 +97,7 @@ export function duplicateSel(p: Project, s: Sel): { p: Project; sel: Sel } {
   if (s?.kind === 'item') {
     const it = p.items.find((i) => i.id === s.id);
     if (!it) return { p, sel: s };
-    const copy = { ...it, id: uid('i'), x: it.x + 30, y: it.y + 30, chosen: false };
+    const copy = { ...detach(it), id: uid('i'), x: it.x + 30, y: it.y + 30, chosen: false, buy: undefined };
     return { p: { ...p, items: [...p.items, copy] }, sel: { kind: 'item', id: copy.id } };
   }
   return { p, sel: s };
@@ -141,6 +148,7 @@ const TABLES = new Set(['desk', 'dining-table']);
 /** coppie che si sovrappongono per natura: sedia sotto il tavolo, TV sul mobile, tappeto sotto tutto */
 function companions(a: Item, b: Item | undefined) {
   if (!b) return false;
+  if (a.on === b.id || b.on === a.id) return true;
   if (a.type === 'rug' || b.type === 'rug') return true;
   if ((SEATS.has(a.type) && TABLES.has(b.type)) || (SEATS.has(b.type) && TABLES.has(a.type))) return true;
   return (a.type === 'tv' && b.type === 'tv-unit') || (a.type === 'tv-unit' && b.type === 'tv');
@@ -325,6 +333,30 @@ export function snapDrag(p: Project, it: Item, x: number, y: number, free = fals
   if (free) return { item: moved, wall: false, to: [] };
   const walled = snapToWall(p, moved, 18);
   return snapToNeighbours(p, walled ?? moved, { onWall: !!walled });
+}
+
+/**
+ * Trascinamento completo di un mobile: prima prova ad agganciarlo a un mobile che lo ospita (TV sul mobile TV,
+ * sedia al tavolo…), altrimenti muri e vicini come sempre. Chi è agganciato al mobile trascinato lo segue.
+ */
+export function dragTo(p: Project, id: string, x: number, y: number, free = false): { p: Project; to: string[]; wall: boolean } {
+  const it = p.items.find((i) => i.id === id);
+  if (!it) return { p, to: [], wall: false };
+  let next: Item;
+  let to: string[] = [];
+  let wall = false;
+  const hs = free ? null : hostSnap(p, it, x, y);
+  if (hs) {
+    next = hs.item;
+    to = [hs.host.id];
+  } else {
+    const sn = snapDrag(p, detach(it), x, y, free);
+    next = sn.item;
+    to = sn.to;
+    wall = sn.wall;
+  }
+  const q = { ...p, items: p.items.map((i) => (i.id === id ? next : i)) };
+  return { p: carryGuests(q, it, next), to, wall };
 }
 
 export function dragItemTo(p: Project, it: Item, x: number, y: number, free = false): Item {
