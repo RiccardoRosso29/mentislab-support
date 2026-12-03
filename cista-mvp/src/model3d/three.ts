@@ -6,7 +6,7 @@ import type { MaterialKey, ModelSpec } from './spec';
 
 const M = 0.01; // cm → m
 
-type Look = { color: string; rough: number; metal?: number; tex?: 'wood' | 'fabric' | 'grain-light' | 'noise' };
+type Look = { color: string; rough: number; metal?: number; tex?: 'wood' | 'fabric' | 'grain-light' | 'noise'; opacity?: number };
 
 export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'laminato-bianco': { label: 'Laminato bianco', color: '#f1f0eb', rough: 0.55, tex: 'noise' },
@@ -27,6 +27,12 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   materasso: { label: 'Materasso', color: '#f3f1eb', rough: 0.95, tex: 'fabric' },
   biancheria: { label: 'Biancheria', color: '#d9dee2', rough: 0.95, tex: 'fabric' },
   fessura: { label: 'Scanalatura', color: '#9c9a94', rough: 0.8 },
+  ceramica: { label: 'Ceramica', color: '#f7f6f2', rough: 0.12 },
+  vetro: { label: 'Vetro', color: '#e4eef0', rough: 0.03, opacity: 0.22 },
+  schermo: { label: 'Schermo', color: '#0b0d10', rough: 0.08 },
+  foglie: { label: 'Foglie', color: '#4d6b35', rough: 0.8, tex: 'noise' },
+  terracotta: { label: 'Terracotta', color: '#b66a4c', rough: 0.85, tex: 'noise' },
+  lana: { label: 'Lana', color: '#cbbfa9', rough: 1, tex: 'fabric' },
 };
 
 /** ripetizione della texture in cm */
@@ -112,6 +118,7 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
     metalness: look.metal ?? 0,
     ...(fabric ? { sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.2) } : {}),
     ...(glossy ? { clearcoat: 0.4, clearcoatRoughness: 0.25 } : {}),
+    ...(look.opacity ? { transparent: true, opacity: look.opacity, depthWrite: false } : {}),
   });
   if (map) {
     m.map = map;
@@ -204,6 +211,11 @@ function geometryFor(p: Piece): THREE.BufferGeometry {
   const d = Math.max(p.d, 0.05) * M;
   const look = LOOKS[p.mat];
   const rep = look.tex ? REP[look.tex] : 100;
+  if (p.axis === 'y' && (p.shape === 'cyl' || p.shape === 'taper')) {
+    // disco rivolto in avanti: diametro su larghezza e altezza, spessore sulla profondità
+    const r = (Math.min(p.w, p.h) / 2) * M;
+    return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, d, 32).rotateX(Math.PI / 2);
+  }
   if (p.shape === 'cyl' || p.shape === 'taper') {
     const r = (Math.min(p.w, p.d) / 2) * M;
     return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, h, 24);
@@ -229,7 +241,7 @@ export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string }
     const tint = opts.tint && (p.mat === spec.mats.body || p.mat === spec.mats.front) ? opts.tint : undefined;
     const mesh = new THREE.Mesh(geometryFor(p), materialFor(p.mat, tint));
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
-    mesh.castShadow = p.mat !== 'fessura';
+    mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro';
     mesh.receiveShadow = true;
     g.add(mesh);
   }

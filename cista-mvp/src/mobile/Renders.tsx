@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteRender, loadRenders, renderUrl, useRenders, type RenderMeta } from '../model/renders';
+import { cancelRender, deleteRender, loadRenders, renderUrl, useRenders, type RenderMeta } from '../model/renders';
 import { RenderDialog } from '../editor/RenderDialog';
 
 const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -37,12 +37,26 @@ export function RenderToasts() {
     <>
       {job && started && (
         <div className="g-toast" role="status" data-testid="render-started">
+          <button className="g-toast-x" aria-label="Chiudi" data-testid="render-started-close" onClick={() => setStarted(false)}>
+            ×
+          </button>
           <b>Render avviato</b>
           <span>Continua pure a lavorare: ti avviso quando è pronto.</span>
+          <div className="row">
+            <button className="btn small" onClick={() => setStarted(false)}>
+              Ok
+            </button>
+            <button className="btn small ghost" data-testid="render-cancel" onClick={cancelRender}>
+              Annulla render
+            </button>
+          </div>
         </div>
       )}
       {!job && ready && !open && (
         <div className="g-toast good" role="status" data-testid="render-ready">
+          <button className="g-toast-x" aria-label="Chiudi" onClick={() => useRenders.setState({ ready: null })}>
+            ×
+          </button>
           <b>Il render è pronto!</b>
           <span>{ready.projectName}</span>
           <div className="row">
@@ -126,6 +140,9 @@ export default function MyRenders() {
             <i style={{ width: `${Math.round(job.progress * 100)}%` }} />
           </div>
           <span className="note">{Math.round(job.progress * 100)}% · puoi tornare al progetto, continua da solo</span>
+          <button className="btn small" onClick={cancelRender} data-testid="render-cancel-g">
+            Annulla
+          </button>
         </div>
       )}
       {list.length ? (

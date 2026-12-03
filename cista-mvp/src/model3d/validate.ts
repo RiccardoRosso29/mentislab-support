@@ -99,6 +99,7 @@ export function validateSpec(spec: ModelSpec, dims: Dims): Check {
         if (![p.x, p.y, p.z, p.w, p.d, p.h].every(Number.isFinite)) e(`pezzo ${i} «${p.name}»: valori non numerici`);
         else if (p.w <= 0 || p.d <= 0 || p.h <= 0) e(`pezzo ${i} «${p.name}»: misure nulle o negative`);
         else if (p.z < -TOL) e(`pezzo ${i} «${p.name}»: sotto il pavimento`);
+        if (p.mat !== undefined && !(MATERIAL_KEYS as readonly string[]).includes(p.mat)) e(`pezzo ${i} «${p.name}»: materiale «${p.mat}» sconosciuto`);
       });
       if (spec.parts?.length) {
         // pezzi liberi: prima di riscalare, l'insieme deve già avere più o meno l'ingombro vero (entro il 10 %)

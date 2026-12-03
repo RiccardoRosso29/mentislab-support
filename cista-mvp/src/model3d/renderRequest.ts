@@ -8,6 +8,7 @@ export type RenderRequest = {
   /** quality: quella ottenuta davvero (se il path tracing non regge si ripiega su 'fast') */
   onDone: (img: Blob, quality: RenderQuality) => void;
   onError: (e: unknown) => void;
+  signal?: AbortSignal;
 };
 export const RENDER_EVENT = 'cista-render';
 
@@ -16,7 +17,7 @@ export const RENDER_EVENT = 'cista-render';
  * - 'photo': path tracing fotorealistico (da pochi secondi a un paio di minuti)
  * - 'fast': rasterizzazione con occlusione ambientale, immediata
  */
-export function requestRender(opts: { quality?: RenderQuality; onProgress?: (f: number) => void } = {}): Promise<{ blob: Blob; quality: RenderQuality }> {
+export function requestRender(opts: { quality?: RenderQuality; onProgress?: (f: number) => void; signal?: AbortSignal } = {}): Promise<{ blob: Blob; quality: RenderQuality }> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('Nessuna vista 3D aperta')), 4000);
     dispatchEvent(
@@ -24,6 +25,7 @@ export function requestRender(opts: { quality?: RenderQuality; onProgress?: (f: 
         detail: {
           // i test automatici (GPU emulata) possono chiedere il render veloce
           quality: opts.quality ?? (window as unknown as { __cistaRenderQuality?: RenderQuality }).__cistaRenderQuality ?? 'photo',
+          signal: opts.signal,
           onStart: () => clearTimeout(t),
           onProgress: (f) => opts.onProgress?.(f),
           onDone: (blob, quality) => resolve({ blob, quality }),

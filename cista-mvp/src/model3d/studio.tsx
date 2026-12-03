@@ -59,9 +59,11 @@ export function RenderCapture() {
               // telefono: ~1,1 milioni di pixel (es. 860×1290) bastano e non esauriscono la memoria grafica
               maxPixels: phone ? 1.1e6 : 2.6e6,
               aspect: size.width / Math.max(1, size.height),
-              samples: phone ? 128 : 256,
+              // con il filtro guidato bastano meno campioni: il render arriva prima
+              samples: phone ? 160 : 320,
               maxMs: phone ? 120000 : 150000,
               onProgress: req.onProgress,
+              signal: req.signal,
               // solo per le prove automatiche (GPU emulata): meno campioni
               ...(window as unknown as { __cistaPT?: object }).__cistaPT,
             }),
@@ -69,6 +71,7 @@ export function RenderCapture() {
           .then(
             (blob) => req.onDone(blob, 'photo'),
             (err) => {
+              if (req.signal?.aborted) return req.onError(err);
               // GPU senza i requisiti o memoria esaurita: si ripiega sul render veloce, che non fallisce
               console.warn('path tracing non disponibile', err);
               fast(req);

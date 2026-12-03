@@ -176,6 +176,9 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-render]');
     const pill = await m.waitForSelector('[data-testid=render-pill]', { timeout: 8000 }).then(() => true, () => false);
     check('Telefono: il render parte in background (pastiglia con avanzamento)', pill);
+    const closable = await m.locator('[data-testid=render-started-close]').count();
+    if (closable) await m.click('[data-testid=render-started-close]');
+    check('Telefono: l’avviso «Render avviato» si chiude subito', closable === 1 && (await m.locator('[data-testid=render-started]').count()) === 0);
     // mentre il render lavora l'app resta usabile: si apre il catalogo
     await m.click('[data-testid=m-add]');
     const usable = await m.locator('[data-testid^=m-add-ikea]').first().isVisible();
@@ -187,6 +190,15 @@ const check = (name, ok, detail = '') => {
     await m.goto(BASE + '#render');
     const shots = await m.waitForSelector('[data-testid=render-shot]', { timeout: 8000 }).then(() => m.locator('[data-testid=render-shot]').count(), () => 0);
     check('Telefono: «I miei render» conserva il render nella galleria', shots >= 1, `${shots} render`);
+    // un render si può anche annullare
+    await m.goto(BASE + '#editor');
+    await m.click('[data-testid=m-3d]');
+    await m.waitForTimeout(1000);
+    await m.click('[data-testid=m-render]');
+    await m.waitForSelector('[data-testid=render-cancel]', { timeout: 8000 }).catch(() => null);
+    await m.click('[data-testid=render-cancel]').catch(() => null);
+    await m.waitForTimeout(500);
+    check('Telefono: «Annulla render» ferma il render', (await m.locator('[data-testid=render-pill]').count()) === 0 && (await m.locator('[data-testid=render-ready]').count()) === 0);
     await m.close();
 
     // 11. laboratorio modelli: il modello ha le misure del sito

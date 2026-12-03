@@ -1,5 +1,6 @@
 import type { Item } from '../model/types';
 import type { CustomPart, MaterialKey, ModelSpec } from './spec';
+import type { Dims } from './build';
 
 /**
  * Mobili generici (quelli senza un prodotto vero) costruiti con le stesse famiglie dei prodotti reali:
@@ -61,6 +62,167 @@ function officeChair(it: Item): CustomPart[] {
       { name: 'braccio', shape: 'rbox', r: 1, x: s * w * 0.36, y: 2, z: seatZ - 1, w: 3, d: 4, h: 21, role: 'detail' } as CustomPart,
       { name: 'appoggio braccio', shape: 'rbox', r: 1.2, x: s * w * 0.36, y: 3, z: seatZ + 20, w: 5.5, d: d * 0.38, h: 3, role: 'detail' } as CustomPart,
     ]),
+  ];
+}
+
+type P = CustomPart;
+const part = (name: string, shape: P['shape'], x: number, y: number, z: number, w: number, d: number, h: number, role: P['role'] = 'body', extra: Partial<P> = {}): P => ({ name, shape, x, y, z, w, d, h, role, ...extra });
+
+function tv({ w, d, h }: Item): P[] {
+  const pd = Math.min(4, d * 0.5);
+  const py = -d / 2 + 1.5 + pd / 2;
+  return [
+    part('base', 'rbox', 0, 0, 0, w * 0.3, d, 1.5, 'detail', { r: 0.6 }),
+    part('collo', 'rbox', 0, py, 1.5, 7, 2.5, 6, 'detail', { r: 0.5 }),
+    part('cornice', 'rbox', 0, py, 6, w, pd, h - 6, 'body', { r: 0.6 }),
+    part('schermo', 'box', 0, py + pd / 2 + 0.1, 6.8, w - 1.6, 0.2, h - 8.8, 'body', { mat: 'schermo' }),
+  ];
+}
+
+function washer({ w, d, h }: Item): P[] {
+  const ring = w * 0.62;
+  const glass = w * 0.46;
+  const dz = h * 0.16;
+  return [
+    part('mobile', 'rbox', 0, -1.5, 0, w, d - 3, h, 'body', { r: 1.2 }),
+    part('anello oblò', 'cyl', 0, d / 2 - 1.8, dz, ring, 2.4, ring, 'detail', { axis: 'y', mat: 'metallo-cromo' }),
+    part('vetro oblò', 'cyl', 0, d / 2 - 0.4, dz + (ring - glass) / 2, glass, 0.8, glass, 'detail', { axis: 'y', mat: 'schermo' }),
+    part('cassetto detersivo', 'rbox', -w * 0.28, d / 2 - 2.4, h - 13, w * 0.32, 1.2, 8, 'body', { r: 0.4 }),
+    part('display', 'box', w * 0.08, d / 2 - 2.6, h - 11, w * 0.16, 0.8, 4, 'detail', { mat: 'schermo' }),
+    part('manopola', 'cyl', w * 0.32, d / 2 - 2.2, h - 13, 6.5, 1.6, 6.5, 'detail', { axis: 'y', mat: 'metallo-cromo' }),
+  ];
+}
+
+function fridge({ w, d, h }: Item): P[] {
+  const split = h * 0.62;
+  const by = d - 4.5;
+  return [
+    part('mobile', 'rbox', 0, -d / 2 + by / 2, 0, w, by, h, 'body', { r: 1 }),
+    part('anta frigo', 'rbox', 0, d / 2 - 3.5, 0.5, w - 0.4, 2, split - 0.8, 'front', { r: 0.8 }),
+    part('anta freezer', 'rbox', 0, d / 2 - 3.5, split + 0.3, w - 0.4, 2, h - split - 0.8, 'front', { r: 0.8 }),
+    part('maniglia frigo', 'rbox', -w / 2 + 5, d / 2 - 1.25, split - 40, 2, 2.5, 32, 'detail', { r: 0.8, mat: 'metallo-cromo' }),
+    part('maniglia freezer', 'rbox', -w / 2 + 5, d / 2 - 1.25, split + 5, 2, 2.5, Math.min(30, h - split - 12), 'detail', { r: 0.8, mat: 'metallo-cromo' }),
+  ];
+}
+
+function kitchenBase({ w, d, h }: Item): P[] {
+  const top = 4;
+  const pl = 10;
+  return [
+    part('zoccolo', 'box', 0, -3, 0, w - 1, d - 10, pl, 'detail', { mat: 'plastica-nera' }),
+    part('scocca', 'box', 0, -1.6, pl, w, d - 3.2, h - top - pl, 'body'),
+    part('anta', 'box', 0, d / 2 - 2.1, pl + 0.3, w - 0.6, 1.8, h - top - pl - 0.6, 'front'),
+    part('maniglia', 'rbox', 0, d / 2 - 0.6, h - top - 5, Math.min(w * 0.5, 30), 1.2, 1.3, 'detail', { r: 0.5, mat: 'metallo-cromo' }),
+    part('piano', 'rbox', 0, 0, h - top, w, d, top, 'detail', { r: 0.4, mat: 'rovere-chiaro' }),
+  ];
+}
+
+function kitchenWall({ w, d, h }: Item): P[] {
+  return [
+    part('scocca', 'box', 0, -d / 2 + (d - 2.6) / 2, 0, w, d - 2.6, h, 'body'),
+    part('anta', 'box', 0, d / 2 - 1.7, 0.3, w - 0.6, 1.8, h - 0.6, 'front'),
+    part('maniglia', 'rbox', 0, d / 2 - 0.4, 1.5, Math.min(w * 0.5, 30), 0.8, 1.3, 'detail', { r: 0.35, mat: 'metallo-cromo' }),
+  ];
+}
+
+function toilet({ w, d, h }: Item): P[] {
+  const tankD = Math.min(18, d * 0.3);
+  const bowlD = d - tankD + 2;
+  return [
+    part('piede', 'rbox', 0, 4, 0, w * 0.55, d * 0.5, 30, 'body', { r: 5 }),
+    part('vaso', 'rbox', 0, d / 2 - bowlD / 2, 26, w, bowlD, 13, 'body', { r: 6 }),
+    part('sedile', 'rbox', 0, d / 2 - bowlD / 2 + 1, 39, w - 1, bowlD - 3, 2.5, 'front', { r: 1.2 }),
+    part('cassetta', 'rbox', 0, -d / 2 + tankD / 2, 39, w * 0.92, tankD, h - 40, 'body', { r: 2 }),
+    part('pulsante', 'cyl', 0, -d / 2 + tankD / 2, h - 1, 6, 6, 1, 'detail', { mat: 'metallo-cromo' }),
+  ];
+}
+
+function bidet({ w, d, h }: Item): P[] {
+  return [
+    part('piede', 'rbox', 0, 3, 0, w * 0.6, d * 0.55, 28, 'body', { r: 5 }),
+    part('vaso', 'rbox', 0, 3, 26, w, d - 6, h - 28, 'body', { r: 6 }),
+    part('retro', 'rbox', 0, -d / 2 + 4, 26, w * 0.7, 8, h - 28, 'body', { r: 2 }),
+    part('rubinetto', 'cyl', 0, -d / 2 + 4, h - 2, 3.5, 3.5, 2, 'detail', { mat: 'metallo-cromo' }),
+  ];
+}
+
+function vanity({ w, d, h }: Item): P[] {
+  const legH = 24;
+  const topZ = h - 16;
+  const body = topZ - legH;
+  const dh = body / 2;
+  const leg = 3;
+  return [
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sy) => part('gamba', 'taper', sx * (w / 2 - 3), sy * (d / 2 - 5), 0, leg, leg, legH, 'detail', { r: 0.8 }))),
+    part('scocca', 'box', 0, -1.5, legH, w - 2, d - 5, body, 'body'),
+    ...[0, 1].flatMap((k) => [
+      part('cassetto', 'box', 0, d / 2 - 2.5, legH + dh * k + 0.3, w - 2.6, 1.8, dh - 0.6, 'front'),
+      part('maniglia', 'rbox', 0, d / 2 - 0.8, legH + dh * (k + 1) - 5, w * 0.3, 1.2, 1.2, 'detail', { r: 0.5, mat: 'metallo-cromo' }),
+    ]),
+    part('top lavabo', 'rbox', 0, 0, topZ, w, d, 4, 'detail', { r: 1, mat: 'ceramica' }),
+    part('miscelatore', 'cyl', 0, -d / 2 + 7, topZ + 4, 3.5, 3.5, 12, 'detail', { mat: 'metallo-cromo' }),
+    part('bocca', 'rbox', 0, -d / 2 + 11, h - 3, 2.5, 10, 2.5, 'detail', { r: 1, mat: 'metallo-cromo' }),
+  ];
+}
+
+function shower({ w, d, h }: Item): P[] {
+  const tray = 5;
+  const gh = h - tray;
+  return [
+    part('piatto', 'rbox', 0, 0, 0, w, d, tray, 'body', { r: 1, mat: 'ceramica' }),
+    part('vetro frontale', 'box', 0, d / 2 - 0.6, tray, w - 2, 0.8, gh, 'body', { mat: 'vetro' }),
+    part('vetro laterale', 'box', -w / 2 + 0.6, 0, tray, 0.8, d - 2, gh, 'body', { mat: 'vetro' }),
+    part('profilo angolo', 'box', -w / 2 + 1, d / 2 - 1, tray, 2, 2, gh, 'detail', { mat: 'metallo-cromo' }),
+    part('profilo alto', 'box', 0, d / 2 - 1, h - 1.5, w - 2, 1.5, 1.5, 'detail', { mat: 'metallo-cromo' }),
+    part('maniglia', 'rbox', w * 0.2, d / 2 - 0.6, tray + gh * 0.45, 2, 3, 30, 'detail', { r: 0.8, mat: 'metallo-cromo' }),
+    part('colonna doccia', 'cyl', w / 2 - 8, -d / 2 + 3, tray, 2.4, 2.4, gh - 14, 'detail', { mat: 'metallo-cromo' }),
+    part('braccio', 'rbox', w / 2 - 8, -d / 2 + 10, h - 16, 2, 16, 2, 'detail', { r: 0.8, mat: 'metallo-cromo' }),
+    part('soffione', 'cyl', w / 2 - 8 - Math.min(10, w * 0.12) + 1, -d / 2 + 17, h - 17.5, Math.min(22, w * 0.26), Math.min(22, w * 0.26), 1.5, 'detail', { mat: 'metallo-cromo' }),
+    part('miscelatore', 'rbox', w / 2 - 8, -d / 2 + 4.5, tray + 100, 7, 4, 7, 'detail', { r: 1, mat: 'metallo-cromo' }),
+  ];
+}
+
+function bathtub({ w, d, h }: Item): P[] {
+  const t = 8;
+  return [
+    part('fianco fronte', 'rbox', 0, d / 2 - t / 2, 0, w, t, h, 'body', { r: 2 }),
+    part('fianco retro', 'rbox', 0, -d / 2 + t / 2, 0, w, t, h, 'body', { r: 2 }),
+    part('testata sx', 'rbox', -w / 2 + t / 2, 0, 0, t, d, h, 'body', { r: 2 }),
+    part('testata dx', 'rbox', w / 2 - t / 2, 0, 0, t, d, h, 'body', { r: 2 }),
+    part('fondo', 'rbox', 0, 0, 0, w - 2 * t + 2, d - 2 * t + 2, h - 38, 'body', { r: 6 }),
+  ];
+}
+
+function rack({ w, d, h }: Item): P[] {
+  const out: P[] = [];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) out.push(part('montante', 'cyl', sx * (w / 2 - 1), sy * (d / 2 - 1), 0, 2, 2, h, 'body'));
+  for (const z of [h * 0.3, h * 0.6, h - 2]) {
+    out.push(part('traversa', 'box', 0, -d / 2 + 1, z, w, 1.2, 1.2, 'body'), part('traversa', 'box', 0, d / 2 - 1, z, w, 1.2, 1.2, 'body'));
+    for (let k = 0; k < 9; k++) out.push(part('filo', 'box', -w / 2 + 2 + ((w - 4) * (k + 0.5)) / 9, 0, z + 0.2, 0.6, d - 2, 0.6, 'detail'));
+  }
+  return out;
+}
+
+function plant({ w, d, h }: Item): P[] {
+  const potH = Math.min(30, h * 0.26);
+  const stemTop = h * 0.45;
+  return [
+    part('vaso', 'taper', 0, 0, 0, w * 0.5, d * 0.5, potH, 'detail', { r: 1.25, mat: 'terracotta' }),
+    part('terra', 'cyl', 0, 0, potH - 2, w * 0.56, d * 0.56, 2, 'detail', { mat: 'marrone-nero' }),
+    part('fusto', 'cyl', 0, 0, potH, 2.2, 2.2, stemTop - potH + 4, 'detail', { mat: 'noce' }),
+    part('chioma', 'rbox', 0, 0, stemTop, w, d, (h - stemTop) * 0.55, 'body', { r: 50 }),
+    part('chioma', 'rbox', -w * 0.15, d * 0.1, stemTop + (h - stemTop) * 0.3, w * 0.65, d * 0.65, (h - stemTop) * 0.5, 'body', { r: 50 }),
+    part('chioma', 'rbox', w * 0.14, -d * 0.12, stemTop + (h - stemTop) * 0.4, w * 0.6, d * 0.6, (h - stemTop) * 0.45, 'body', { r: 50 }),
+    part('chioma', 'rbox', 0, 0, h - (h - stemTop) * 0.35, w * 0.45, d * 0.45, (h - stemTop) * 0.35, 'body', { r: 50 }),
+  ];
+}
+
+function floorLamp({ w, d, h }: Item): P[] {
+  const shade = Math.min(32, h * 0.22);
+  return [
+    part('base', 'cyl', 0, 0, 0, w * 0.75, d * 0.75, 2.5, 'detail'),
+    part('stelo', 'cyl', 0, 0, 2.5, 2, 2, h - shade - 2.5 + 6, 'detail', { mat: 'metallo-cromo' }),
+    part('paralume', 'taper', 0, 0, h - shade, w, d, shade, 'body', { r: 0.78 }),
   ];
 }
 
@@ -155,9 +317,75 @@ export function genericSpec(it: Item): ModelSpec | null {
       return { family: 'custom', parts: chair(it), mats: { body: 'rovere-chiaro', front: 'tessuto-grigio-chiaro', detail: 'rovere-chiaro' }, source: src };
     case 'office-chair':
       return { family: 'custom', parts: officeChair(it), mats: { body: 'metallo-cromo', front: 'tessuto-grigio-scuro', detail: 'metallo-nero' }, source: src };
+    case 'tv':
+      return { family: 'custom', parts: tv(it), mats: { body: 'plastica-nera', detail: 'metallo-nero' }, source: src };
+    case 'washing-machine':
+      return { family: 'custom', parts: washer(it), mats: { body: 'metallo-bianco', detail: 'plastica-nera' }, source: src };
+    case 'fridge':
+      return { family: 'custom', parts: fridge(it), mats: { body: 'metallo-bianco', front: 'metallo-bianco', detail: 'metallo-cromo' }, source: src };
+    case 'kitchen-base':
+      return { family: 'custom', parts: kitchenBase(it), mats: { body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-cromo' }, source: src };
+    case 'kitchen-wall':
+      return { family: 'custom', parts: kitchenWall(it), mats: { body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-cromo' }, source: src };
+    case 'toilet':
+      return { family: 'custom', parts: toilet(it), mats: { body: 'ceramica', front: 'similpelle-bianca', detail: 'metallo-cromo' }, source: src };
+    case 'bidet':
+      return { family: 'custom', parts: bidet(it), mats: { body: 'ceramica', detail: 'metallo-cromo' }, source: src };
+    case 'vanity':
+      return { family: 'custom', parts: vanity(it), mats: { body: 'noce', front: 'noce', detail: 'metallo-nero' }, source: src };
+    case 'shower':
+      return { family: 'custom', parts: shower(it), mats: { body: 'ceramica', detail: 'metallo-cromo' }, source: src };
+    case 'bathtub':
+      return { family: 'custom', parts: bathtub(it), mats: { body: 'ceramica', detail: 'metallo-cromo' }, source: src };
+    case 'drying-rack':
+      return { family: 'custom', parts: rack(it), mats: { body: 'metallo-bianco', detail: 'plastica-nera' }, source: src };
+    case 'shelf':
+      return { family: 'custom', parts: [part('ripiano', 'rbox', 0, 0, 0, it.w, it.d, it.h, 'body', { r: 0.5 })], mats: { body: 'rovere-chiaro' }, source: src };
+    case 'rug':
+      return { family: 'custom', parts: [part('tappeto', 'box', 0, 0, 0, it.w, it.d, it.h, 'body')], mats: { body: 'lana' }, source: src };
+    case 'plant':
+      return { family: 'custom', parts: plant(it), mats: { body: 'foglie', detail: 'terracotta' }, source: src };
+    case 'floor-lamp':
+      return { family: 'custom', parts: floorLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
     case 'stool':
       return { family: 'custom', parts: stool(it), mats: { body: 'rovere-chiaro', detail: 'metallo-nero' }, source: src };
     default:
       return null;
   }
+}
+
+/**
+ * Modello del mobile generico con il suo ingombro 3D. Di solito è il rettangolo in pianta;
+ * il divano con chaise longue invece occupa anche la chaise, che sporge in avanti (dy = spostamento del centro).
+ */
+export function genericModel(it: Item): { spec: ModelSpec; dims: Dims; dy: number } | null {
+  if (it.type === 'sofa-chaise') {
+    const cd = Math.max(it.d + 20, it.params?.chaiseDepth ?? 160);
+    const cw = it.params?.chaiseWidth ?? 90;
+    const side = (it.params?.chaiseSide ?? 1) > 0 ? 'right' : 'left';
+    const seatW = it.w - cw - 18;
+    const n = Math.max(1, Math.round(seatW / 65));
+    return {
+      spec: {
+        family: 'sofa',
+        seatH: Math.min(45, it.h * 0.52),
+        armW: 18,
+        armH: Math.min(it.h - 18, 62),
+        arms: side === 'right' ? 'left' : 'right',
+        armStyle: 'square',
+        seatCushions: n,
+        backCushions: n + 1,
+        backD: Math.min(22, it.d * 0.24),
+        legH: 9,
+        legStyle: 'taper',
+        chaise: { side, w: cw, d: cd - it.d },
+        mats: { body: 'tessuto-grigio-chiaro', front: 'tessuto-grigio-chiaro', detail: 'noce' },
+        source: src,
+      },
+      dims: { w: it.w, d: cd, h: it.h },
+      dy: (cd - it.d) / 2,
+    };
+  }
+  const spec = genericSpec(it);
+  return spec ? { spec, dims: { w: it.w, d: it.d, h: it.h }, dy: 0 } : null;
 }

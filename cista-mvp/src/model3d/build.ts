@@ -20,6 +20,8 @@ export type Piece = {
   taper?: number;
   /** venatura orizzontale (legno su pannelli orizzontali) */
   grain?: 'x' | 'z';
+  /** cilindro rivolto in avanti */
+  axis?: 'y';
 };
 
 export type Dims = { w: number; d: number; h: number };
@@ -324,8 +326,9 @@ function custom(s: Custom, m: Dims, mats: Record<'body' | 'front' | 'detail', Ma
       w: q.w,
       d: q.d,
       h: q.h,
-      mat: mats[q.role] ?? mats.body,
+      mat: q.mat ?? mats[q.role] ?? mats.body,
       shape: q.shape,
+      ...(q.axis ? { axis: q.axis } : {}),
       ...(q.shape === 'rbox' ? { r: q.r ?? 1 } : q.shape === 'taper' ? { taper: q.r ?? 0.6 } : {}),
     }));
   if (!raw.length) return [box(0, 0, 0, m.w, m.d, m.h, mats.body)];

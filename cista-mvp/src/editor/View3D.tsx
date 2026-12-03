@@ -12,7 +12,7 @@ import { collisions, snapDrag } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
-import { genericSpec } from '../model3d/generic';
+import { genericModel } from '../model3d/generic';
 import { validateSpec } from '../model3d/validate';
 
 const M = 0.01; // cm → m
@@ -279,8 +279,8 @@ function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: 
   // senza prodotto vero: lo stesso costruttore dei prodotti veri (cuscini, gambe, maniglie), se il tipo ce l'ha
   const generic = useMemo(() => {
     if (real) return null;
-    const s = genericSpec(it);
-    return s && validateSpec(s, { w: it.w, d: it.d, h: it.h }).errors.length === 0 ? s : null;
+    const g = genericModel(it);
+    return g && validateSpec(g.spec, g.dims).errors.length === 0 ? g : null;
   }, [it, real]);
   const parts = useMemo(() => (real || generic ? [] : def.parts(it)), [it, def, real, generic]);
   const color = it.color ?? def.color;
@@ -297,7 +297,11 @@ function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: 
       }}
     >
       {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
-      {generic && <ProductObject spec={generic} dims={{ w: it.w, d: it.d, h: it.h }} tint={it.color} />}
+      {generic && (
+        <group position={[0, 0, generic.dy * M]}>
+          <ProductObject spec={generic.spec} dims={generic.dims} tint={it.color} />
+        </group>
+      )}
       {parts.map((p, i) => (
         <mesh key={i} position={[p.x * M, (p.z + p.h / 2) * M, p.y * M]} castShadow receiveShadow>
           {p.shape === 'cyl' ? <cylinderGeometry args={[(p.w / 2) * M, (p.w / 2) * M, p.h * M, 32]} /> : <BevelBox w={p.w} h={p.h} d={p.d} />}

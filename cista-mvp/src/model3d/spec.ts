@@ -23,6 +23,12 @@ export const MATERIAL_KEYS = [
   'materasso',
   'biancheria',
   'fessura',
+  'ceramica',
+  'vetro',
+  'schermo',
+  'foglie',
+  'terracotta',
+  'lana',
 ] as const;
 export type MaterialKey = (typeof MATERIAL_KEYS)[number];
 
@@ -134,6 +140,10 @@ export type CustomPart = {
   /** raggio di smusso (rbox) o rapporto raggio alto/basso (taper) */
   r?: number;
   role: 'body' | 'front' | 'detail';
+  /** materiale proprio del pezzo, oltre ai tre del mobile (es. il vetro di un oblò, la ceramica di un lavabo) */
+  mat?: MaterialKey;
+  /** cilindro rivolto in avanti (oblò, manopole) invece che in piedi */
+  axis?: 'y';
 };
 export type Custom = { family: 'custom'; parts: CustomPart[] };
 

@@ -35,6 +35,14 @@ type State = {
 };
 export const useRenders = create<State>(() => ({ list: [], job: null, ready: null, error: null }));
 
+let controller: AbortController | null = null;
+/** ferma il render in corso (non entra nella galleria) */
+export function cancelRender() {
+  controller?.abort();
+  controller = null;
+  useRenders.setState({ job: null, error: null });
+}
+
 const urls = new Map<string, string>();
 /** indirizzo dell'immagine di un render salvato (creato una volta sola) */
 export async function renderUrl(id: string): Promise<string | null> {
@@ -73,16 +81,25 @@ export function startRender(project: { id: string; name: string }): boolean {
   if (useRenders.getState().job) return false;
   const id = `r-${Date.now().toString(36)}`;
   useRenders.setState({ job: { id, projectName: project.name, progress: 0, startedAt: Date.now() }, error: null, ready: null });
+  const ac = new AbortController();
+  controller = ac;
   requestRender({
-    onProgress: (f) => useRenders.setState((s) => (s.job ? { job: { ...s.job, progress: f } } : {})),
+    signal: ac.signal,
+    onProgress: (f) => !ac.signal.aborted && useRenders.setState((s) => (s.job?.id === id ? { job: { ...s.job, progress: f } } : {})),
   }).then(
     async ({ blob, quality }) => {
+      if (ac.signal.aborted) return;
+      controller = null;
       const meta: RenderMeta = { id, projectId: project.id, projectName: project.name, createdAt: Date.now(), quality };
       urls.set(id, URL.createObjectURL(blob));
       await tx('readwrite', (s) => s.put({ ...meta, blob } satisfies Row)).catch(() => undefined);
       useRenders.setState((s) => ({ job: null, ready: meta, list: [meta, ...s.list] }));
     },
-    (e) => useRenders.setState({ job: null, error: e instanceof Error ? e.message : 'Render non riuscito' }),
+    (e) => {
+      if (ac.signal.aborted) return;
+      controller = null;
+      useRenders.setState({ job: null, error: e instanceof Error ? e.message : 'Render non riuscito' });
+    },
   );
   return true;
 }
