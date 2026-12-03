@@ -155,6 +155,7 @@ const check = (name, ok, detail = '') => {
     check('Telefono: il nuovo progetto apre l’editor a tutto schermo', (await m.locator('[data-testid=m-editor]').count()) === 1);
     for (const id of ['ikea-it-20522046', 'ikea-it-50341148', 'ikea-it-s49416776']) {
       await m.click('[data-testid=m-add]');
+      await m.click('[data-testid=m-cat-all]');
       await m.click(`[data-testid=m-add-${id}]`);
       await m.waitForTimeout(200);
     }
@@ -171,7 +172,7 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-3d]');
     await m.waitForTimeout(1500);
     await m.click('[data-testid=m-night]');
-    check('Telefono: «Sera» accende le luci della casa', /Sera/.test(await m.locator('[data-testid=m-night]').innerText()));
+    check('Telefono: «Sera» accende le luci della casa', (await m.locator('[data-testid=m-night]').getAttribute('aria-pressed')) === 'true');
     await m.click('[data-testid=m-night]');
     await m.click('[data-testid=m-render]');
     const pill = await m.waitForSelector('[data-testid=render-pill]', { timeout: 8000 }).then(() => true, () => false);
@@ -181,6 +182,7 @@ const check = (name, ok, detail = '') => {
     check('Telefono: l’avviso «Render avviato» si chiude subito', closable === 1 && (await m.locator('[data-testid=render-started]').count()) === 0);
     // mentre il render lavora l'app resta usabile: si apre il catalogo
     await m.click('[data-testid=m-add]');
+    await m.click('[data-testid=m-cat-all]');
     const usable = await m.locator('[data-testid^=m-add-ikea]').first().isVisible();
     check('Telefono: durante il render si continua a lavorare', usable);
     const ready = await m.waitForSelector('[data-testid=render-open]', { timeout: 120000 }).then(() => true, () => false);

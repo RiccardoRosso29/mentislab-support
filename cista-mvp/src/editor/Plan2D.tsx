@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { setAnchor } from '../model/anchor';
 import { parseLength } from '../model/units';
 import type { Dimension, Fixture, Item, Opening, Project, Vec } from '../model/types';
 import { useStore, type Tool } from '../model/store';
@@ -400,6 +401,15 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const selItem = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
   const clr = useMemo(() => (selItem ? clearances(project, selItem) : []), [project, selItem]);
   const fs = (px: number) => px / t.s;
+
+  // posizione sullo schermo del mobile selezionato: i pulsanti delle azioni gli girano intorno
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!selItem || !el) return setAnchor(null);
+    const b = el.getBoundingClientRect();
+    setAnchor({ x: b.left + t.tx + selItem.x * t.s, y: b.top + t.ty + selItem.y * t.s, r: (Math.hypot(selItem.w, selItem.d) / 2) * t.s });
+  }, [selItem, t]);
+  useEffect(() => () => setAnchor(null), []);
 
   const roomDrag = drag.current?.mode === 'room-rect' ? drag.current : null;
   const lastChain = chain?.pts[chain.pts.length - 1];

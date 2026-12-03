@@ -8,7 +8,7 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1500,
     // per l'anteprima Artifact serve un unico file JS (npm run build:artifact)
-    ...(process.env.ARTIFACT ? { outDir: 'dist-artifact-src', rollupOptions: { output: { inlineDynamicImports: true } } } : {}),
+    ...(process.env.ARTIFACT ? { outDir: 'dist-artifact-src', rollupOptions: { output: { inlineDynamicImports: true } }, assetsInlineLimit: 1e8 } : {}),
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 } as never);

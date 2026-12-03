@@ -10,7 +10,7 @@ import { productById, eur } from '../model/catalog';
 import { demoProject } from '../data/demo-project';
 import { loadRenders, renderUrl, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
-import heroImg from '../assets/hero.jpg?inline';
+import heroImg from '../assets/hero.jpg';
 import type { Project } from '../model/types';
 
 const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

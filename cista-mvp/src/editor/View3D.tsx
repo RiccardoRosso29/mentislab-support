@@ -13,6 +13,7 @@ import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
 import { genericModel } from '../model3d/generic';
+import { setAnchor } from '../model/anchor';
 import { validateSpec } from '../model3d/validate';
 
 const M = 0.01; // cm → m
@@ -717,6 +718,31 @@ function insidePoly(pt: { x: number; y: number }, poly: { x: number; y: number }
   return inside;
 }
 
+/** proietta il mobile selezionato sullo schermo: i pulsanti delle azioni lo seguono mentre giri la casa */
+function SelAnchor() {
+  const { camera, gl } = useThree();
+  const sel = useStore((s) => s.sel);
+  const project = useStore((s) => s.project);
+  const it = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
+  useEffect(() => {
+    if (!it) setAnchor(null);
+  }, [it]);
+  useEffect(() => () => setAnchor(null), []);
+  useFrame(() => {
+    if (!it) return;
+    const c = new THREE.Vector3(it.x * M, ((it.z ?? 0) + it.h / 2) * M, it.y * M);
+    const v = c.clone().project(camera);
+    if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return setAnchor(null);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const e = c.addScaledVector(right, (Math.hypot(it.w, it.d) / 2) * M).project(camera);
+    const b = gl.domElement.getBoundingClientRect();
+    const x = b.left + ((v.x + 1) / 2) * b.width;
+    const y = b.top + ((1 - v.y) / 2) * b.height;
+    setAnchor({ x, y, r: Math.abs(e.x - v.x) * 0.5 * b.width });
+  });
+  return null;
+}
+
 export default function View3D() {
   const project = useStore((s) => s.project);
   const sel = useStore((s) => s.sel);
@@ -741,6 +767,7 @@ export default function View3D() {
         <SkyDome center={center} night={night} />
         <StudioEnvironment intensity={night ? 0.06 : 0.35} />
         <RenderCapture />
+        <SelAnchor />
         <hemisphereLight args={night ? ['#3a4a7a', '#1c2a1c', 0.18] : ['#dff1ff', '#a9b98f', 0.8]} />
         <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={night ? 0.22 : 1.9} color={night ? '#9fb4ff' : '#fff4e0'} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
         <ambientLight intensity={night ? 0.04 : 0.25} />

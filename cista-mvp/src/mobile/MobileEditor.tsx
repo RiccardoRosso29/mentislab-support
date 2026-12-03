@@ -14,7 +14,9 @@ import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
-import { Icon } from '../brand/Drawings';
+import { Icon, type IconName } from '../brand/Drawings';
+import { FurniturePic, GROUP_PIC } from '../brand/FurnitureIcons';
+import { useAnchor } from '../model/anchor';
 import { ProductShot } from '../brand/ProductShot';
 import { track } from '../model/analytics';
 import type { Product, Project, Vec } from '../model/types';
@@ -109,93 +111,273 @@ function addGeneric(type: string) {
   if (placed) select({ kind: 'item', id: placed.id });
 }
 
+function CatTile({ pic, label, count, onClick, testId, tone }: { pic: string; label: string; count?: number; onClick: () => void; testId?: string; tone?: number }) {
+  return (
+    <button className="m-cat" onClick={onClick} data-testid={testId}>
+      <span className={`m-cat-pic t${tone ?? 0}`}>
+        <FurniturePic type={pic} size={52} />
+      </span>
+      <b>{label}</b>
+      {count !== undefined && <span>{count === 1 ? '1 prodotto' : `${count} prodotti`}</span>}
+    </button>
+  );
+}
+
+function ProductRow({ p, model, onDone }: { p: Product; model: boolean; onDone: () => void }) {
+  return (
+    <li>
+      <ProductShot product={p} className="m-elev" />
+      <div className="m-prod-txt">
+        <b>{p.title}</b>
+        <span className="note">
+          {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
+        </span>
+        {model && <span className="badge-3d">Modello 3D fedele</span>}
+      </div>
+      <button
+        className="btn primary small"
+        data-testid={`m-add-${p.id}`}
+        onClick={() => {
+          addProduct(p);
+          onDone();
+        }}
+      >
+        Aggiungi
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Catalogo in due passi, come nelle app di arredo: prima la categoria (con il suo disegno), poi i mobili.
+ * In alto si sceglie tra prodotti veri dei negozi e mobili generici; la ricerca vale ovunque.
+ */
 function AddSheet({ onDone }: { onDone: () => void }) {
   const [tab, setTab] = useState<'real' | 'generic'>('real');
   const [cat, setCat] = useState<string>('');
   const [q, setQ] = useState('');
   const products = useMemo(() => allProducts().filter((p) => p.w && p.d && p.h), []);
-  const cats = useMemo(() => [...new Set(products.map((p) => p.category))].filter((c) => CATALOG_LABEL[c]), [products]);
-  const withModel = new Set(PRODUCT_MODELS.map((m) => m.productId));
-  const shown = products
-    .filter((p) => (!cat || p.category === cat) && (!q || p.title.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => Number(withModel.has(b.id)) - Number(withModel.has(a.id)))
-    .slice(0, 60);
+  const withModel = useMemo(() => new Set(PRODUCT_MODELS.map((m) => m.productId)), []);
+  const cats = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const p of products) if (CATALOG_LABEL[p.category]) n.set(p.category, (n.get(p.category) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]);
+  }, [products]);
   const groups = [...new Set(FURNITURE.map((f) => f.group))];
+  const ql = q.trim().toLowerCase();
+  const byModel = (a: Product, b: Product) => Number(withModel.has(b.id)) - Number(withModel.has(a.id));
+  const realShown = products
+    .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === '3d' ? withModel.has(p.id) : cat === 'all' || p.category === cat))
+    .sort(byModel)
+    .slice(0, 60);
+  const genShown = FURNITURE.filter((f) => (ql ? `${f.label} ${f.group}`.toLowerCase().includes(ql) : f.group === cat));
+  const switchTab = (t: 'real' | 'generic') => {
+    setTab(t);
+    setCat('');
+  };
+  const catTitle = tab === 'real' ? (cat === '3d' ? 'Con modello 3D fedele' : cat === 'all' ? 'Tutti i prodotti' : CATALOG_LABEL[cat]) : cat;
   return (
     <>
       <div className="seg m-seg" role="tablist">
-        <button role="tab" aria-pressed={tab === 'real'} onClick={() => setTab('real')}>
+        <button role="tab" aria-pressed={tab === 'real'} onClick={() => switchTab('real')} data-testid="m-tab-real">
           Prodotti veri
         </button>
-        <button role="tab" aria-pressed={tab === 'generic'} onClick={() => setTab('generic')} data-testid="m-tab-generic">
+        <button role="tab" aria-pressed={tab === 'generic'} onClick={() => switchTab('generic')} data-testid="m-tab-generic">
           Mobili generici
         </button>
       </div>
+      <label className="m-searchbox">
+        <Icon name="search" size={20} />
+        <input type="search" placeholder={tab === 'real' ? 'Cerca: Billy, divano letto, scrivania…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {!ql && cat && (
+        <div className="m-cathead">
+          <button className="m-back" onClick={() => setCat('')} data-testid="m-cat-back">
+            <span aria-hidden="true">‹</span> Categorie
+          </button>
+          <h3>{catTitle}</h3>
+        </div>
+      )}
       {tab === 'real' ? (
-        <>
-          <input className="m-search" type="search" placeholder="Cerca: Billy, divano letto, scrivania…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="chips m-chips">
-            <button className={!cat ? 'chip on' : 'chip'} onClick={() => setCat('')}>
-              Tutti
+        !ql && !cat ? (
+          <div className="m-cats">
+            <CatTile pic="sofa" label="Con modello 3D" count={withModel.size} onClick={() => setCat('3d')} testId="m-cat-3d" tone={1} />
+            {cats.map(([c, n], i) => (
+              <CatTile key={c} pic={c} label={CATALOG_LABEL[c]} count={n} onClick={() => setCat(c)} testId={`m-cat-${c}`} tone={(i % 4) + 2} />
+            ))}
+            <CatTile pic="bookcase" label="Tutti i prodotti" count={products.length} onClick={() => setCat('all')} testId="m-cat-all" tone={0} />
+          </div>
+        ) : (
+          <>
+            <ul className="m-products">
+              {realShown.map((p) => (
+                <ProductRow key={p.id} p={p} model={withModel.has(p.id)} onDone={onDone} />
+              ))}
+            </ul>
+            {!realShown.length && <p className="m-empty">Nessun prodotto trovato. Prova con un’altra parola o tra i mobili generici.</p>}
+            <p className="note">Le misure vengono dal sito del negozio. Dopo averlo aggiunto, «Ci sta?» controlla passaggi, ante e ostacoli.</p>
+          </>
+        )
+      ) : !ql && !cat ? (
+        <div className="m-cats">
+          {groups.map((g, i) => (
+            <CatTile key={g} pic={GROUP_PIC[g] ?? 'sideboard'} label={g} onClick={() => setCat(g)} testId={`m-group-${i}`} tone={(i % 5) + 1} />
+          ))}
+        </div>
+      ) : (
+        <div className="m-grid m-types">
+          {genShown.map((f) => (
+            <button
+              key={f.type}
+              className="m-type"
+              data-testid={`m-generic-${f.type}`}
+              onClick={() => {
+                addGeneric(f.type);
+                onDone();
+              }}
+            >
+              <FurniturePic type={f.type} size={56} />
+              <b>{f.label}</b>
+              <span>
+                {f.w} × {f.d} cm
+              </span>
             </button>
-            {cats.map((c) => (
-              <button key={c} className={cat === c ? 'chip on' : 'chip'} onClick={() => setCat(c)}>
-                {CATALOG_LABEL[c]}
+          ))}
+          {!genShown.length && <p className="m-empty">Nessun mobile con questo nome.</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+const CAMS: { id: 'orbit' | 'top' | 'walk'; icon: IconName; label: string; hint: string }[] = [
+  { id: 'orbit', icon: 'orbit', label: 'Panoramica', hint: 'Giri intorno alla casa' },
+  { id: 'top', icon: 'top', label: 'Dall’alto', hint: 'Come la pianta, in 3D' },
+  { id: 'walk', icon: 'walk', label: 'Cammina', hint: 'Dentro casa, ad altezza d’occhi' },
+];
+
+/**
+ * Comandi della vista in una sola riga: 2D/3D, poi (nel 3D) l'inquadratura — tre modi alternativi in un menu —
+ * e due interruttori indipendenti: pareti alte/basse e giorno/sera.
+ */
+function ViewControls({ is3d }: { is3d: boolean }) {
+  const cam = useStore((s) => s.cam);
+  const low = useStore((s) => s.lowWalls);
+  const night = useStore((s) => s.daytime) === 'night';
+  const { set } = useStore.getState();
+  const [open, setOpen] = useState(false);
+  const cur = CAMS.find((c) => c.id === cam) ?? CAMS[0];
+  return (
+    <div className="m-float-top">
+      <div className="seg m-viewseg" role="group" aria-label="Vista">
+        <button aria-pressed={!is3d} onClick={() => set({ view: '2d' })} data-testid="m-2d">
+          2D
+        </button>
+        <button aria-pressed={is3d} onClick={() => set({ view: '3d' })} data-testid="m-3d">
+          3D
+        </button>
+      </div>
+      {is3d && (
+        <div className="m-vtools" role="group" aria-label="Opzioni del 3D">
+          <button className="m-vbtn m-cambtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="m-cam">
+            <Icon name={cur.icon} size={20} />
+            <span>{cur.label}</span>
+            <Icon name="chevron" size={16} />
+          </button>
+          <span className="m-vsep" aria-hidden="true" />
+          <button
+            className="m-vbtn"
+            aria-pressed={!low}
+            disabled={cam === 'walk'}
+            onClick={() => set({ lowWalls: !low })}
+            aria-label={low ? 'Pareti basse: tocca per alzarle' : 'Pareti alte: tocca per abbassarle'}
+            title={low ? 'Pareti basse' : 'Pareti alte'}
+            data-testid="m-walls"
+          >
+            <Icon name="walls" size={20} />
+          </button>
+          <button
+            className="m-vbtn"
+            aria-pressed={night}
+            onClick={() => set({ daytime: night ? 'day' : 'night' })}
+            aria-label={night ? 'Sera: luci accese' : 'Giorno'}
+            title={night ? 'Sera: luci accese' : 'Giorno'}
+            data-testid="m-night"
+          >
+            <Icon name={night ? 'moon' : 'sun'} size={20} />
+          </button>
+        </div>
+      )}
+      {is3d && open && (
+        <>
+          <div className="m-menu-back" onClick={() => setOpen(false)} />
+          <div className="m-menu" role="menu" aria-label="Inquadratura">
+            {CAMS.map((c) => (
+              <button
+                key={c.id}
+                role="menuitemradio"
+                aria-checked={cam === c.id}
+                data-testid={`m-cam-${c.id}`}
+                onClick={() => {
+                  set({ cam: c.id });
+                  setOpen(false);
+                }}
+              >
+                <Icon name={c.icon} size={22} />
+                <span>
+                  <b>{c.label}</b>
+                  <small>{c.hint}</small>
+                </span>
+                {cam === c.id && <Icon name="check" size={18} />}
               </button>
             ))}
           </div>
-          <ul className="m-products">
-            {shown.map((p) => (
-              <li key={p.id}>
-                <ProductShot product={p} className="m-elev" />
-                <div className="m-prod-txt">
-                  <b>{p.title}</b>
-                  <span className="note">
-                    {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
-                  </span>
-                  {withModel.has(p.id) && <span className="badge-3d">Modello 3D fedele</span>}
-                </div>
-                <button
-                  className="btn primary small"
-                  data-testid={`m-add-${p.id}`}
-                  onClick={() => {
-                    addProduct(p);
-                    onDone();
-                  }}
-                >
-                  Aggiungi
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="note">Le misure vengono dal sito del negozio. Dopo averlo aggiunto, «Ci sta?» controlla passaggi, ante e ostacoli.</p>
         </>
-      ) : (
-        groups.map((g) => (
-          <div key={g} className="m-group">
-            <h3>{g}</h3>
-            <div className="m-grid">
-              {FURNITURE.filter((f) => f.group === g).map((f) => (
-                <button
-                  key={f.type}
-                  className="m-tile"
-                  data-testid={`m-generic-${f.type}`}
-                  onClick={() => {
-                    addGeneric(f.type);
-                    onDone();
-                  }}
-                >
-                  <b>{f.label}</b>
-                  <span>
-                    {f.w} × {f.d}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))
       )}
-    </>
+    </div>
+  );
+}
+
+type RingAction = { id: string; icon: IconName; label: string; run: () => void; tone?: 'brand' | 'danger'; pressed?: boolean };
+
+/** pulsanti delle azioni disposti ad arco intorno al mobile selezionato: seguono il mobile nella pianta e nel 3D */
+function ItemRing({ actions }: { actions: RingAction[] }) {
+  const a = useAnchor((s) => s.a);
+  const lift = useStore((s) => s.lift);
+  if (!a || lift) return null;
+  const vw = innerWidth;
+  const vh = innerHeight;
+  const top = 128;
+  const bottom = vh - 190;
+  const n = actions.length;
+  // raggio: abbastanza largo da non coprire il mobile e da tenere i tasti distanziati (≥ 56 px fra i centri)
+  const arc = (160 * Math.PI) / 180;
+  const R = Math.min(170, Math.max(a.r + 34, ((n - 1) * 56) / arc, 72));
+  const up = a.y - R > top + 8 || a.y + R > bottom;
+  const [a0, a1] = up ? [190, 350] : [10, 170];
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  return (
+    <div className="m-ring" data-testid="m-ring">
+      {actions.map((x, i) => {
+        const ang = ((n === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180;
+        const px = clamp(a.x + Math.cos(ang) * R, 26, vw - 26);
+        const py = clamp(a.y + Math.sin(ang) * R, top, bottom);
+        return (
+          <button
+            key={x.id}
+            className={`m-ring-btn${x.tone ? ` ${x.tone}` : ''}`}
+            style={{ left: px, top: py, animationDelay: `${i * 22}ms` }}
+            onClick={x.run}
+            aria-label={x.label}
+            title={x.label}
+            aria-pressed={x.pressed}
+            data-testid={x.id}
+          >
+            <Icon name={x.icon} size={22} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -218,7 +400,6 @@ const TOOL_HINT = Object.fromEntries(BUILD.map(([t, l, h]) => [t, `${l}: ${h.toL
 export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean }) {
   const project = useStore((s) => s.project);
   const view = useStore((s) => s.view);
-  const cam = useStore((s) => s.cam);
   const sel = useStore((s) => s.sel);
   const tool = useStore((s) => s.tool);
   const past = useStore((s) => s.past);
@@ -229,8 +410,6 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
   const busy = useRenders((s) => !!s.job);
   const [versions, setVersions] = useState(false);
   const is3d = view === '3d';
-  const low = useStore((s) => s.lowWalls);
-  const night = useStore((s) => s.daytime) === 'night';
   // sul telefono il 3D parte con le pareti basse: si vede dentro la stanza come in una casa delle bambole
   useEffect(() => {
     if (!useStore.getState().lowWalls) set({ lowWalls: true });
@@ -283,31 +462,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
         ) : (
           <Plan2D fitKey={project.id} />
         )}
-        <div className="m-float-top">
-          <div className="seg m-viewseg" role="group" aria-label="Vista">
-            <button aria-pressed={!is3d} onClick={() => set({ view: '2d' })} data-testid="m-2d">
-              2D
-            </button>
-            <button aria-pressed={is3d} onClick={() => set({ view: '3d' })} data-testid="m-3d">
-              3D
-            </button>
-          </div>
-          {is3d && (
-            <div className="seg m-viewseg" role="group" aria-label="Camera">
-              {(['orbit', 'top', 'walk'] as const).map((m) => (
-                <button key={m} aria-pressed={cam === m} onClick={() => set({ cam: m })}>
-                  {m === 'orbit' ? 'Giro' : m === 'top' ? 'Alto' : 'Cammina'}
-                </button>
-              ))}
-              <button aria-pressed={!low} onClick={() => set({ lowWalls: !low })} title="Pareti alte o basse">
-                Pareti
-              </button>
-              <button aria-pressed={night} onClick={() => set({ daytime: night ? 'day' : 'night' })} title="Giorno o sera: la sera si accendono le luci" data-testid="m-night">
-                {night ? '🌙 Sera' : '☀️ Giorno'}
-              </button>
-            </div>
-          )}
-        </div>
+        <ViewControls is3d={is3d} />
         {tool !== 'select' && (
           <div className="m-toolbar" role="status">
             <span>{TOOL_HINT[tool] ?? 'Tocca nella pianta'}</span>
@@ -334,55 +489,73 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
               {item && <MoveHint locked={!!item.fixed} />}
               {overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>}
             </div>
-            <div className="m-actions">
-              {item && (
-                <button
-                  className={item.fixed ? 'on' : ''}
-                  aria-pressed={!!item.fixed}
-                  data-testid="m-lock"
-                  onClick={() => apply((p) => ({ ...p, items: p.items.map((i) => (i.id === item.id ? { ...i, fixed: !i.fixed } : i)) }))}
-                >
-                  {item.fixed ? 'Sblocca' : 'Blocca'}
+            {!item && (
+              <div className="m-actions">
+                {sel.kind !== 'room' && sel.kind !== 'wall' && (
+                  <button
+                    onClick={() => {
+                      const r = duplicateSel(useStore.getState().project, sel);
+                      apply(() => r.p);
+                      select(r.sel);
+                    }}
+                  >
+                    Duplica
+                  </button>
+                )}
+                <button onClick={() => setSheet('edit')} data-testid="m-edit">
+                  Misure
                 </button>
-              )}
-              {item && (
-                <button onClick={() => apply((p) => rotateSel(p, sel, 90))} data-testid="m-rotate">
-                  Ruota
-                </button>
-              )}
-              {sel.kind !== 'room' && sel.kind !== 'wall' && (
                 <button
+                  className="danger"
                   onClick={() => {
-                    const r = duplicateSel(useStore.getState().project, sel);
-                    apply(() => r.p);
-                    select(r.sel);
+                    apply((p) => deleteSel(p, sel));
+                    select(null);
                   }}
+                  aria-label="Elimina"
                 >
-                  Duplica
+                  Elimina
                 </button>
-              )}
-              <button onClick={() => setSheet('edit')} data-testid="m-edit">
-                Misure
-              </button>
-              {item && defOf(item.type).catalog && (
-                <button className="on" onClick={() => setSheet('products')} data-testid="m-products">
-                  Ci sta?
-                </button>
-              )}
-              <button
-                className="danger"
-                onClick={() => {
-                  apply((p) => deleteSel(p, sel));
-                  select(null);
-                }}
-                aria-label="Elimina"
-              >
-                Elimina
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         )}
       </main>
+      {item && sel && tool === 'select' && !sheet && (
+        <ItemRing
+          actions={[
+            { id: 'm-rotate', icon: 'rotate', label: 'Ruota di 90°', run: () => apply((p) => rotateSel(p, sel, 90)) },
+            {
+              id: 'm-dup',
+              icon: 'copy',
+              label: 'Duplica',
+              run: () => {
+                const r = duplicateSel(useStore.getState().project, sel);
+                apply(() => r.p);
+                select(r.sel);
+              },
+            },
+            { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
+            ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'check' as const, label: 'Ci sta? Scegli un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
+            {
+              id: 'm-lock',
+              icon: item.fixed ? 'lock' : 'unlock',
+              label: item.fixed ? 'Sblocca' : 'Blocca',
+              pressed: !!item.fixed,
+              run: () => apply((p) => ({ ...p, items: p.items.map((i) => (i.id === item.id ? { ...i, fixed: !i.fixed } : i)) })),
+            },
+            {
+              id: 'm-delete',
+              icon: 'trash',
+              label: 'Elimina',
+              tone: 'danger',
+              run: () => {
+                apply((p) => deleteSel(p, sel));
+                select(null);
+              },
+            },
+          ]}
+        />
+      )}
       <nav className="m-tabs" aria-label="Azioni">
         <button onClick={() => setSheet('add')} data-testid="m-add">
           <Icon name="add" />
@@ -418,11 +591,11 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
           >
             Nuova stanza con le misure
           </button>
-          <div className="m-grid">
+          <div className="m-grid m-types">
             {BUILD.map(([t, l, h]) => (
               <button
                 key={t}
-                className="m-tile"
+                className="m-type"
                 data-testid={`m-tool-${t}`}
                 onClick={() => {
                   set({ view: '2d' });
@@ -430,6 +603,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
                   setSheet(null);
                 }}
               >
+                <FurniturePic type={t} tool size={48} />
                 <b>{l}</b>
                 <span>{h}</span>
               </button>

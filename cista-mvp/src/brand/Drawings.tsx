@@ -128,7 +128,10 @@ export function Elevation({ product, className }: { product: Product; className?
 }
 
 /** icone a tratto della barra in basso, disegnate come segni da tavola */
-export function Icon({ name }: { name: 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube' }) {
+export type IconName =
+  | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
+  | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit';
+export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
       <>
@@ -200,9 +203,86 @@ export function Icon({ name }: { name: 'add' | 'build' | 'measure' | 'list' | 'b
         <circle cx="12" cy="13" r="3.5" />
       </>
     ),
+    rotate: (
+      <>
+        <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+        <path d="M19.5 4v4.5H15" />
+      </>
+    ),
+    copy: (
+      <>
+        <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+        <path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+      </>
+    ),
+    sliders: (
+      <>
+        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+        <circle cx="15" cy="7" r="2" />
+        <circle cx="9" cy="17" r="2" />
+      </>
+    ),
+    lock: (
+      <>
+        <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+        <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+      </>
+    ),
+    unlock: (
+      <>
+        <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+        <path d="M8 10.5V8a4 4 0 0 1 7.7-1.5" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M4.5 7h15M10 4.5h4M6.5 7l1 12.5h9l1-12.5" />
+        <path d="M10 10.5v6M14 10.5v6" />
+      </>
+    ),
+    orbit: (
+      <>
+        <ellipse cx="12" cy="12" rx="9" ry="4" />
+        <path d="M12 5.5l3.5 2.5-3.5 2.5z" fill="currentColor" stroke="none" />
+        <path d="M9 12.5l3-2 3 2v3H9z" />
+      </>
+    ),
+    top: (
+      <>
+        <rect x="4" y="4" width="16" height="16" rx="1.5" />
+        <path d="M4 12h8V4M12 16v4M16 12h4" />
+      </>
+    ),
+    walk: (
+      <>
+        <circle cx="13" cy="4.5" r="1.8" />
+        <path d="M11 21l2-6 3 3v3M13 15l-1-6 4 2.5 2.5-1M12 9l-3 1.5-1.5 3.5" />
+      </>
+    ),
+    walls: (
+      <>
+        <path d="M3 20h18M5 20v-7h6v7M13 20V8h6v12" />
+        <path d="M5 13l6-3M13 8l6-3" strokeDasharray="1.5 2.5" />
+      </>
+    ),
+    sun: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+      </>
+    ),
+    moon: <path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z" />,
+    chevron: <path d="M7 10l5 5 5-5" />,
+    search: (
+      <>
+        <circle cx="10.5" cy="10.5" r="6" />
+        <path d="M15 15l5 5" />
+      </>
+    ),
+    fit: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
   };
   return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {d[name]}
     </svg>
   );
