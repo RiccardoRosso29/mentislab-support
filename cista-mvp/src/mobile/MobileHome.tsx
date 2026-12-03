@@ -3,6 +3,7 @@ import { loadSaved, useStore } from '../model/store';
 import { emptyProject, roomArea } from '../model/project';
 import Logo from '../brand/Logo';
 import { Icon, ProjectThumb } from '../brand/Drawings';
+import { Scene } from '../brand/Illustrations';
 import { ProductShot } from '../brand/ProductShot';
 import { TEMPLATES } from '../data/templates';
 import { PRODUCT_MODELS } from '../data/productModels';
@@ -107,7 +108,7 @@ export default function MobileHome() {
           </a>
           {!hasSaved && (
             <button className="h-new" style={{ marginTop: 10 }} onClick={() => open(emptyProject('La mia casa'))}>
-              <span className="plus">+</span>
+              <Scene name="start" className="h-new-ill" />
               <span>
                 <b>Inizia la tua casa</b>
                 <span>Bastano un metro e cinque minuti</span>
@@ -187,17 +188,17 @@ export default function MobileHome() {
           </div>
           <div className="h-steps">
             <div className="h-step">
-              <Icon name="measure" />
+              <Scene name="measure" />
               <b>Misura</b>
               <span>Disegna le stanze con le misure prese in casa.</span>
             </div>
             <div className="h-step">
-              <Icon name="sofa" />
+              <Scene name="choose" />
               <b>Scegli</b>
               <span>Mobili veri di IKEA, Leroy Merlin e altri.</span>
             </div>
             <div className="h-step">
-              <Icon name="check" />
+              <Scene name="fits" />
               <b>Ci sta</b>
               <span>Controlliamo passaggi, ante e cassetti al centimetro.</span>
             </div>

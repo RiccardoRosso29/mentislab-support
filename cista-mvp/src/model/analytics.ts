@@ -14,7 +14,9 @@ export type EventName =
   | 'product_chosen'
   | 'outbound_click'
   | 'list_viewed'
-  | 'render_created';
+  | 'render_created'
+  | 'item_replaced'
+  | 'level_added';
 
 export type Event = { name: EventName; at: string; props?: Record<string, string | number | boolean | null> };
 

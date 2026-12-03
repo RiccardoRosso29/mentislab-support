@@ -130,7 +130,8 @@ export function Elevation({ product, className }: { product: Product; className?
 /** icone a tratto della barra in basso, disegnate come segni da tavola */
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
-  | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit';
+  | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
+  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
@@ -280,6 +281,35 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       </>
     ),
     fit: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
+    floor: (
+      <>
+        <path d="M3 14 12 9l9 5-9 5z" />
+        <path d="M7.5 11.5l9 5M12 9l-4.5 7.5" opacity=".55" />
+        <path d="M3 14v2.5l9 5 9-5V14" />
+      </>
+    ),
+    paint: (
+      <>
+        <rect x="4" y="3.5" width="14" height="6" rx="2" />
+        <path d="M18 6.5h2.5v5H11v3" />
+        <rect x="9" y="14.5" width="4" height="6.5" rx="1.5" />
+      </>
+    ),
+    levels: (
+      <>
+        <path d="M12 3 3 7.5l9 4.5 9-4.5z" />
+        <path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5" />
+      </>
+    ),
+    replace: (
+      <>
+        <path d="M4 9.5a7.5 7.5 0 0 1 13.5-3.8L20 8" />
+        <path d="M20 3.5V8h-4.5" />
+        <path d="M20 14.5a7.5 7.5 0 0 1-13.5 3.8L4 16" />
+        <path d="M4 20.5V16h4.5" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
   };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -99,12 +99,14 @@ export type Item = {
   passage?: { min: number; comfort: number };
 };
 
-export type FloorMaterial = 'parquet' | 'gres' | 'tiles-warm' | 'tiles-light' | 'concrete';
+export type FloorMaterial = 'parquet' | 'parquet-dark' | 'herringbone' | 'gres' | 'marble' | 'tiles-warm' | 'tiles-light' | 'concrete' | 'carpet';
 
 export type Room = {
   id: string;
   name: string;
   floor: FloorMaterial;
+  /** pittura delle pareti viste da dentro la stanza (colore esadecimale); senza, bianco caldo */
+  wallColor?: string;
   /** stanza disegnata: ciclo di nodi (il poligono interno si ricalcola quando i muri si spostano) */
   nodeIds?: string[];
   /** stanza importata o tracciata a mano: poligono interno fisso */
@@ -147,6 +149,13 @@ export type Project = {
   rooms: Room[];
   dims: Dimension[];
   background?: Background;
+  /**
+   * piani della casa. Il piano attivo vive nei campi qui sopra (nodes, walls, items…);
+   * gli altri piani tengono i loro dati in `data`. Senza `levels` la casa ha un solo piano.
+   */
+  levels?: Level[];
+  /** indice del piano attivo in `levels` */
+  level?: number;
   settings: {
     /** passaggio minimo e comodo di default davanti ai mobili */
     passageMin: number;
@@ -154,6 +163,17 @@ export type Project = {
     /** tolleranza sulle misure dei prodotti */
     tolerance: number;
   };
+};
+
+export type LevelData = Pick<Project, 'nodes' | 'walls' | 'openings' | 'fixtures' | 'items' | 'rooms' | 'dims'>;
+
+export type Level = {
+  id: string;
+  name: string;
+  /** quota del pavimento rispetto al piano terra, in cm */
+  elev: number;
+  /** dati del piano quando non è quello attivo */
+  data?: LevelData;
 };
 
 export type Product = {

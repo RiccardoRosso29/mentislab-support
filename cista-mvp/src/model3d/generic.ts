@@ -226,6 +226,20 @@ function floorLamp({ w, d, h }: Item): P[] {
   ];
 }
 
+/** scala dritta: alzata di circa 18 cm, pedate in rovere su un fianco bianco */
+function stairs({ w, d, h }: Item): P[] {
+  const n = Math.max(3, Math.round(h / 18));
+  const run = d / n;
+  const rise = h / n;
+  const out: P[] = [];
+  for (let k = 0; k < n; k++) {
+    const y = d / 2 - run * (k + 0.5);
+    out.push(part('alzata', 'box', 0, y, 0, w, run, rise * (k + 1) - 3, 'detail'));
+    out.push(part('pedata', 'rbox', 0, y, rise * (k + 1) - 3, w, run, 3, 'body', { r: 0.6 }));
+  }
+  return out;
+}
+
 export function genericSpec(it: Item): ModelSpec | null {
   const { w, d, h } = it;
   const fabric: MaterialKey = 'tessuto-grigio-chiaro';
@@ -347,6 +361,8 @@ export function genericSpec(it: Item): ModelSpec | null {
       return { family: 'custom', parts: plant(it), mats: { body: 'foglie', detail: 'terracotta' }, source: src };
     case 'floor-lamp':
       return { family: 'custom', parts: floorLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
+    case 'stairs':
+      return { family: 'custom', parts: stairs(it), mats: { body: 'rovere-chiaro', detail: 'laminato-bianco' }, source: src };
     case 'stool':
       return { family: 'custom', parts: stool(it), mats: { body: 'rovere-chiaro', detail: 'metallo-nero' }, source: src };
     default:

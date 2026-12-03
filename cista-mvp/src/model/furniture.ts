@@ -598,6 +598,23 @@ export const FURNITURE: FurnitureDef[] = [
     parts: (i) => [p(0, 0, 0, i.w * 0.6, i.d * 0.6, 30, 'white', 'cyl'), p(0, 0, 30, i.w, i.d, i.h - 30, 'green', 'cyl')],
   },
   {
+    type: 'stairs',
+    label: 'Scala',
+    group: 'Ingresso e servizio',
+    w: 90,
+    d: 300,
+    h: 300,
+    color: '#d9bd94',
+    // si sale dal fronte (+y) verso il retro: davanti serve spazio per arrivare al primo gradino
+    passage: { min: 80, comfort: 100 },
+    parts: (i) => {
+      const n = Math.max(3, Math.round(i.h / 18));
+      const run = i.d / n;
+      return Array.from({ length: n }, (_, k) => p(0, i.d / 2 - run * (k + 0.5), 0, i.w, run, (i.h * (k + 1)) / n, 'wood'));
+    },
+    zones: (i) => [{ x: 0, y: i.d / 2 + 50, w: i.w, d: 100, kind: 'access', label: 'Arrivo della scala' }],
+  },
+  {
     type: 'floor-lamp',
     label: 'Lampada da terra',
     group: 'Decorazione',

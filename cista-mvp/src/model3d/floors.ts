@@ -6,12 +6,33 @@ import * as THREE from 'three';
  * Ogni pavimento ha anche la sua mappa di ruvidità (le fughe sono opache, la piastrella lucida),
  * così nel render fotorealistico i riflessi si comportano come su un pavimento vero.
  */
-export type FloorKind = 'parquet' | 'gres' | 'tiles-warm' | 'tiles-light' | 'concrete';
+import type { FloorMaterial } from '../model/types';
+export type FloorKind = FloorMaterial;
 
 /** quanti metri copre una ripetizione della texture */
-export const FLOOR_REPEAT_M: Record<FloorKind, number> = { parquet: 1.6, gres: 1.2, 'tiles-warm': 1.2, 'tiles-light': 0.8, concrete: 2 };
+export const FLOOR_REPEAT_M: Record<FloorKind, number> = {
+  parquet: 1.6,
+  'parquet-dark': 1.6,
+  herringbone: 1.2,
+  gres: 1.2,
+  marble: 2.4,
+  'tiles-warm': 1.2,
+  'tiles-light': 0.8,
+  concrete: 2,
+  carpet: 1,
+};
 /** ruvidità media: moltiplicata per la mappa */
-export const FLOOR_ROUGH: Record<FloorKind, number> = { parquet: 0.55, gres: 0.45, 'tiles-warm': 0.8, 'tiles-light': 0.3, concrete: 0.7 };
+export const FLOOR_ROUGH: Record<FloorKind, number> = {
+  parquet: 0.55,
+  'parquet-dark': 0.5,
+  herringbone: 0.55,
+  gres: 0.45,
+  marble: 0.16,
+  'tiles-warm': 0.8,
+  'tiles-light': 0.3,
+  concrete: 0.7,
+  carpet: 0.62,
+};
 
 const PX = 1024;
 
@@ -45,9 +66,9 @@ function canvases() {
   return { col, rough, g: col.getContext('2d')!, r: rough.getContext('2d')! };
 }
 
-function parquet() {
+function parquet(tone = { h: 30, s: 38, l: 52 }, seed = 11) {
   const { col, rough, g, r } = canvases();
-  const rnd = rng(11);
+  const rnd = rng(seed);
   const cm = PX / 160; // 1024 px = 160 cm
   const plankW = 16 * cm;
   r.fillStyle = '#8c8c8c';
@@ -58,9 +79,9 @@ function parquet() {
     while (x < PX) {
       const len = (70 + rnd() * 90) * cm;
       // tono della doga: rovere naturale, un po' diverso per ognuna
-      const l = 52 + rnd() * 12;
-      const h = 30 + rnd() * 6;
-      const s = 38 + rnd() * 14;
+      const l = tone.l + rnd() * 12;
+      const h = tone.h + rnd() * 6;
+      const s = tone.s + rnd() * 14;
       const draw = (ox: number) => {
         g.fillStyle = `hsl(${h} ${s}% ${l}%)`;
         g.fillRect(x + ox, y, len, plankW);
@@ -172,6 +193,124 @@ function concrete() {
   return { col, rough };
 }
 
+/**
+ * spina di pesce (taglio a 45°, «spina ungherese»): colonne di listelli che si incontrano a V.
+ * Tutto è multiplo della texture, così si ripete senza cuciture; il tono di ogni listello dipende
+ * solo dalla sua posizione nella ripetizione.
+ */
+function herringbone() {
+  const { col, rough, g, r } = canvases();
+  const cols = 6; // colonne nella texture (120 cm → 20 cm l'una)
+  const rows = 12; // listelli per colonna (10 cm di altezza verticale)
+  const cw = PX / cols;
+  const hh = PX / rows;
+  g.fillStyle = '#4a2f1c';
+  g.fillRect(0, 0, PX, PX);
+  r.fillStyle = '#d0d0d0';
+  r.fillRect(0, 0, PX, PX);
+  const tone = (c: number, k: number) => {
+    const rnd = rng(1 + c * 97 + (((k % rows) + rows) % rows) * 13);
+    rnd();
+    return { l: 50 + rnd() * 14, h: 29 + rnd() * 7, s: 38 + rnd() * 14, rnd };
+  };
+  for (let c = 0; c < cols; c++) {
+    const x0 = c * cw;
+    const up = c % 2 === 0;
+    for (let k = -3; k < rows + 3; k++) {
+      const y = k * hh;
+      const t = tone(c, k);
+      // parallelogramma: lati verticali sui bordi della colonna, lati lunghi a 45°
+      const pts = up
+        ? [[x0, y + cw], [x0 + cw, y], [x0 + cw, y + hh], [x0, y + cw + hh]]
+        : [[x0, y], [x0 + cw, y + cw], [x0 + cw, y + cw + hh], [x0, y + hh]];
+      const path = new Path2D();
+      path.moveTo(pts[0][0], pts[0][1] + 0.8);
+      path.lineTo(pts[1][0], pts[1][1] + 0.8);
+      path.lineTo(pts[2][0], pts[2][1] - 0.8);
+      path.lineTo(pts[3][0], pts[3][1] - 0.8);
+      path.closePath();
+      g.fillStyle = `hsl(${t.h} ${t.s}% ${t.l}%)`;
+      g.fill(path);
+      g.save();
+      g.clip(path);
+      for (let n = 0; n < 9; n++) {
+        const off = t.rnd() * hh;
+        g.strokeStyle = `hsla(${t.h - 4} ${t.s + 8}% ${t.l - 16 - t.rnd() * 8}% / ${0.18 + t.rnd() * 0.22})`;
+        g.lineWidth = 0.6 + t.rnd();
+        g.beginPath();
+        g.moveTo(x0, (up ? y + cw : y) + off);
+        g.lineTo(x0 + cw, (up ? y : y + cw) + off + (t.rnd() - 0.5) * 3);
+        g.stroke();
+      }
+      mottle(g, t.rnd, 3, 15, 40, '255,240,220', 0.12, x0, y, cw, cw + hh);
+      g.restore();
+      const v = 120 + Math.round(t.rnd() * 40);
+      r.fillStyle = `rgb(${v},${v},${v})`;
+      r.fill(path);
+    }
+  }
+  return { col, rough };
+}
+
+/** marmo bianco in lastre 120 × 120 con venature grigie morbide */
+function marble() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(31);
+  const cm = PX / 240;
+  g.fillStyle = '#ecebe7';
+  g.fillRect(0, 0, PX, PX);
+  mottle(g, rnd, 80, 40, 200, '210,205,198', 0.25);
+  const vein = (w: number, a: number) => {
+    let x = rnd() * PX;
+    let y = -20;
+    const ang = 0.6 + rnd() * 0.5;
+    g.strokeStyle = `rgba(120,118,115,${a})`;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x, y);
+    while (y < PX + 20) {
+      x += Math.cos(ang) * 12 + (rnd() - 0.5) * 14;
+      y += Math.sin(ang) * 12 + rnd() * 6;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  };
+  for (let i = 0; i < 6; i++) vein(1 + rnd() * 2.5, 0.25 + rnd() * 0.25);
+  for (let i = 0; i < 14; i++) vein(0.5 + rnd(), 0.12 + rnd() * 0.15);
+  g.filter = 'blur(0.6px)';
+  g.drawImage(col, 0, 0);
+  g.filter = 'none';
+  // fughe sottili fra le lastre
+  g.fillStyle = 'rgba(160,155,148,.8)';
+  r.fillStyle = '#404040';
+  r.fillRect(0, 0, PX, PX);
+  for (const k of [0, 120 * cm]) {
+    g.fillRect(k, 0, 1.5, PX);
+    g.fillRect(0, k, PX, 1.5);
+    r.fillStyle = '#c0c0c0';
+    r.fillRect(k, 0, 2, PX);
+    r.fillRect(0, k, PX, 2);
+  }
+  return { col, rough };
+}
+
+/** moquette: fibra fitta a puntini, quasi senza riflessi */
+function carpet() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(41);
+  g.fillStyle = '#8f8a84';
+  g.fillRect(0, 0, PX, PX);
+  for (let i = 0; i < 90000; i++) {
+    const v = 110 + Math.round(rnd() * 60);
+    g.fillStyle = `rgba(${v},${v - 4},${v - 8},.5)`;
+    g.fillRect(rnd() * PX, rnd() * PX, 1.4, 1.4);
+  }
+  mottle(g, rnd, 60, 30, 120, '60,58,55', 0.08);
+  r.fillStyle = '#f0f0f0';
+  r.fillRect(0, 0, PX, PX);
+  return { col, rough };
+}
+
 const cache = new Map<FloorKind, { map: THREE.Texture; roughnessMap: THREE.Texture }>();
 
 export function floorMaps(kind: FloorKind) {
@@ -180,7 +319,15 @@ export function floorMaps(kind: FloorKind) {
   const c =
     kind === 'parquet'
       ? parquet()
-      : kind === 'gres'
+      : kind === 'parquet-dark'
+        ? parquet({ h: 24, s: 34, l: 30 }, 17)
+        : kind === 'herringbone'
+          ? herringbone()
+          : kind === 'marble'
+            ? marble()
+            : kind === 'carpet'
+              ? carpet()
+              : kind === 'gres'
         ? tiles({ tileCm: 60, spanCm: 120, hue: 35, sat: 6, light: 72, vary: 5, grout: '#a9a59e', stone: true, seed: 3 })
         : kind === 'tiles-warm'
           ? tiles({ tileCm: 30, spanCm: 120, hue: 18, sat: 48, light: 52, vary: 12, grout: '#cfc5b6', stone: false, seed: 9 })

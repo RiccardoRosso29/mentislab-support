@@ -1,3 +1,4 @@
+import type { Shot } from './shots';
 import { create } from 'zustand';
 import { requestRender, type RenderQuality } from '../model3d/renderRequest';
 
@@ -77,7 +78,7 @@ export async function deleteRender(id: string) {
  * Avvia un render in background: torna subito, l'app resta usabile.
  * A lavoro finito il render entra nella galleria e compare l'avviso «Render pronto».
  */
-export function startRender(project: { id: string; name: string }): boolean {
+export function startRender(project: { id: string; name: string }, opts: { shot?: Shot; onCaptured?: () => void } = {}): boolean {
   if (useRenders.getState().job) return false;
   const id = `r-${Date.now().toString(36)}`;
   useRenders.setState({ job: { id, projectName: project.name, progress: 0, startedAt: Date.now() }, error: null, ready: null });
@@ -85,6 +86,8 @@ export function startRender(project: { id: string; name: string }): boolean {
   controller = ac;
   requestRender({
     signal: ac.signal,
+    shot: opts.shot,
+    onCaptured: opts.onCaptured,
     onProgress: (f) => !ac.signal.aborted && useRenders.setState((s) => (s.job?.id === id ? { job: { ...s.job, progress: f } } : {})),
   }).then(
     async ({ blob, quality }) => {

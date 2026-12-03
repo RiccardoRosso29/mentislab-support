@@ -169,12 +169,49 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-lock]');
     check('Telefono: «Blocca» lo blocca e lo dice', /Bloccato/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-lock]');
+    // Sostituisci: stesso posto, prodotto diverso
+    const proj = () => m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
+    const before = (await proj()).items.at(-1);
+    await m.click('[data-testid=m-replace]');
+    const repl = await m.waitForSelector('[data-testid=m-replace-banner]', { timeout: 3000 }).then(() => true, () => false);
+    await m.locator('[data-testid=m-sheet-replace] [data-testid^=m-add-]').nth(1).click();
+    await m.waitForTimeout(700);
+    const afterP = await proj();
+    const after = afterP.items.find((i) => i.id === before.id);
+    check('Telefono: «Sostituisci» cambia il mobile e lo lascia al suo posto', repl && after && after.productId !== before.productId && afterP.items.length === 3);
+    // stanza: pavimento e pittura dall'anello di azioni
+    await m.locator('polygon[data-k=room]').first().click({ position: { x: 12, y: 12 } });
+    await m.waitForSelector('[data-testid=m-floor]', { timeout: 3000 }).catch(() => null);
+    await m.click('[data-testid=m-floor]');
+    await m.click('[data-testid=m-floor-marble]');
+    await m.click('[data-testid=m-sheet-floor] .m-sheet-close, [data-testid=m-sheet-floor] header button').catch(() => null);
+    await m.waitForTimeout(400);
+    await m.click('[data-testid=m-paint]');
+    await m.click('[data-testid=m-paint-6d8566]');
+    await m.waitForTimeout(700);
+    const room = (await proj()).rooms[0];
+    check('Telefono: pavimento e pittura della stanza', room.floor === 'marble' && room.wallColor === '#6d8566', `${room.floor} ${room.wallColor}`);
+    await m.click('[data-testid=m-sheet-paint] header button').catch(() => null);
+    await m.waitForTimeout(300);
+    // piani: se ne aggiunge uno sopra e si torna al piano terra
+    await m.click('[data-testid=m-levels]');
+    await m.click('[data-testid=m-level-add]');
+    await m.waitForTimeout(700);
+    const lv = await proj();
+    check('Telefono: «Piano sopra» aggiunge un piano con il perimetro', lv.levels?.length === 2 && lv.level === 1 && lv.walls.length >= 4 && lv.items.length === 0);
+    await m.click('[data-testid=m-levels]');
+    await m.click('[data-testid=m-level-0]');
+    await m.waitForTimeout(700);
+    check('Telefono: tornando al piano terra i mobili ci sono ancora', (await proj()).items.length === 3);
     await m.click('[data-testid=m-3d]');
     await m.waitForTimeout(1500);
     await m.click('[data-testid=m-night]');
     check('Telefono: «Sera» accende le luci della casa', (await m.locator('[data-testid=m-night]').getAttribute('aria-pressed')) === 'true');
     await m.click('[data-testid=m-night]');
     await m.click('[data-testid=m-render]');
+    // si sceglie la foto: la prima stanza proposta (foto ad altezza d'occhi)
+    check('Telefono: «Render» propone la foto della stanza', (await m.locator('[data-testid^=m-render-room-]').count()) >= 1);
+    await m.locator('[data-testid^=m-render-room-]').first().click();
     const pill = await m.waitForSelector('[data-testid=render-pill]', { timeout: 8000 }).then(() => true, () => false);
     check('Telefono: il render parte in background (pastiglia con avanzamento)', pill);
     const closable = await m.locator('[data-testid=render-started-close]').count();
@@ -197,6 +234,7 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-3d]');
     await m.waitForTimeout(1000);
     await m.click('[data-testid=m-render]');
+    await m.click('[data-testid=m-render-view]');
     await m.waitForSelector('[data-testid=render-cancel]', { timeout: 8000 }).catch(() => null);
     await m.click('[data-testid=render-cancel]').catch(() => null);
     await m.waitForTimeout(500);

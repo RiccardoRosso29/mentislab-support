@@ -17,10 +17,12 @@ export type PathTraceOpts = {
   signal?: AbortSignal;
   /** solo per i confronti: false = senza filtro anti-grana */
   denoise?: boolean;
+  /** foto d'interni ad altezza d'occhi: più rimbalzi di luce, sviluppo «fotografico» */
+  photo?: boolean;
 };
 
 /** copia «congelata» della scena: chi la guarda può continuare a modificare mentre il render lavora */
-export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera) {
+export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera, opts: { sealed?: boolean } = {}) {
   const snap = scene.clone(true) as THREE.Scene;
   snap.background = scene.background instanceof THREE.Color ? scene.background.clone() : new THREE.Color('#ecebe6');
   snap.environment = null;
@@ -47,6 +49,20 @@ export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera) {
     }
   });
   remove.forEach((ob) => ob.removeFromParent());
+  // vetri: a schermo sono «trasparenti al 20%», nel path tracer diventano vetro vero (trasmissione),
+  // così il sole entra dalle finestre e disegna le sue macchie di luce sul pavimento
+  const glass = new Map<THREE.Material, THREE.Material>();
+  snap.traverse((ob) => {
+    const mesh = ob as THREE.Mesh;
+    const m = mesh.material as THREE.MeshPhysicalMaterial | undefined;
+    if (!mesh.isMesh || !m || Array.isArray(m) || !m.transparent || m.opacity > 0.5) return;
+    let g = glass.get(m);
+    if (!g) {
+      g = new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, opacity: 1, transparent: false, roughness: 0.02, metalness: 0, ior: 1.5, thickness: 0.006 });
+      glass.set(m, g);
+    }
+    mesh.material = g;
+  });
   const cam = camera.clone() as THREE.PerspectiveCamera;
   // fotocamera dentro casa (sotto il soffitto).
   // Di sera il soffitto è pieno da entrambi i lati: la luce delle lampade resta nella stanza e rimbalza sul soffitto.
@@ -62,7 +78,8 @@ export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera) {
     if (cam.position.y >= mesh.getWorldPosition(new THREE.Vector3()).y) roofs.push(ob);
     else {
       snap.userData.inside = true;
-      if (snap.userData.night) {
+      // foto d'interni: stanza chiusa come dal vero, la luce entra solo dalle finestre (sole compreso)
+      if (snap.userData.night || opts.sealed) {
         mesh.material = (mesh.material as THREE.Material).clone();
         (mesh.material as THREE.Material).side = THREE.DoubleSide;
       }
@@ -120,12 +137,13 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
   const gl = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   gl.setPixelRatio(1);
   gl.setSize(W, H, false);
-  gl.toneMapping = THREE.ACESFilmicToneMapping;
+  // AgX: le luci forti (finestre, sole sul pavimento) sfumano come in una foto invece di «bruciare»
+  gl.toneMapping = o.photo ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
   gl.outputColorSpace = THREE.SRGBColorSpace;
 
   const { scene, camera } = source;
   // dentro casa si espone per l'interno, come fa un fotografo
-  gl.toneMappingExposure = scene.userData.inside ? (scene.userData.night ? 1.3 : 1.15) : 1;
+  gl.toneMappingExposure = o.photo ? (scene.userData.night ? 1.9 : 1.45) : scene.userData.inside ? (scene.userData.night ? 1.3 : 1.15) : 1;
   camera.aspect = o.aspect;
   camera.updateProjectionMatrix();
 
@@ -144,7 +162,8 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
   const phoneish = o.maxPixels < 1.5e6;
   pt.tiles.set(phoneish ? 3 : 2, phoneish ? 3 : 2);
   if ((window as unknown as { __ptTiles1?: boolean }).__ptTiles1) pt.tiles.set(1, 1); // a riquadri: la GPU non resta bloccata a lungo
-  pt.bounces = phoneish ? 4 : 6;
+  // dentro una stanza la luce arriva quasi tutta di rimbalzo: servono più rimbalzi
+  pt.bounces = o.photo ? (phoneish ? 6 : 8) : phoneish ? 4 : 6;
   pt.transmissiveBounces = 3;
   pt.filterGlossyFactor = 0.5;
   pt.renderDelay = 0;
@@ -208,7 +227,8 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
     final = true;
     pt.renderSample();
     if (lost) throw new Error('memoria grafica esaurita');
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
+    const out = develop(canvas, { photo: !!o.photo, night: !!scene.userData.night });
+    const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/jpeg', 0.92));
     if (!blob || blob.size < 2000) throw new Error('immagine vuota');
     o.onProgress?.(1);
     return blob;
@@ -224,6 +244,114 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
     gl.dispose();
     gl.forceContextLoss();
   }
+}
+
+/**
+ * «Sviluppo» della foto, come in camera oscura digitale:
+ * - alone morbido intorno alle luci forti (finestre, sole sul pavimento, lampade): la lente non è perfetta
+ * - leggera vignettatura ai bordi, che porta l'occhio al centro
+ * - un filo di contrasto e calore nelle luci (luce del giorno vera, non da monitor)
+ */
+function develop(src: HTMLCanvasElement, o: { photo: boolean; night: boolean }): HTMLCanvasElement {
+  const W = src.width;
+  const H = src.height;
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  const g = out.getContext('2d');
+  if (!g) return src;
+  g.drawImage(src, 0, 0);
+  // alone: solo i pixel quasi bianchi, sfocati e sommati in «schiarisci»
+  const k = Math.max(1, Math.round(Math.min(W, H) / 220));
+  const hi = document.createElement('canvas');
+  hi.width = Math.ceil(W / 4);
+  hi.height = Math.ceil(H / 4);
+  const h = hi.getContext('2d')!;
+  h.filter = 'brightness(1.0)';
+  h.drawImage(src, 0, 0, hi.width, hi.height);
+  const px = h.getImageData(0, 0, hi.width, hi.height);
+  const d = px.data;
+  const thr = o.night ? 200 : 228;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    const f = Math.max(0, (l - thr) / (255 - thr));
+    d[i] *= f;
+    d[i + 1] *= f;
+    d[i + 2] *= f;
+  }
+  h.putImageData(px, 0, 0);
+  g.save();
+  g.globalCompositeOperation = 'screen';
+  g.globalAlpha = o.photo ? 0.55 : 0.35;
+  g.filter = `blur(${6 * k}px)`;
+  g.drawImage(hi, 0, 0, W, H);
+  g.globalAlpha = o.photo ? 0.35 : 0.2;
+  g.filter = `blur(${18 * k}px)`;
+  g.drawImage(hi, 0, 0, W, H);
+  g.restore();
+  // curva a S: neri più pieni, luci più brillanti; un filo di saturazione (le foto d'interni non sono grigie)
+  if (o.photo) {
+    const im = g.getImageData(0, 0, W, H);
+    const a = im.data;
+    const lut = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) {
+      const x = i / 255;
+      const sc = x * x * (3 - 2 * x);
+      lut[i] = Math.round((x * 0.62 + sc * 0.38) * 255);
+    }
+    for (let i = 0; i < a.length; i += 4) {
+      const r = lut[a[i]];
+      const gg = lut[a[i + 1]];
+      const b = lut[a[i + 2]];
+      const l = (r + gg + b) / 3;
+      a[i] = l + (r - l) * 1.12;
+      a[i + 1] = l + (gg - l) * 1.12;
+      a[i + 2] = l + (b - l) * 1.12;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  // esposizione automatica (come la fotocamera): la luminosità media va verso un grigio medio,
+  // con una curva che schiarisce i mezzi toni senza bruciare le finestre
+  if (o.photo) {
+    const sw = 64;
+    const sh = Math.max(1, Math.round((64 * H) / W));
+    const m = document.createElement('canvas');
+    m.width = sw;
+    m.height = sh;
+    const mg = m.getContext('2d')!;
+    mg.drawImage(out, 0, 0, sw, sh);
+    const md = mg.getImageData(0, 0, sw, sh).data;
+    let sum = 0;
+    for (let i = 0; i < md.length; i += 4) sum += 0.2126 * md[i] + 0.7152 * md[i + 1] + 0.0722 * md[i + 2];
+    const mean = sum / (md.length / 4) / 255;
+    const gain = Math.min(2.4, Math.max(0.75, Math.log(1 - 0.46) / Math.log(1 - Math.min(0.95, Math.max(0.02, mean)))));
+    if (Math.abs(gain - 1) > 0.04) {
+      const lut = new Uint8ClampedArray(256);
+      for (let i = 0; i < 256; i++) lut[i] = Math.round((1 - Math.pow(1 - i / 255, gain)) * 255);
+      const im = g.getImageData(0, 0, W, H);
+      const a = im.data;
+      for (let i = 0; i < a.length; i += 4) {
+        a[i] = lut[a[i]];
+        a[i + 1] = lut[a[i + 1]];
+        a[i + 2] = lut[a[i + 2]];
+      }
+      g.putImageData(im, 0, 0);
+    }
+  }
+  // calore e contrasto appena accennati
+  g.save();
+  g.globalCompositeOperation = 'soft-light';
+  g.globalAlpha = o.photo ? 0.18 : 0.1;
+  g.fillStyle = o.night ? '#ffb070' : '#ffd7a8';
+  g.fillRect(0, 0, W, H);
+  g.restore();
+  // vignettatura
+  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) / 2);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, `rgba(20,14,8,${o.photo ? 0.32 : 0.18})`);
+  g.fillStyle = vg;
+  g.fillRect(0, 0, W, H);
+  return out;
 }
 
 /**

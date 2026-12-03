@@ -15,15 +15,20 @@ import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
 import { Icon, type IconName } from '../brand/Drawings';
+import { Scene, EmptyState } from '../brand/Illustrations';
+import { DEFAULT_WALL, FLOORS, PAINTS } from '../model/finishes';
+import { bestRoom, roomShot } from '../model/shots';
+import { activeLevel, addLevel, levelsOf, removeLevel, switchLevel } from '../model/levels';
+import { floorMaps } from '../model3d/floors';
 import { FurniturePic, GROUP_PIC } from '../brand/FurnitureIcons';
 import { useAnchor } from '../model/anchor';
 import { ProductShot } from '../brand/ProductShot';
 import { track } from '../model/analytics';
-import type { Product, Project, Vec } from '../model/types';
+import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types';
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'add' | 'build' | 'edit' | 'products' | 'survey' | null;
+type SheetId = 'add' | 'build' | 'edit' | 'products' | 'survey' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
 
 /** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
 function MoveHint({ locked }: { locked: boolean }) {
@@ -111,6 +116,50 @@ function addGeneric(type: string) {
   if (placed) select({ kind: 'item', id: placed.id });
 }
 
+/**
+ * Sostituisce un mobile tenendo posto e orientamento: il retro resta dov'era (contro il muro),
+ * cambiano tipo, misure e prodotto.
+ */
+function replaceItem(id: string, next: { type: string; w: number; d: number; h: number; productId?: string; params?: Record<string, number> }) {
+  const { apply } = useStore.getState();
+  apply((p) => ({
+    ...p,
+    items: p.items.map((i) => {
+      if (i.id !== id) return i;
+      const def = defOf(next.type);
+      const a = (i.rot * Math.PI) / 180;
+      const shift = (next.d - i.d) / 2;
+      // il fronte guarda verso +y locale: spostiamo il centro in avanti di metà della differenza di profondità
+      return {
+        ...i,
+        type: next.type,
+        w: next.w,
+        d: next.d,
+        h: next.h,
+        x: i.x - Math.sin(a) * shift,
+        y: i.y + Math.cos(a) * shift,
+        z: def.z,
+        productId: next.productId,
+        chosen: false,
+        params: next.params,
+        color: next.productId ? undefined : def.color,
+        label: undefined,
+        model: undefined,
+      };
+    }),
+  }));
+  track('item_replaced', { type: next.type, product: next.productId ?? '' });
+}
+function replaceWithProduct(id: string, p: Product) {
+  const def = FURNITURE.find((f) => f.catalog === p.category) ?? defOf('sideboard');
+  const base = newItem(def.type, 0, 0);
+  replaceItem(id, { type: def.type, w: p.w ?? base.w, d: p.d ?? base.d, h: p.h ?? base.h, productId: p.id, params: { ...(base.params ?? {}), ...(p.openDepth ? { openDepth: p.openDepth } : {}) } });
+}
+function replaceWithGeneric(id: string, type: string) {
+  const base = newItem(type, 0, 0);
+  replaceItem(id, { type, w: base.w, d: base.d, h: base.h, params: base.params });
+}
+
 function CatTile({ pic, label, count, onClick, testId, tone }: { pic: string; label: string; count?: number; onClick: () => void; testId?: string; tone?: number }) {
   return (
     <button className="m-cat" onClick={onClick} data-testid={testId}>
@@ -123,7 +172,7 @@ function CatTile({ pic, label, count, onClick, testId, tone }: { pic: string; la
   );
 }
 
-function ProductRow({ p, model, onDone }: { p: Product; model: boolean; onDone: () => void }) {
+function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; onPick: (p: Product) => void; verb: string }) {
   return (
     <li>
       <ProductShot product={p} className="m-elev" />
@@ -137,12 +186,9 @@ function ProductRow({ p, model, onDone }: { p: Product; model: boolean; onDone: 
       <button
         className="btn primary small"
         data-testid={`m-add-${p.id}`}
-        onClick={() => {
-          addProduct(p);
-          onDone();
-        }}
+        onClick={() => onPick(p)}
       >
-        Aggiungi
+        {verb}
       </button>
     </li>
   );
@@ -152,9 +198,21 @@ function ProductRow({ p, model, onDone }: { p: Product; model: boolean; onDone: 
  * Catalogo in due passi, come nelle app di arredo: prima la categoria (con il suo disegno), poi i mobili.
  * In alto si sceglie tra prodotti veri dei negozi e mobili generici; la ricerca vale ovunque.
  */
-function AddSheet({ onDone }: { onDone: () => void }) {
-  const [tab, setTab] = useState<'real' | 'generic'>('real');
-  const [cat, setCat] = useState<string>('');
+function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
+  const rdef = replace ? defOf(replace.type) : undefined;
+  const [tab, setTab] = useState<'real' | 'generic'>(replace && !rdef?.catalog ? 'generic' : 'real');
+  const [cat, setCat] = useState<string>(replace ? (rdef?.catalog ?? rdef?.group ?? '') : '');
+  const pickProduct = (p: Product) => {
+    if (replace) replaceWithProduct(replace.id, p);
+    else addProduct(p);
+    onDone();
+  };
+  const pickGeneric = (type: string) => {
+    if (replace) replaceWithGeneric(replace.id, type);
+    else addGeneric(type);
+    onDone();
+  };
+  const verb = replace ? 'Sostituisci' : 'Aggiungi';
   const [q, setQ] = useState('');
   const products = useMemo(() => allProducts().filter((p) => p.w && p.d && p.h), []);
   const withModel = useMemo(() => new Set(PRODUCT_MODELS.map((m) => m.productId)), []);
@@ -178,6 +236,14 @@ function AddSheet({ onDone }: { onDone: () => void }) {
   const catTitle = tab === 'real' ? (cat === '3d' ? 'Con modello 3D fedele' : cat === 'all' ? 'Tutti i prodotti' : CATALOG_LABEL[cat]) : cat;
   return (
     <>
+      {replace && (
+        <div className="m-banner" data-testid="m-replace-banner">
+          <Scene name="replace" />
+          <p>
+            Stai sostituendo <b>{replace.productId ? (allProducts().find((x) => x.id === replace.productId)?.title ?? rdef?.label) : rdef?.label}</b>. Il nuovo mobile prende il suo posto, con il retro nello stesso punto.
+          </p>
+        </div>
+      )}
       <div className="seg m-seg" role="tablist">
         <button role="tab" aria-pressed={tab === 'real'} onClick={() => switchTab('real')} data-testid="m-tab-real">
           Prodotti veri
@@ -211,10 +277,14 @@ function AddSheet({ onDone }: { onDone: () => void }) {
           <>
             <ul className="m-products">
               {realShown.map((p) => (
-                <ProductRow key={p.id} p={p} model={withModel.has(p.id)} onDone={onDone} />
+                <ProductRow key={p.id} p={p} model={withModel.has(p.id)} onPick={pickProduct} verb={verb} />
               ))}
             </ul>
-            {!realShown.length && <p className="m-empty">Nessun prodotto trovato. Prova con un’altra parola o tra i mobili generici.</p>}
+            {!realShown.length && (
+              <EmptyState scene="search" title="Nessun prodotto trovato">
+                Prova con un’altra parola o tra i mobili generici.
+              </EmptyState>
+            )}
             <p className="note">Le misure vengono dal sito del negozio. Dopo averlo aggiunto, «Ci sta?» controlla passaggi, ante e ostacoli.</p>
           </>
         )
@@ -231,10 +301,7 @@ function AddSheet({ onDone }: { onDone: () => void }) {
               key={f.type}
               className="m-type"
               data-testid={`m-generic-${f.type}`}
-              onClick={() => {
-                addGeneric(f.type);
-                onDone();
-              }}
+              onClick={() => pickGeneric(f.type)}
             >
               <FurniturePic type={f.type} size={56} />
               <b>{f.label}</b>
@@ -243,7 +310,11 @@ function AddSheet({ onDone }: { onDone: () => void }) {
               </span>
             </button>
           ))}
-          {!genShown.length && <p className="m-empty">Nessun mobile con questo nome.</p>}
+          {!genShown.length && (
+            <EmptyState scene="search" title="Nessun mobile con questo nome">
+              Prova con un nome più semplice: letto, divano, tavolo…
+            </EmptyState>
+          )}
         </div>
       )}
     </>
@@ -260,7 +331,10 @@ const CAMS: { id: 'orbit' | 'top' | 'walk'; icon: IconName; label: string; hint:
  * Comandi della vista in una sola riga: 2D/3D, poi (nel 3D) l'inquadratura — tre modi alternativi in un menu —
  * e due interruttori indipendenti: pareti alte/basse e giorno/sera.
  */
-function ViewControls({ is3d }: { is3d: boolean }) {
+function ViewControls({ is3d, onLevels }: { is3d: boolean; onLevels: () => void }) {
+  const project = useStore((s) => s.project);
+  const lvls = levelsOf(project);
+  const lv = lvls[activeLevel(project)];
   const cam = useStore((s) => s.cam);
   const low = useStore((s) => s.lowWalls);
   const night = useStore((s) => s.daytime) === 'night';
@@ -277,9 +351,15 @@ function ViewControls({ is3d }: { is3d: boolean }) {
           3D
         </button>
       </div>
-      {is3d && (
-        <div className="m-vtools" role="group" aria-label="Opzioni del 3D">
-          <button className="m-vbtn m-cambtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="m-cam">
+      <div className="m-vtools" role="group" aria-label="Opzioni della vista">
+        <button className="m-vbtn m-lvlbtn" onClick={onLevels} aria-label={`Piano: ${lv.name}. Tocca per cambiare o aggiungere piani`} title={lv.name} data-testid="m-levels">
+          <Icon name="levels" size={20} />
+          <span>{lvls.length > 1 || !is3d ? lv.name.replace('Piano terra', 'Terra').replace('Piano ', 'P') : ''}</span>
+        </button>
+        {is3d && (
+          <>
+          <span className="m-vsep" aria-hidden="true" />
+          <button className="m-vbtn m-cambtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={`Inquadratura: ${cur.label}`} data-testid="m-cam">
             <Icon name={cur.icon} size={20} />
             <span>{cur.label}</span>
             <Icon name="chevron" size={16} />
@@ -306,8 +386,9 @@ function ViewControls({ is3d }: { is3d: boolean }) {
           >
             <Icon name={night ? 'moon' : 'sun'} size={20} />
           </button>
-        </div>
-      )}
+          </>
+        )}
+      </div>
       {is3d && open && (
         <>
           <div className="m-menu-back" onClick={() => setOpen(false)} />
@@ -381,6 +462,246 @@ function ItemRing({ actions }: { actions: RingAction[] }) {
   );
 }
 
+/** anteprima vera del pavimento: la stessa texture del 3D, ritagliata in un riquadro */
+const floorPreview = new Map<string, string>();
+function FloorSwatch({ id }: { id: FloorMaterial }) {
+  const [src, setSrc] = useState(floorPreview.get(id) ?? '');
+  useEffect(() => {
+    if (src) return;
+    // la texture si genera al volo: la prepariamo dopo il primo disegno del foglio
+    const t = setTimeout(() => {
+      const img = floorMaps(id).map.image as HTMLCanvasElement;
+      const c = document.createElement('canvas');
+      c.width = c.height = 160;
+      c.getContext('2d')!.drawImage(img, 0, 0, img.width * 0.5, img.height * 0.5, 0, 0, 160, 160);
+      const u = c.toDataURL('image/jpeg', 0.8);
+      floorPreview.set(id, u);
+      setSrc(u);
+    }, 30);
+    return () => clearTimeout(t);
+  }, [id, src]);
+  const f = FLOORS.find((x) => x.id === id)!;
+  return <span className="m-swatch-img" style={{ background: src ? `url(${src}) center / cover` : f.swatch }} />;
+}
+
+function FloorSheet({ roomId }: { roomId: string }) {
+  const project = useStore((s) => s.project);
+  const { apply } = useStore.getState();
+  const room = project.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const setFloor = (floor: FloorMaterial, all = false) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (all || r.id === roomId ? { ...r, floor } : r)) }));
+  return (
+    <>
+      <div className="m-banner">
+        <Scene name="floors" />
+        <p>
+          Pavimento di <b>{room.name}</b>. Lo vedi subito nel 3D e nel render, con le misure vere di doghe e piastrelle.
+        </p>
+      </div>
+      <div className="m-swatches">
+        {FLOORS.map((f) => (
+          <button key={f.id} className="m-swatch" aria-pressed={room.floor === f.id} onClick={() => setFloor(f.id)} data-testid={`m-floor-${f.id}`}>
+            <FloorSwatch id={f.id} />
+            <b>{f.label}</b>
+            <span>{f.hint}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn m-wide" onClick={() => setFloor(room.floor, true)} data-testid="m-floor-all">
+        Usa questo pavimento in tutte le stanze
+      </button>
+    </>
+  );
+}
+
+function PaintSheet({ roomId }: { roomId: string }) {
+  const project = useStore((s) => s.project);
+  const { apply } = useStore.getState();
+  const room = project.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const cur = room.wallColor ?? DEFAULT_WALL;
+  const setColor = (hex: string, all = false) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (all || r.id === roomId ? { ...r, wallColor: hex } : r)) }));
+  const name = PAINTS.find((c) => c.hex.toLowerCase() === cur.toLowerCase())?.name ?? 'Colore personalizzato';
+  return (
+    <>
+      <div className="m-paint-hero" style={{ ['--wall' as string]: cur }}>
+        <Scene name="paint" />
+        <div>
+          <b>{name}</b>
+          <span>Pareti di {room.name}: il colore vale per i lati dei muri che guardano dentro la stanza.</span>
+        </div>
+      </div>
+      <div className="m-paints" role="radiogroup" aria-label="Colore delle pareti">
+        {PAINTS.map((c) => (
+          <button key={c.hex} role="radio" aria-checked={cur.toLowerCase() === c.hex.toLowerCase()} aria-label={c.name} title={c.name} style={{ background: c.hex }} onClick={() => setColor(c.hex)} data-testid={`m-paint-${c.hex.slice(1)}`} />
+        ))}
+        <label className="m-paint-custom" title="Scegli un altro colore">
+          <input type="color" value={cur} onChange={(e) => setColor(e.target.value)} aria-label="Altro colore" />
+          <Icon name="plus" size={18} />
+        </label>
+      </div>
+      <button className="btn m-wide" onClick={() => setColor(cur, true)} data-testid="m-paint-all">
+        Dipingi così tutte le stanze
+      </button>
+    </>
+  );
+}
+
+function LevelsSheet({ onDone }: { onDone: () => void }) {
+  const project = useStore((s) => s.project);
+  const { apply, select } = useStore.getState();
+  const ls = levelsOf(project);
+  const cur = activeLevel(project);
+  const [copy, setCopy] = useState(true);
+  const go = (fn: (p: Project) => Project) => {
+    select(null);
+    apply(fn);
+  };
+  return (
+    <>
+      <div className="m-banner">
+        <Scene name="levels" />
+        <p>Ogni piano ha le sue stanze e i suoi mobili. Nel 3D vedi il piano scelto sopra quelli di sotto, come in una casa vera.</p>
+      </div>
+      <ul className="m-levels">
+        {[...ls.keys()].reverse().map((i) => {
+          const l = ls[i];
+          const d = i === cur ? project : l.data;
+          return (
+            <li key={l.id} className={i === cur ? 'on' : ''}>
+              <button
+                className="m-level-pick"
+                onClick={() => {
+                  go((p) => switchLevel(p, i));
+                  onDone();
+                }}
+                aria-current={i === cur}
+                data-testid={`m-level-${i}`}
+              >
+                <span className="m-level-n">{l.elev === 0 ? 'T' : l.elev > 0 ? ls.filter((x) => x.elev > 0 && x.elev <= l.elev).length : 'S'}</span>
+                <span>
+                  <b>{l.name}</b>
+                  <small>
+                    {d?.rooms.length ?? 0} stanze · {d?.items.length ?? 0} mobili · quota {l.elev >= 0 ? '+' : ''}
+                    {(l.elev / 100).toLocaleString('it-IT')} m
+                  </small>
+                </span>
+              </button>
+              {ls.length > 1 && (
+                <button className="m-icon" aria-label={`Elimina ${l.name}`} onClick={() => go((p) => removeLevel(p, i))} data-testid={`m-level-del-${i}`}>
+                  <Icon name="trash" size={20} />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <label className="m-check">
+        <input type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} />
+        Ricopia i muri esterni e le finestre del piano attuale
+      </label>
+      <div className="m-row2">
+        <button
+          className="btn primary"
+          onClick={() => {
+            go((p) => addLevel(p, 'above', copy));
+            track('level_added', { where: 'above', copy });
+            onDone();
+          }}
+          data-testid="m-level-add"
+        >
+          <Icon name="plus" size={18} /> Piano sopra
+        </button>
+        <button
+          className="btn"
+          onClick={() => {
+            go((p) => addLevel(p, 'below', copy));
+            track('level_added', { where: 'below', copy });
+            onDone();
+          }}
+        >
+          Piano sotto
+        </button>
+      </div>
+      <p className="note">Per collegare i piani aggiungi una «Scala» da Aggiungi › Mobili generici › Ingresso e servizio.</p>
+    </>
+  );
+}
+
+/** scelta del render: la foto di una stanza ad altezza d'occhi (consigliata) o la casa com'è nella vista */
+function RenderChooser({ onRoom, onView }: { onRoom: (id: string) => void; onView: () => void }) {
+  const project = useStore((s) => s.project);
+  const best = bestRoom(project);
+  const rooms = [...project.rooms].sort((a, b) => (a.id === best?.id ? -1 : b.id === best?.id ? 1 : 0));
+  const count = (id: string) => {
+    const r = project.rooms.find((x) => x.id === id)!;
+    const poly = roomPolygon(project, r);
+    return project.items.filter((i) => poly.length > 2 && insidePoly(i, poly)).length;
+  };
+  return (
+    <>
+      <div className="m-banner">
+        <Scene name="renders" />
+        <p>
+          <b>Foto della stanza</b>: la fotocamera si mette in un angolo, a 1,45 m, e la luce entra dalle finestre come dal vero. Il render lavora in background: puoi continuare a progettare.
+        </p>
+      </div>
+      <div className="m-shots">
+        {rooms.map((r) => (
+          <button key={r.id} className="m-shot" onClick={() => onRoom(r.id)} data-testid={`m-render-room-${r.id}`}>
+            <span className="m-shot-ico">
+              <Icon name="render" size={22} />
+            </span>
+            <span>
+              <b>{r.name}</b>
+              <small>
+                {count(r.id)} mobili{r.id === best?.id ? ' · consigliata' : ''}
+              </small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <button className="btn m-wide" onClick={onView} data-testid="m-render-view">
+        Tutta la casa, come la vedi ora
+      </button>
+    </>
+  );
+}
+const insidePoly = (pt: Vec, poly: Vec[]) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+    if (poly[i].y > pt.y !== poly[j].y > pt.y && pt.x < ((poly[j].x - poly[i].x) * (pt.y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c;
+  return c;
+};
+
+/** la prima volta in 3D: come si muove la vista, poi sparisce da solo */
+function GestureHint() {
+  const [show, setShow] = useState(() => {
+    try {
+      return !localStorage.getItem('cista:gestures3d');
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    if (!show) return;
+    try {
+      localStorage.setItem('cista:gestures3d', '1');
+    } catch {
+      /* niente */
+    }
+    const t = setTimeout(() => setShow(false), 5000);
+    return () => clearTimeout(t);
+  }, [show]);
+  if (!show) return null;
+  return (
+    <div className="m-gesture" role="status" onClick={() => setShow(false)} data-testid="m-gesture">
+      <span>☝️ Un dito: sposta la vista</span>
+      <span>✌️ Due dita: gira e avvicina</span>
+    </div>
+  );
+}
+
 const BUILD: [Tool, string, string][] = [
   ['room', 'Stanza', 'Trascina da un angolo all’altro'],
   ['wall', 'Muri', 'Tocca ogni angolo, poi Fine'],
@@ -400,6 +721,7 @@ const TOOL_HINT = Object.fromEntries(BUILD.map(([t, l, h]) => [t, `${l}: ${h.toL
 export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean }) {
   const project = useStore((s) => s.project);
   const view = useStore((s) => s.view);
+  const cam = useStore((s) => s.cam);
   const sel = useStore((s) => s.sel);
   const tool = useStore((s) => s.tool);
   const past = useStore((s) => s.past);
@@ -416,17 +738,25 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
     if (useStore.getState().view === 'split') set({ view: '2d' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const item = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
+  const room = sel?.kind === 'room' ? project.rooms.find((r) => r.id === sel.id) : undefined;
   const overlap = item ? collisions(project).has(item.id) : false;
   const real = item ? modelFor(item.productId) : undefined;
   const prod = item?.productId ? allProducts().find((p) => p.id === item.productId) : undefined;
 
-  const doRender = async () => {
+  const doRender = async (roomId?: string) => {
     if (busy) return;
+    setSheet(null);
     select(null);
+    const st = useStore.getState();
+    const room = roomId ? st.project.rooms.find((r) => r.id === roomId) : undefined;
+    const shot = room ? (roomShot(st.project, room) ?? undefined) : undefined;
+    // foto della stanza: pareti intere e soffitto, come dal vero; dopo lo scatto la vista torna com'era
+    const prevLow = st.lowWalls;
+    if (shot) set({ lowWalls: false });
     if (!is3d) set({ view: '3d' });
     // lascia montare la vista 3D prima di «fotografarla»; poi il render lavora in background
-    await new Promise((r) => setTimeout(r, is3d ? 80 : 1500));
-    if (startRender({ id: project.id, name: project.name })) track('render_created', { items: project.items.length });
+    await new Promise((r) => setTimeout(r, is3d ? (shot ? 400 : 80) : 1500));
+    if (startRender({ id: project.id, name: project.name }, { shot, onCaptured: shot ? () => set({ lowWalls: prevLow }) : undefined })) track('render_created', { items: project.items.length });
   };
 
   return (
@@ -448,7 +778,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
         {busy ? (
           <RenderPill />
         ) : (
-          <button className="btn primary m-render" onClick={doRender} data-testid="m-render">
+          <button className="btn primary m-render" onClick={() => (project.rooms.length ? setSheet('render') : doRender())} data-testid="m-render">
             <Icon name="render" />
             Render
           </button>
@@ -462,7 +792,8 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
         ) : (
           <Plan2D fitKey={project.id} />
         )}
-        <ViewControls is3d={is3d} />
+        <ViewControls is3d={is3d} onLevels={() => setSheet('levels')} />
+        {is3d && cam !== 'walk' && !sel && <GestureHint />}
         {tool !== 'select' && (
           <div className="m-toolbar" role="status">
             <span>{TOOL_HINT[tool] ?? 'Tocca nella pianta'}</span>
@@ -489,7 +820,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
               {item && <MoveHint locked={!!item.fixed} />}
               {overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>}
             </div>
-            {!item && (
+            {!item && !room && (
               <div className="m-actions">
                 {sel.kind !== 'room' && sel.kind !== 'wall' && (
                   <button
@@ -535,6 +866,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
               },
             },
             { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
+            { id: 'm-replace', icon: 'replace', label: 'Sostituisci', run: () => setSheet('replace') },
             ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'check' as const, label: 'Ci sta? Scegli un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
             {
               id: 'm-lock',
@@ -547,6 +879,25 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
               id: 'm-delete',
               icon: 'trash',
               label: 'Elimina',
+              tone: 'danger',
+              run: () => {
+                apply((p) => deleteSel(p, sel));
+                select(null);
+              },
+            },
+          ]}
+        />
+      )}
+      {room && sel && tool === 'select' && !sheet && (
+        <ItemRing
+          actions={[
+            { id: 'm-floor', icon: 'floor', label: 'Pavimento', run: () => setSheet('floor'), tone: 'brand' },
+            { id: 'm-paint', icon: 'paint', label: 'Pittura delle pareti', run: () => setSheet('paint') },
+            { id: 'm-edit', icon: 'sliders', label: 'Nome e misure', run: () => setSheet('edit') },
+            {
+              id: 'm-delete',
+              icon: 'trash',
+              label: 'Elimina la stanza',
               tone: 'danger',
               run: () => {
                 apply((p) => deleteSel(p, sel));
@@ -582,6 +933,10 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
       )}
       {sheet === 'build' && (
         <Sheet title="Costruisci" onClose={() => setSheet(null)}>
+          <div className="m-banner">
+            <Scene name="build" />
+            <p>Disegna muri, porte e finestre con le misure prese in casa. Gli ostacoli (pilastri, termosifoni) servono a capire cosa ci sta.</p>
+          </div>
           <button
             className="btn primary m-wide"
             onClick={() => {
@@ -609,6 +964,31 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
               </button>
             ))}
           </div>
+        </Sheet>
+      )}
+      {sheet === 'replace' && item && (
+        <Sheet title="Sostituisci" onClose={() => setSheet(null)} testId="m-sheet-replace">
+          <AddSheet onDone={() => setSheet(null)} replace={item} />
+        </Sheet>
+      )}
+      {sheet === 'floor' && room && (
+        <Sheet title="Pavimento" onClose={() => setSheet(null)} testId="m-sheet-floor">
+          <FloorSheet roomId={room.id} />
+        </Sheet>
+      )}
+      {sheet === 'paint' && room && (
+        <Sheet title="Pittura" onClose={() => setSheet(null)} testId="m-sheet-paint">
+          <PaintSheet roomId={room.id} />
+        </Sheet>
+      )}
+      {sheet === 'levels' && (
+        <Sheet title="Piani" onClose={() => setSheet(null)} testId="m-sheet-levels">
+          <LevelsSheet onDone={() => setSheet(null)} />
+        </Sheet>
+      )}
+      {sheet === 'render' && (
+        <Sheet title="Che foto facciamo?" onClose={() => setSheet(null)} testId="m-sheet-render">
+          <RenderChooser onRoom={(id) => doRender(id)} onView={() => doRender()} />
         </Sheet>
       )}
       {sheet === 'edit' && (

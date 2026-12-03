@@ -1,3 +1,5 @@
+import { allLevels, levelsOf } from '../model/levels';
+import { EmptyState } from '../brand/Illustrations';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import { affiliateUrl, eur, fmtDate, isAffiliate, productById } from '../model/catalog';
@@ -13,11 +15,14 @@ export default function ListPage() {
 
   // stesso prodotto scelto più volte (es. 4 sedie): una riga con la quantità
   const rows = new Map<string, { p: Product; qty: number; rooms: Set<string>; label: string }>();
-  for (const it of project.items) {
+  // tutti i piani della casa: ogni mobile con la stanza del suo piano
+  for (const { level, data, active } of allLevels(project)) for (const it of data.items) {
     if (!it.chosen || !it.productId) continue;
     const p = productById(it.productId);
     if (!p) continue;
-    const room = roomAt(project, it)?.name ?? 'Senza stanza';
+    const q = active ? project : { ...project, ...data };
+    const multi = levelsOf(project).length > 1;
+    const room = (roomAt(q, it)?.name ?? 'Senza stanza') + (multi ? ` (${level.name})` : '');
     const r = rows.get(p.id) ?? { p, qty: 0, rooms: new Set<string>(), label: it.label ?? defOf(it.type).label };
     r.qty++;
     r.rooms.add(room);
@@ -57,9 +62,9 @@ export default function ListPage() {
         <p className="lead">I prodotti che hai scelto per i mobili della casa, con il negozio e il prezzo rilevato. Prima di ordinare controlla misure e prezzo sulla scheda.</p>
       </div>
       {list.length === 0 ? (
-        <div className="callout">
-          Non hai ancora scelto prodotti. Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a>, seleziona un mobile e premi «Aggiungi alla lista» su un prodotto nel pannello <b>Prodotti</b>.
-        </div>
+        <EmptyState scene="list" title="La lista è ancora vuota">
+          Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a>, seleziona un mobile e scegli un prodotto: lo ritrovi qui con negozio e prezzo.
+        </EmptyState>
       ) : (
         <>
           <div className="table-wrap">

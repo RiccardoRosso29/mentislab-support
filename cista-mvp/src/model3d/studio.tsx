@@ -52,13 +52,41 @@ export function RenderCapture() {
       if (req.quality === 'photo') {
         const phone = Math.min(screen.width, screen.height) < 600;
         // la scena si «fotografa» adesso: poi si può continuare a lavorare mentre il render calcola
-        const snap = import('./pathtrace').then((m) => ({ m, src: m.snapshotScene(scene, camera) }));
+        const snap = import('./pathtrace').then((m) => {
+          let cam = camera;
+          if (req.shot) {
+            // foto della stanza: una fotocamera vera, ad altezza d'occhi, con le verticali dritte
+            const c = new THREE.PerspectiveCamera(req.shot.fov, req.shot.aspect, 0.05, 200);
+            c.position.set(...req.shot.pos);
+            c.lookAt(...req.shot.target);
+            c.updateMatrixWorld(true);
+            cam = c;
+          }
+          const src = m.snapshotScene(scene, cam, { sealed: !!req.shot });
+          const sun = req.shot?.sun;
+          if (sun && scene.userData.sky !== 'night') {
+            // il sole si gira per entrare dalla finestra inquadrata
+            const tgt = new THREE.Vector3(...req.shot!.target);
+            src.scene.traverse((o) => {
+              const l = o as THREE.DirectionalLight;
+              if (!l.isDirectionalLight) return;
+              l.position.copy(tgt).addScaledVector(new THREE.Vector3(...sun), 25);
+              l.target.position.copy(tgt);
+              l.target.updateMatrixWorld(true);
+              l.intensity = 3.4;
+              l.updateMatrixWorld(true);
+            });
+          }
+          req.onCaptured?.();
+          return { m, src };
+        });
         snap
           .then(({ m, src }) =>
             m.pathTrace(src, {
               // telefono: ~1,1 milioni di pixel (es. 860×1290) bastano e non esauriscono la memoria grafica
               maxPixels: phone ? 1.1e6 : 2.6e6,
-              aspect: size.width / Math.max(1, size.height),
+              aspect: req.shot?.aspect ?? size.width / Math.max(1, size.height),
+              photo: !!req.shot,
               // con il filtro guidato bastano meno campioni: il render arriva prima
               samples: phone ? 160 : 320,
               maxMs: phone ? 120000 : 150000,
@@ -71,6 +99,7 @@ export function RenderCapture() {
           .then(
             (blob) => req.onDone(blob, 'photo'),
             (err) => {
+              req.onCaptured?.();
               if (req.signal?.aborted) return req.onError(err);
               // GPU senza i requisiti o memoria esaurita: si ripiega sul render veloce, che non fallisce
               console.warn('path tracing non disponibile', err);
@@ -82,6 +111,7 @@ export function RenderCapture() {
       fast(req);
     };
     const fast = (req: RenderRequest) => {
+      req.onCaptured?.();
       // la vista 3D è stata chiusa nel frattempo: niente render veloce possibile
       if (!alive) return req.onError(new Error('vista 3D chiusa: riprova dal 3D'));
       const prevPR = gl.getPixelRatio();

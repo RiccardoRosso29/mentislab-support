@@ -12,6 +12,8 @@ import { collisions, snapDrag } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
+import { DEFAULT_WALL } from '../model/finishes';
+import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
 import { genericModel } from '../model3d/generic';
 import { setAnchor } from '../model/anchor';
 import { validateSpec } from '../model3d/validate';
@@ -274,7 +276,7 @@ function SnapGlow({ w, d, h }: { w: number; d: number; h: number }) {
   );
 }
 
-function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: boolean; lifted: boolean; snapped: boolean; bad: boolean }) {
+function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; selected: boolean; lifted: boolean; snapped: boolean; bad: boolean; ghost?: boolean }) {
   const def = defOf(it.type);
   const real = modelFor(it.productId);
   // senza prodotto vero: lo stesso costruttore dei prodotti veri (cuscini, gambe, maniglie), se il tipo ce l'ha
@@ -288,10 +290,11 @@ function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: 
   const { select, set } = useStore.getState();
   return (
     <group
-      userData={{ itemId: it.id, locked: !!it.fixed }}
+      userData={ghost ? {} : { itemId: it.id, locked: !!it.fixed }}
       position={[it.x * M, (it.z ?? 0) * M + (lifted ? 0.04 : 0), it.y * M]}
       rotation={[0, (-it.rot * Math.PI) / 180, 0]}
       onClick={(e) => {
+        if (ghost) return;
         e.stopPropagation();
         select({ kind: 'item', id: it.id });
         set({ panel: 'inspector' });
@@ -358,27 +361,59 @@ function FixtureMesh({ f, low, snapped }: { f: Fixture; low: boolean; snapped?: 
   );
 }
 
+/** colore della faccia di un muro: la pittura della stanza su cui si affaccia */
+function sideRooms(p: Project) {
+  const polys = p.rooms.map((r) => ({ r, poly: roomPolygon(p, r) })).filter((x) => x.poly.length > 2);
+  const res = new Map<string, [string | undefined, string | undefined]>();
+  for (const w of p.walls) {
+    const g = wallGeom(p, w);
+    const probe = (side: 1 | -1) => {
+      for (const t of [0.5, 0.25, 0.75]) {
+        const pt = { x: g.a.x + g.dir.x * g.length * t + g.n.x * (g.half + 4) * side, y: g.a.y + g.dir.y * g.length * t + g.n.y * (g.half + 4) * side };
+        const hit = polys.find((x) => insidePoly(pt, x.poly));
+        if (hit) return hit.r.wallColor;
+      }
+      return undefined;
+    };
+    res.set(w.id, [probe(1), probe(-1)]);
+  }
+  return res;
+}
+
 function Walls({ p, low }: { p: Project; low: boolean }) {
-  const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f3f2ef', roughness: 0.9 }), []);
+  const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ color: DEFAULT_WALL, roughness: 0.9 }), []);
+  const paintCache = useMemo(() => new Map<string, THREE.MeshStandardMaterial>(), []);
+  const paint = (hex?: string) => {
+    if (!hex || hex === DEFAULT_WALL) return wallMat;
+    let m = paintCache.get(hex);
+    if (!m) paintCache.set(hex, (m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.88 })));
+    return m;
+  };
+  const sides = useMemo(() => sideRooms(p), [p.walls, p.rooms, p.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
   const frameMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b3035', roughness: 0.5 }), []);
   const glassMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#eef5f8', transparent: true, opacity: 0.22, roughness: 0.02, metalness: 0, ior: 1.5, reflectivity: 0.5 }), []);
   const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.5 }), []);
   const skirtMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.35 }), []);
   // la sezione dei muri, vista dall'alto, è scura come il «poché» delle piante: le stanze si leggono a colpo d'occhio
   const capMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3b404b', roughness: 0.8 }), []);
-  const wallMats = useMemo(() => [wallMat, wallMat, capMat, wallMat, wallMat, wallMat], [wallMat, capMat]);
   const cut = (h: number) => (low ? Math.min(h, 110) : h);
   return (
     <group>
       {p.walls.map((w) => {
         const g = wallGeom(p, w);
         const ang = -Math.atan2(g.dir.y, g.dir.x);
+        // le facce +z / -z del box sono i due lati del muro (normale sinistra e destra): ognuna con la pittura della sua stanza
+        const [cPos, cNeg] = sides.get(w.id) ?? [];
+        const mPos = paint(cPos);
+        const mNeg = paint(cNeg);
         const box = (s0: number, s1: number, z0: number, z1: number, mat: THREE.Material, t = w.thickness, key = '') => {
           const zt = cut(z1);
           if (zt - z0 < 0.5 || s1 - s0 < 0.2) return null;
           const c = { x: g.a.x + g.dir.x * ((s0 + s1) / 2), y: g.a.y + g.dir.y * ((s0 + s1) / 2) };
+          const top = z1 >= w.height - 0.01 ? capMat : wallMat;
+          const m = mat === wallMat ? [wallMat, wallMat, top, wallMat, mPos, mNeg] : mat;
           return (
-            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={mat === wallMat && z1 >= w.height - 0.01 ? wallMats : mat} castShadow receiveShadow>
+            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={m} castShadow receiveShadow>
               <boxGeometry args={[(s1 - s0) * M, (zt - z0) * M, t * M]} />
             </mesh>
           );
@@ -451,6 +486,51 @@ function Floors({ p }: { p: Project }) {
   );
 }
 
+/**
+ * Gli altri piani della casa: quelli sotto il piano attivo si vedono interi, impilati alla loro quota,
+ * come in una sezione; quelli sopra restano nascosti per poter guardare dentro.
+ * Sotto il piano attivo c'è il solaio, così il piano «galleggia» sulla casa come nella realtà.
+ */
+function OtherLevels({ p }: { p: Project }) {
+  const all = allLevels(p);
+  const cur = all.find((l) => l.active)!;
+  const below = all.filter((l) => l.level.elev < cur.level.elev);
+  const slab = useMemo(() => {
+    if (!below.length) return null;
+    return p.rooms
+      .map((r) => roomPolygon(p, r))
+      .filter((poly) => poly.length > 2)
+      .map((poly) => {
+        const shape = new THREE.Shape(grow(poly, 12).map((q) => new THREE.Vector2(q.x * M, q.y * M)));
+        return new THREE.ExtrudeGeometry(shape, { depth: SLAB * M, bevelEnabled: false });
+      });
+  }, [p.rooms, p.nodes, below.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <group>
+      {slab?.map((g, i) => (
+        <mesh key={i} geometry={g} rotation={[Math.PI / 2, 0, 0]} position={[0, -0.001, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#e9e6e0" roughness={0.9} />
+        </mesh>
+      ))}
+      {below.map((l) => {
+        const q = { ...p, ...l.data };
+        return (
+          <group key={l.level.id} position={[0, (l.level.elev - cur.level.elev) * M, 0]}>
+            <Floors p={q} />
+            <Walls p={q} low={false} />
+            {q.fixtures.map((f) => (
+              <FixtureMesh key={f.id} f={f} low={false} />
+            ))}
+            {q.items.map((it) => (
+              <ItemMesh key={it.id} it={it} selected={false} lifted={false} snapped={false} bad={false} ghost />
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
   const cam = useStore((s) => s.cam);
   const sel = useStore((s) => s.sel);
@@ -464,6 +544,11 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
     const c = new OrbitControls(camera, gl.domElement);
     c.enableDamping = true;
     c.dampingFactor = 0.1;
+    // gesti come nelle app di arredo: un dito sposta la vista sul piano del pavimento,
+    // due dita girano (spostandole insieme) e avvicinano (allargandole)
+    c.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    c.screenSpacePanning = false;
+    c.maxPolarAngle = Math.PI * 0.49;
     c.addEventListener('change', () => invalidate());
     ctl.current = c;
     return () => c.dispose();
@@ -508,6 +593,29 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
     invalidate();
   }, [cam, center, span, size.width > size.height]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // la vista non scappa via: il punto guardato resta entro la casa (più un margine)
+  useEffect(() => {
+    const c = ctl.current;
+    if (!c) return;
+    const lim = Math.max(span, 4) * 0.7;
+    const clampT = () => {
+      const t = c.target;
+      const nx = Math.min(center.x + lim, Math.max(center.x - lim, t.x));
+      const nz = Math.min(center.z + lim, Math.max(center.z - lim, t.z));
+      if (nx !== t.x || nz !== t.z || t.y !== 0) {
+        const dx = nx - t.x;
+        const dz = nz - t.z;
+        const dy = -t.y;
+        t.set(nx, 0, nz);
+        camera.position.x += dx;
+        camera.position.y += dy;
+        camera.position.z += dz;
+      }
+    };
+    c.addEventListener('change', clampT);
+    return () => c.removeEventListener('change', clampT);
+  }, [center, span, camera]);
+
   // solo in sviluppo: i test e2e proiettano i mobili sullo schermo per trascinarli
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __cista3d: unknown }).__cista3d = { camera, gl };
@@ -518,7 +626,7 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
    * - tocco breve su un mobile = lo selezioni (pedana gialla: si può spostare; grigia col lucchetto: è bloccato)
    * - trascini un mobile GIÀ selezionato = lo sposti
    * - tieni premuto 0,35 s su un mobile qualsiasi = lo sollevi e lo sposti
-   * - trascini altrove (o un mobile non selezionato senza aspettare) = giri la stanza
+   * - trascini altrove (o un mobile non selezionato senza aspettare) = sposti la vista; con due dita giri e avvicini
    */
   useEffect(() => {
     if (cam === 'walk') return;
@@ -723,7 +831,18 @@ function SelAnchor() {
   const { camera, gl } = useThree();
   const sel = useStore((s) => s.sel);
   const project = useStore((s) => s.project);
-  const it = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
+  const it = useMemo(() => {
+    if (sel?.kind === 'item') return project.items.find((i) => i.id === sel.id);
+    if (sel?.kind === 'room') {
+      const r = project.rooms.find((x) => x.id === sel.id);
+      const poly = r ? roomPolygon(project, r) : [];
+      if (poly.length < 3) return undefined;
+      const lp = labelPoint(poly);
+      // la stanza: un punto sul pavimento, al centro
+      return { x: lp.x, y: lp.y, z: 0, w: 60, d: 0, h: 0 };
+    }
+    return undefined;
+  }, [sel, project]);
   useEffect(() => {
     if (!it) setAnchor(null);
   }, [it]);
@@ -752,6 +871,8 @@ export default function View3D() {
   const lift = useStore((s) => s.lift);
   const night = useStore((s) => s.daytime) === 'night';
   const bad = useMemo(() => (sel?.kind === 'item' ? collisions(project) : new Set<string>()), [project, sel]);
+  // quota del piano attivo: il prato resta al piano terra
+  const groundY = (levelsOf(project)[activeLevel(project)]?.elev ?? 0) * M;
   const { center, span } = useMemo(() => {
     const xs = project.nodes.map((n) => n.x);
     const ys = project.nodes.map((n) => n.y);
@@ -781,7 +902,10 @@ export default function View3D() {
         {project.items.map((it) => (
           <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} bad={bad.has(it.id)} />
         ))}
-        <Lawn center={center} span={span} />
+        <OtherLevels p={project} />
+        <group position={[0, -groundY, 0]}>
+          <Lawn center={center} span={span} />
+        </group>
         <Controls center={center} span={span} />
       </Canvas>
       {cam === 'walk' && (

@@ -5,6 +5,7 @@ import { ROOM_TYPES } from '../data/roomTypes';
 import { emptyProject } from '../model/project';
 import { parseLength } from '../model/units';
 import { track } from '../model/analytics';
+import { Scene } from '../brand/Illustrations';
 
 /**
  * Primo ingresso in «La mia casa». Tre strade grandi, come suggerisce lo scouting (docs/ux-scouting.md):
@@ -37,6 +38,7 @@ export default function StartDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-back">
       <div className="modal wide" role="dialog" aria-labelledby="start-t">
+        <Scene name="start" className="start-ill" />
         <h3 id="start-t">Da dove partiamo?</h3>
         <p className="note">Gratis e senza registrazione: il progetto si salva da solo in questo browser e puoi esportarlo quando vuoi.</p>
         <div className="start-grid">

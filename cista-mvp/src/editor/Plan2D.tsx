@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FLOORS } from '../model/finishes';
+import { allLevels } from '../model/levels';
 import { setAnchor } from '../model/anchor';
 import { parseLength } from '../model/units';
 import type { Dimension, Fixture, Item, Opening, Project, Vec } from '../model/types';
@@ -11,7 +13,7 @@ import { track } from '../model/analytics';
 
 type ViewT = { s: number; tx: number; ty: number };
 type Drag =
-  | { mode: 'pan'; sx: number; sy: number; t: ViewT }
+  | { mode: 'pan'; sx: number; sy: number; t: ViewT; tap?: { kind: 'room' | 'item'; id: string } }
   | { mode: 'item' | 'fixture'; id: string; start: Vec; orig: { x: number; y: number }; moved: boolean }
   | { mode: 'node'; id: string; moved: boolean }
   | { mode: 'wall'; id: string; start: Vec; a: Vec; b: Vec; moved: boolean }
@@ -235,6 +237,11 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       setQuote({ wallId: hit.id, value: String(Math.round(cur * 10) / 10).replace('.', ','), current: cur, at: v(Math.min(e.clientX - r.left, r.width - 230), Math.min(e.clientY - r.top, r.height - 150)) });
       return;
     }
+    // un dito sposta la vista: sulle stanze e sui mobili bloccati il trascinamento sposta la pianta, un tocco breve seleziona
+    if (hit.k === 'room' || (hit.k === 'item' && project.items.find((i) => i.id === hit.id)?.fixed && useStore.getState().sel?.id !== hit.id)) {
+      drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, t, tap: { kind: hit.k, id: hit.id } };
+      return;
+    }
     select({ kind: hit.k as never, id: hit.id });
     if (hit.k === 'item') {
       const it = project.items.find((i) => i.id === hit.id)!;
@@ -263,8 +270,10 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       const r = svgRef.current!.getBoundingClientRect();
       const mx = dr.mid.x - r.left;
       const my = dr.mid.y - r.top;
+      // due dita: allargando si ingrandisce, spostandole insieme si trascina la pianta
+      const now = mul(add(a, b), 0.5);
       const s = Math.min(6, Math.max(0.08, dr.t.s * k));
-      setT({ s, tx: mx - ((mx - dr.t.tx) / dr.t.s) * s, ty: my - ((my - dr.t.ty) / dr.t.s) * s });
+      setT({ s, tx: now.x - r.left - ((mx - dr.t.tx) / dr.t.s) * s, ty: now.y - r.top - ((my - dr.t.ty) / dr.t.s) * s });
       return;
     }
     const from = tool === 'wall' ? chain?.pts[chain.pts.length - 1] : undefined;
@@ -331,6 +340,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     const dr = drag.current;
     drag.current = null;
     if (useStore.getState().lift) useStore.getState().set({ lift: null });
+    if (dr?.mode === 'pan' && dr.tap && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 8) select(dr.tap);
     if (dr?.mode === 'room-rect') {
       const a = dr.start;
       const b = dr.cur;
@@ -405,10 +415,19 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   // posizione sullo schermo del mobile selezionato: i pulsanti delle azioni gli girano intorno
   useEffect(() => {
     const el = svgRef.current;
-    if (!selItem || !el) return setAnchor(null);
+    const selRoom = sel?.kind === 'room' ? project.rooms.find((r) => r.id === sel.id) : undefined;
+    const at = selItem
+      ? { x: selItem.x, y: selItem.y, r: Math.hypot(selItem.w, selItem.d) / 2 }
+      : selRoom
+        ? (() => {
+            const poly = roomPolygon(project, selRoom);
+            return poly.length > 2 ? { ...labelPoint(poly), r: 0 } : null;
+          })()
+        : null;
+    if (!at || !el) return setAnchor(null);
     const b = el.getBoundingClientRect();
-    setAnchor({ x: b.left + t.tx + selItem.x * t.s, y: b.top + t.ty + selItem.y * t.s, r: (Math.hypot(selItem.w, selItem.d) / 2) * t.s });
-  }, [selItem, t]);
+    setAnchor({ x: b.left + t.tx + at.x * t.s, y: b.top + t.ty + at.y * t.s, r: Math.max(at.r * t.s, selRoom ? 30 : 0) });
+  }, [selItem, sel, project.rooms, project.nodes, t]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setAnchor(null), []);
 
   const roomDrag = drag.current?.mode === 'room-rect' ? drag.current : null;
@@ -456,6 +475,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
               style={{ pointerEvents: 'none' }}
             />
           )}
+          <LevelBelow p={project} />
           <Rooms p={project} sel={sel} fs={fs} />
           {project.fixtures.map((f) => (
             <FixtureShape key={f.id} f={f} selected={sel?.kind === 'fixture' && sel.id === f.id} fs={fs} showZone={showZones} showLabel={t.s > 1.3 || (sel?.kind === 'fixture' && sel.id === f.id)} />
@@ -605,13 +625,26 @@ function Label({ at, text, fs, color = 'var(--ink)', boxed, size = 12, weight = 
   );
 }
 
-const FLOOR: Record<string, string> = {
-  parquet: 'var(--floor-parquet)',
-  gres: 'var(--floor-gres)',
-  'tiles-warm': 'var(--floor-tiles-warm)',
-  'tiles-light': 'var(--floor-tiles-light)',
-  concrete: 'var(--floor-concrete)',
-};
+/** in pianta il pavimento è una velatura del suo colore: si capisce a colpo d'occhio dove c'è legno o pietra */
+const FLOOR: Record<string, string> = Object.fromEntries(FLOORS.map((f) => [f.id, `color-mix(in srgb, ${f.swatch} 26%, var(--floor-parquet))`]));
+
+/** il piano di sotto, a tratto leggero: aiuta a mettere i muri e la scala nello stesso punto */
+function LevelBelow({ p }: { p: Project }) {
+  const all = allLevels(p);
+  const cur = all.findIndex((l) => l.active);
+  const below = cur > 0 ? all[cur - 1] : null;
+  if (!below) return null;
+  const q = { ...p, ...below.data };
+  return (
+    <g opacity={0.22} pointerEvents="none" data-testid="plan-level-below">
+      {q.walls.map((w) => {
+        const g = wallGeom(q, w);
+        return <line key={w.id} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke="var(--ink)" strokeWidth={w.thickness} strokeDasharray="6 6" />;
+      })}
+    </g>
+  );
+}
+
 
 function Rooms({ p, sel, fs }: { p: Project; sel: ReturnType<typeof useStore.getState>['sel']; fs: (n: number) => number }) {
   return (

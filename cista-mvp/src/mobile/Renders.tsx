@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EmptyState } from '../brand/Illustrations';
 import { cancelRender, deleteRender, loadRenders, renderUrl, useRenders, type RenderMeta } from '../model/renders';
 import { RenderDialog } from '../editor/RenderDialog';
 
@@ -158,10 +159,9 @@ export default function MyRenders() {
         </div>
       ) : (
         !job && (
-          <div className="g-card">
-            <b>Nessun render ancora</b>
-            <span>Apri un progetto, passa al 3D e tocca «Render»: la foto della tua casa arriva qui.</span>
-          </div>
+          <EmptyState scene="renders" title="Nessun render ancora" testId="g-empty">
+            Apri un progetto, passa al 3D e tocca «Render»: la foto della tua casa arriva qui.
+          </EmptyState>
         )
       )}
       {open && <RenderDialog src={open.url} name={open.meta.projectName} onClose={() => setOpen(null)} />}

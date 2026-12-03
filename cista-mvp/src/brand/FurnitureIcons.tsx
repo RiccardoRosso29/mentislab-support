@@ -288,6 +288,14 @@ const PICS: Record<string, ReactNode> = {
       <path d="M16 31.5h16" />
     </>
   ),
+  stairs: (
+    <>
+      <path d="M6 41V35h7v-6h7v-6h7v-6h7v-6h8v30" fill={W} />
+      <path d="M6 35h7M13 29h7M20 23h7M27 17h7M34 11h8" />
+      <path d="M8 30l30-24" opacity=".55" />
+      {ground}
+    </>
+  ),
   'floor-lamp': (
     <>
       <path d="M17 5h14l4 10H13z" fill={F} />
