@@ -18,7 +18,7 @@ const BUY: [Buy, string][] = [
 ];
 const buyOf = (it: Item): Buy => it.buy ?? 'todo';
 
-export default function ListPage() {
+export default function ListPage({ embedded, onShow }: { embedded?: boolean; onShow?: (itemId: string) => void } = {}) {
   const project = useStore((s) => s.project);
   const apply = useStore((s) => s.apply);
   const [filter, setFilter] = useState<Buy | 'all'>('all');
@@ -31,13 +31,13 @@ export default function ListPage() {
   const multi = levelsOf(project).length > 1;
   // riepilogo di tutti i mobili del modello, stanza per stanza (e piano per piano)
   type Line = { it: Item; qty: number; name: string; p?: Product; ids: string[] };
-  const groups: { key: string; room: string; level?: string; lines: Map<string, Line>; n: number }[] = [];
+  const groups: { key: string; room: string; level?: string; lines: Map<string, Line>; n: number; active: boolean }[] = [];
   const count: Record<Buy, number> = { todo: 0, bought: 0, have: 0 };
   for (const { level, data, active } of allLevels(project)) {
     const q = active ? project : { ...project, ...data };
     const byRoom = new Map<string, (typeof groups)[number]>();
-    for (const r of q.rooms) byRoom.set(r.id, { key: `${level.id}:${r.id}`, room: r.name, level: multi ? level.name : undefined, lines: new Map(), n: 0 });
-    const none = { key: `${level.id}:-`, room: 'Fuori dalle stanze', level: multi ? level.name : undefined, lines: new Map<string, Line>(), n: 0 };
+    for (const r of q.rooms) byRoom.set(r.id, { key: `${level.id}:${r.id}`, room: r.name, level: multi ? level.name : undefined, lines: new Map(), n: 0, active });
+    const none = { key: `${level.id}:-`, room: 'Fuori dalle stanze', level: multi ? level.name : undefined, lines: new Map<string, Line>(), n: 0, active };
     for (const it of data.items) {
       const g = byRoom.get(roomAt(q, it)?.id ?? '') ?? none;
       const p = it.productId ? productById(it.productId) : undefined;
@@ -109,15 +109,15 @@ export default function ListPage() {
   };
 
   return (
-    <div className="page-in">
+    <div className={embedded ? 'page-in l-embedded' : 'page-in'}>
       <div style={{ display: 'grid', gap: 8 }}>
-        <span className="eyebrow">{project.name}</span>
+        {!embedded && <span className="eyebrow">{project.name}</span>}
         <h1>Lista</h1>
         <p className="lead">Tutti i mobili della casa stanza per stanza. Segna cosa hai già acquistato e cosa c’è già in casa: sotto restano solo i prodotti da comprare, con negozio e prezzo.</p>
       </div>
       {nItems === 0 ? (
         <EmptyState scene="list" title="Non ci sono ancora mobili">
-          Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.
+          {embedded ? 'Tocca «Aggiungi» e metti i mobili nella casa: qui trovi il riepilogo di tutto quello che c’è nel modello.' : <>Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.</>}
         </EmptyState>
       ) : (
         <>
@@ -166,16 +166,23 @@ export default function ListPage() {
                     <li key={l.it.id} className={`l-item is-${buyOf(l.it)}`} data-testid="list-item">
                       <FurniturePic type={l.it.type} size={40} />
                       <div className="l-what">
+                        {onShow && g.active ? (
+                          <button className="l-show" onClick={() => onShow(l.ids[0])} data-testid="list-show">
+                            {l.qty > 1 && <span className="l-qty">{l.qty} ×</span>}
+                            {l.name}
+                          </button>
+                        ) : (
                         <b>
                           {l.qty > 1 && <span className="l-qty">{l.qty} ×</span>}
                           {l.name}
                         </b>
+                        )}
                         <span className="note">
                           {cm(l.it)} ·{' '}
                           {l.p ? (
                             <span className={l.it.chosen ? 'l-prod' : ''}>
                               {l.it.chosen ? '' : 'in prova: '}
-                              {l.p.retailer}
+                              {l.p.retailer} {l.p.title}
                               {l.p.price != null && l.it.chosen ? ` ${eur(l.p.price)}` : ''}
                             </span>
                           ) : (

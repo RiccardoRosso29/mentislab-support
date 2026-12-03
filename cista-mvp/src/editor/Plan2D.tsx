@@ -940,10 +940,12 @@ function DimLine({ d, fs, selected }: { d: Dimension; fs: (n: number) => number;
   const up = ang > 90 || ang <= -90 ? ang + 180 : ang;
   return (
     <g data-k="dim" data-id={d.id} style={{ cursor: 'pointer' }}>
-      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={selected ? 2 : 0.9} strokeDasharray={d.measured ? undefined : '5 3'} vectorEffect="non-scaling-stroke" />
-      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={fs(10)} />
-      {tick(a)}
-      {tick(b)}
+      {/* le linee della quota non prendono i tocchi: sotto ci sono i mobili. Si seleziona toccando il numero */}
+      <g pointerEvents="none">
+        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={selected ? 2 : 0.9} strokeDasharray={d.measured ? undefined : '5 3'} vectorEffect="non-scaling-stroke" />
+        {tick(a)}
+        {tick(b)}
+      </g>
       <text
         x={mid.x}
         y={mid.y}

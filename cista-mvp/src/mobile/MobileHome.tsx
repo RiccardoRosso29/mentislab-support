@@ -51,9 +51,6 @@ export default function MobileHome() {
             <Icon name="gallery" />
             {renders.length > 0 && <i>{renders.length}</i>}
           </a>
-          <a className="h-icon" href="#lista" aria-label="Lista">
-            <Icon name="list" />
-          </a>
         </div>
       </header>
 
@@ -88,7 +85,7 @@ export default function MobileHome() {
               <span>
                 <b>{saved.name}</b>
                 <span>
-                  {saved.rooms.length} stanze · {sqm(saved)} m² · {saved.items.length} mobili
+                  {n(saved.rooms.length, 'stanza', 'stanze')} · {sqm(saved)} m² · {n(saved.items.length, 'mobile', 'mobili')}
                 </span>
                 {savedAt && <em>Salvato {when(savedAt)}</em>}
               </span>
@@ -101,7 +98,7 @@ export default function MobileHome() {
             <span>
               <b>Trilocale di esempio</b>
               <span>
-                {demo.rooms.length} stanze · {sqm(demo)} m² · {demo.items.length} mobili veri
+                {n(demo.rooms.length, 'stanza', 'stanze')} · {sqm(demo)} m² · {n(demo.items.length, 'mobile', 'mobili')}
               </span>
               <em>Da guardare e modificare</em>
             </span>
@@ -216,3 +213,5 @@ export default function MobileHome() {
     </div>
   );
 }
+
+const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;

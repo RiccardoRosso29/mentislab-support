@@ -82,7 +82,8 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
   );
 }
 
-export default function ProductPanel() {
+/** onChosen: chiamata quando un prodotto viene scelto (sul telefono chiude il foglio e mostra il mobile al suo posto) */
+export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {}) {
   const sel = useStore((s) => s.sel);
   const project = useStore((s) => s.project);
   const { apply } = useStore.getState();
@@ -150,6 +151,7 @@ export default function ProductPanel() {
       track('product_chosen', { product: p.id, retailer: p.retailer, status: fit.status, price: p.price });
     }
     apply((pr) => ({ ...pr, items: pr.items.map((i) => (i.id === slot.id ? { ...i, chosen: !already } : i)) }));
+    if (!already) onChosen?.();
   };
 
   const groups: FitStatus[] = showNo ? ['ok', 'warn', 'no'] : ['ok', 'warn'];

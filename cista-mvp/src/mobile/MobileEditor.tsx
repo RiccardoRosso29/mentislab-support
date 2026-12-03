@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore, type Tool } from '../model/store';
 import Plan2D from '../editor/Plan2D';
 import Inspector from '../editor/Inspector';
@@ -13,6 +13,7 @@ import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
+import ListPage from '../pages/ListPage';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { DEFAULT_WALL, FLOORS, PAINTS } from '../model/finishes';
@@ -65,6 +66,53 @@ function Sheet({ title, onClose, children, testId }: { title: string; onClose: (
   );
 }
 
+/**
+ * Un solo passo nella cronologia del browser per tutto ciò che sta «sopra» la casa (fogli, finestre, Lista):
+ * «indietro» lo chiude. Se si chiude con la X, il passo aggiunto viene tolto.
+ */
+let layersOpen = 0;
+function useBackLayer(open: boolean, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    layersOpen++;
+    // se il passo c'è già (ad es. un nuovo montaggio del componente) non se ne aggiunge un altro
+    if (!history.state?.cistaLayer) history.pushState({ cistaLayer: true }, '');
+    const on = () => closeRef.current();
+    addEventListener('popstate', on);
+    return () => {
+      removeEventListener('popstate', on);
+      layersOpen--;
+      // chiuso con la X: toglie il passo, ma solo se nel frattempo non se n'è aperto un altro
+      setTimeout(() => {
+        if (layersOpen === 0 && history.state?.cistaLayer) history.back();
+      }, 0);
+    };
+  }, [open]);
+}
+
+const OPENING_NAME: Record<string, string> = { door: 'Porta', sliding: 'Porta scorrevole', gap: 'Varco', window: 'Finestra', 'window-fixed': 'Finestra fissa' };
+/** nome leggibile di ciò che è selezionato (stanza, muro, porta, ostacolo, quota) */
+function selName(p: Project, sel: NonNullable<ReturnType<typeof useStore.getState>['sel']>) {
+  switch (sel.kind) {
+    case 'room':
+      return p.rooms.find((r) => r.id === sel.id)?.name ?? 'Stanza';
+    case 'wall':
+      return 'Muro';
+    case 'node':
+      return 'Angolo del muro';
+    case 'opening':
+      return OPENING_NAME[p.openings.find((o) => o.id === sel.id)?.kind ?? ''] ?? 'Apertura';
+    case 'fixture':
+      return p.fixtures.find((f) => f.id === sel.id)?.label ?? 'Ostacolo';
+    case 'dim':
+      return 'Quota';
+    default:
+      return 'Elemento';
+  }
+}
+
 /** dove posare un mobile aggiunto dal catalogo: nella stanza selezionata o in quella del mobile selezionato, altrimenti nella più grande */
 function dropRoom(p: Project) {
   const { sel } = useStore.getState();
@@ -98,13 +146,14 @@ function addProduct(p: Product) {
     d: p.d ?? base.d,
     h: p.h ?? base.h,
     productId: p.id,
-    chosen: false,
+    // un prodotto vero scelto dal catalogo va subito nella lista da comprare
+    chosen: true,
     params: { ...(base.params ?? {}), ...(p.openDepth ? { openDepth: p.openDepth } : {}) },
   };
   apply((q) => addItemFree(q, it, poly));
   const placed = useStore.getState().project.items.at(-1);
   if (placed) select({ kind: 'item', id: placed.id });
-  track('product_tried_in_3d', { product: p.id, from: 'catalog' });
+  track('product_chosen', { product: p.id, from: 'catalog' });
 }
 
 function addGeneric(type: string) {
@@ -139,7 +188,8 @@ function replaceItem(id: string, next: { type: string; w: number; d: number; h: 
         y: i.y + Math.cos(a) * shift,
         z: def.z,
         productId: next.productId,
-        chosen: false,
+        chosen: !!next.productId,
+        buy: undefined,
         params: next.params,
         color: next.productId ? undefined : def.color,
         label: undefined,
@@ -717,7 +767,7 @@ const BUILD: [Tool, string, string][] = [
 ];
 const TOOL_HINT = Object.fromEntries(BUILD.map(([t, l, h]) => [t, `${l}: ${h.toLowerCase()}`])) as Record<string, string>;
 
-export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean }) {
+export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { readOnlyHint?: boolean; pane?: 'model' | 'list' }) {
   const project = useStore((s) => s.project);
   const view = useStore((s) => s.view);
   const cam = useStore((s) => s.cam);
@@ -727,7 +777,20 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
   const future = useStore((s) => s.future);
   const { set, undo, redo, apply, select, setTool } = useStore.getState();
   const [sheet, setSheet] = useState<SheetId>(null);
-  const [start, setStart] = useState(!project.walls.length && !project.items.length && !readOnlyHint);
+  // «Casa» (pianta o 3D) oppure «Lista»: due schede dello stesso progetto, con la barra in basso sempre presente
+  const [pane, setPane] = useState(pane0);
+  const toModel = (then?: SheetId) => {
+    setPane('model');
+    setSheet(then ?? null);
+  };
+  const [start, setStart] = useState(pane0 === 'model' && !project.walls.length && !project.items.length && !readOnlyHint);
+  // il tasto «indietro» del telefono chiude il foglio aperto (o torna dalla Lista alla casa) invece di uscire dal progetto
+  const layer = !!sheet || start || (pane === 'list' && pane0 === 'model');
+  useBackLayer(layer, () => {
+    if (sheet) setSheet(null);
+    else if (start) setStart(false);
+    else setPane('model');
+  });
   const busy = useRenders((s) => !!s.job);
   const [versions, setVersions] = useState(false);
   const is3d = view === '3d';
@@ -783,6 +846,17 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
           </button>
         )}
       </header>
+      {pane === 'list' ? (
+        <main className="m-main m-listpane" data-testid="m-list">
+          <ListPage
+            embedded
+            onShow={(id) => {
+              select({ kind: 'item', id });
+              toModel();
+            }}
+          />
+        </main>
+      ) : (
       <main className="m-main">
         {is3d ? (
           <Suspense fallback={<div className="three" />}>
@@ -792,6 +866,31 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
           <Plan2D fitKey={project.id} />
         )}
         <ViewControls is3d={is3d} onLevels={() => setSheet('levels')} />
+        {!sel && tool === 'select' && !readOnlyHint && (project.rooms.length === 0 || project.items.length === 0) && (
+          <div className="m-next" data-testid="m-next">
+            {project.rooms.length === 0 ? (
+              <>
+                <span>
+                  <b>Disegna la prima stanza</b>
+                  Con le misure prese col metro, o partendo da un modello.
+                </span>
+                <button className="btn primary small" onClick={() => setStart(true)}>
+                  Inizia
+                </button>
+              </>
+            ) : (
+              <>
+                <span>
+                  <b>Ora metti i mobili</b>
+                  Scegli prodotti veri dei negozi: ti diciamo se ci stanno.
+                </span>
+                <button className="btn primary small" onClick={() => setSheet('add')} data-testid="m-next-add">
+                  Aggiungi
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {is3d && cam !== 'walk' && !sel && <GestureHint />}
         {tool !== 'select' && (
           <div className="m-toolbar" role="status">
@@ -804,7 +903,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
         {sel && tool === 'select' && (
           <div className="m-selbar" data-testid="m-selbar">
             <div className="m-selname">
-              <b>{item ? (prod?.title ?? item.label ?? defOf(item.type).label) : sel.kind === 'room' ? project.rooms.find((r) => r.id === sel.id)?.name ?? 'Stanza' : 'Elemento'}</b>
+              <b>{item ? (prod?.title ?? item.label ?? defOf(item.type).label) : selName(project, sel)}</b>
               {prod && (
                 <span className="note">
                   {prod.retailer}
@@ -850,6 +949,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
           </div>
         )}
       </main>
+      )}
       {item && sel && tool === 'select' && !sheet && (
         <ItemRing
           actions={[
@@ -906,19 +1006,31 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
           ]}
         />
       )}
-      <nav className="m-tabs" aria-label="Azioni">
-        <button onClick={() => setSheet('add')} data-testid="m-add">
+      <nav className="m-tabs" aria-label="Sezioni del progetto">
+        <button onClick={() => toModel()} aria-current={pane === 'model' && !sheet ? 'page' : undefined} data-testid="m-tab-home">
+          <Icon name="house" />
+          Casa
+        </button>
+        <button className="m-tab-add" onClick={() => toModel('add')} data-testid="m-add">
           <Icon name="add" />
           Aggiungi
         </button>
-        <button onClick={() => setSheet('build')} data-testid="m-build">
+        <button onClick={() => toModel('build')} aria-current={sheet === 'build' ? 'page' : undefined} data-testid="m-build">
           <Icon name="build" />
           Costruisci
         </button>
-        <a href="#lista">
+        <button
+          onClick={() => {
+            select(null);
+            setSheet(null);
+            setPane('list');
+          }}
+          aria-current={pane === 'list' ? 'page' : undefined}
+          data-testid="m-tab-list"
+        >
           <Icon name="list" />
           Lista
-        </a>
+        </button>
       </nav>
 
       {sheet === 'add' && (
@@ -993,10 +1105,17 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
       )}
       {sheet === 'products' && (
         <Sheet title="Ci sta?" onClose={() => setSheet(null)} testId="m-sheet-products">
-          <ProductPanel />
+          <ProductPanel onChosen={() => setSheet(null)} />
         </Sheet>
       )}
-      {start && <StartDialog onClose={() => setStart(false)} />}
+      {start && (
+        <StartDialog
+          onClose={() => {
+            setStart(false);
+            select(null);
+          }}
+        />
+      )}
       {versions && <VersionsDialog onClose={() => setVersions(false)} />}
       <RenderToasts />
     </div>

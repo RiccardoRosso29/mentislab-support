@@ -160,7 +160,7 @@ export default function MyRenders() {
       ) : (
         !job && (
           <EmptyState scene="renders" title="Nessun render ancora" testId="g-empty">
-            Apri un progetto, passa al 3D e tocca «Render»: la foto della tua casa arriva qui.
+            Apri un progetto e tocca «Render»: la foto della tua casa arriva qui.
           </EmptyState>
         )
       )}

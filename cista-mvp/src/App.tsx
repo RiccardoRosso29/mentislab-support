@@ -67,6 +67,8 @@ export default function App() {
   if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;
   if (r === 'render') return <MyRenders />;
   if (isEditor && phone) return <MobileEditor key={project.id} readOnlyHint={r.startsWith('progetto-')} />;
+  // la lista sul telefono fa parte dell'app: si apre dentro il progetto, con la barra in basso
+  if (r === 'lista' && phone) return <MobileEditor key={project.id} pane="list" />;
 
   return (
     <div className="app">

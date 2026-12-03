@@ -178,6 +178,21 @@ const check = (name, ok, detail = '') => {
     check('Telefono: tre prodotti veri aggiunti dal catalogo', ov === 3, `${ov} mobili`);
     const warn = await m.locator('.m-warn').count();
     check('Telefono: il terzo mobile trova un posto libero (nessuna sovrapposizione)', warn === 0);
+    // la Lista è una scheda del progetto: barra in basso presente, i prodotti del catalogo sono già da comprare
+    await m.click('[data-testid=m-tab-list]');
+    const inApp = (await m.locator('[data-testid=m-list]').count()) === 1 && (await m.locator('.m-tabs').count()) === 1 && (await m.locator('header.top').count()) === 0;
+    const todo = await m.locator('[data-testid=list-n-todo]').innerText();
+    const rows = await m.locator('[data-testid=m-list] [data-testid=list-row]').count();
+    check('Telefono: la Lista si apre dentro il progetto, con la barra in basso', inApp, `da comprare ${todo}, ${rows} prodotti`);
+    check('Telefono: i prodotti aggiunti dal catalogo sono nella lista da comprare', todo === '3' && rows >= 2, `${todo} / ${rows}`);
+    await m.goBack();
+    await m.waitForTimeout(300);
+    check('Telefono: «indietro» dalla Lista torna alla casa, senza uscire dal progetto', (await m.locator('[data-testid=m-editor]').count()) === 1 && (await m.locator('[data-testid=m-list]').count()) === 0);
+    await m.click('[data-testid=m-add]');
+    await m.goBack();
+    await m.waitForTimeout(300);
+    check('Telefono: «indietro» chiude il foglio aperto', (await m.locator('[data-testid=m-sheet-add]').count()) === 0 && (await m.locator('[data-testid=m-editor]').count()) === 1);
+    await m.locator('[data-testid=item-desk], [data-testid^=item-]').last().click({ force: true }).catch(() => null);
     check('Telefono: la barra del mobile selezionato mostra il prodotto', /LAGKAPTEN/.test(await m.locator('[data-testid=m-selbar]').innerText()));
     check('Telefono: il mobile selezionato dice che si può spostare', /Trascinalo/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-lock]');
