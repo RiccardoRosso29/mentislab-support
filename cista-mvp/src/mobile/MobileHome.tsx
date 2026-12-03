@@ -3,6 +3,9 @@ import { emptyProject } from '../model/project';
 import Logo from '../brand/Logo';
 import { roomArea } from '../model/project';
 import { ProjectThumb } from '../brand/Drawings';
+import { useEffect } from 'react';
+import { loadRenders, useRenders } from '../model/renders';
+import { RenderPill, RenderToasts } from './Renders';
 
 const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -10,11 +13,16 @@ const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric'
 export default function MobileHome() {
   const saved = loadSaved();
   const savedAt = useStore((s) => s.savedAt);
+  const renders = useRenders((s) => s.list.length);
+  useEffect(() => {
+    loadRenders();
+  }, []);
   const area = saved ? saved.rooms.reduce((s, r) => s + roomArea(saved, r), 0) : 0;
   return (
     <div className="m-home" data-testid="m-home">
       <header className="m-home-top">
         <Logo />
+        <RenderPill />
       </header>
       <h1>I tuoi progetti</h1>
       <div className="m-projects">
@@ -47,6 +55,10 @@ export default function MobileHome() {
       </div>
       <h2>Scopri</h2>
       <div className="m-links">
+        <a href="#render" data-testid="m-my-renders">
+          <b>I miei render{renders ? ` (${renders})` : ''}</b>
+          <span>Le foto delle tue stanze, anche quelle ancora in lavorazione</span>
+        </a>
         <a href="#modelli">
           <b>Modelli 3D dei prodotti</b>
           <span>Billy, Kallax, Malm… alle misure del sito, con render</span>
@@ -60,6 +72,7 @@ export default function MobileHome() {
           <span>Misure, «ci sta» e prodotti veri</span>
         </a>
       </div>
+      <RenderToasts />
       <p className="note">Il progetto resta in questo browser: niente registrazione.</p>
     </div>
   );

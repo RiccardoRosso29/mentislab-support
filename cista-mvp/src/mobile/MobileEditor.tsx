@@ -5,7 +5,6 @@ import Inspector from '../editor/Inspector';
 import ProductPanel from '../editor/ProductPanel';
 import Survey from '../editor/Survey';
 import StartDialog from '../editor/StartDialog';
-import { RenderDialog } from '../editor/RenderDialog';
 import { SaveStatus, VersionsDialog } from '../editor/EditorChrome';
 import { addItemFree, collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { CATALOG_LABEL, defOf, FURNITURE, newItem } from '../model/furniture';
@@ -13,7 +12,8 @@ import { allProducts, eur } from '../model/catalog';
 import { modelFor, PRODUCT_MODELS } from '../data/productModels';
 import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
-import { requestRender } from '../model3d/renderRequest';
+import { startRender, useRenders } from '../model/renders';
+import { RenderPill, RenderToasts } from './Renders';
 import { Elevation, Icon } from '../brand/Drawings';
 import { track } from '../model/analytics';
 import type { Product, Project, Vec } from '../model/types';
@@ -225,9 +225,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
   const { set, undo, redo, apply, select, setTool } = useStore.getState();
   const [sheet, setSheet] = useState<SheetId>(null);
   const [start, setStart] = useState(!project.walls.length && !project.items.length && !readOnlyHint);
-  const [render, setRender] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const busy = useRenders((s) => !!s.job);
   const [versions, setVersions] = useState(false);
   const is3d = view === '3d';
   const low = useStore((s) => s.lowWalls);
@@ -242,20 +240,12 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
   const prod = item?.productId ? allProducts().find((p) => p.id === item.productId) : undefined;
 
   const doRender = async () => {
-    setBusy(true);
+    if (busy) return;
     select(null);
     if (!is3d) set({ view: '3d' });
-    // lascia montare la vista 3D prima di chiedere il render
-    await new Promise((r) => setTimeout(r, is3d ? 50 : 1200));
-    try {
-      setProgress(0);
-      setRender(await requestRender(2048, { onProgress: setProgress }));
-      track('render_created', { items: project.items.length });
-    } catch {
-      /* vista 3D non pronta */
-    } finally {
-      setBusy(false);
-    }
+    // lascia montare la vista 3D prima di «fotografarla»; poi il render lavora in background
+    await new Promise((r) => setTimeout(r, is3d ? 80 : 1500));
+    if (startRender({ id: project.id, name: project.name })) track('render_created', { items: project.items.length });
   };
 
   return (
@@ -274,10 +264,14 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
         <button className="m-icon" onClick={redo} disabled={!future.length} aria-label="Ripeti">
           <Icon name="redo" />
         </button>
-        <button className="btn primary m-render" onClick={doRender} disabled={busy} data-testid="m-render">
-          <Icon name="render" />
-          {busy ? 'Render…' : 'Render'}
-        </button>
+        {busy ? (
+          <RenderPill />
+        ) : (
+          <button className="btn primary m-render" onClick={doRender} data-testid="m-render">
+            <Icon name="render" />
+            Render
+          </button>
+        )}
       </header>
       <main className="m-main">
         {is3d ? (
@@ -455,17 +449,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
       )}
       {start && <StartDialog onClose={() => setStart(false)} />}
       {versions && <VersionsDialog onClose={() => setVersions(false)} />}
-      {busy && (
-        <div className="m-rendering" role="status" data-testid="m-rendering">
-          <b>Render fotorealistico</b>
-          <span>La luce rimbalza su pareti, pavimento e mobili: più aspetti, meno grana.</span>
-          <div className="m-progress">
-            <i style={{ width: `${Math.round(progress * 100)}%` }} />
-          </div>
-          <span className="note">{Math.round(progress * 100)}%</span>
-        </div>
-      )}
-      {render && <RenderDialog src={render} name={project.name} onClose={() => setRender(null)} />}
+      <RenderToasts />
     </div>
   );
 }

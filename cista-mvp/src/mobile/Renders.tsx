@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react';
+import { deleteRender, loadRenders, renderUrl, useRenders, type RenderMeta } from '../model/renders';
+import { RenderDialog } from '../editor/RenderDialog';
+
+const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** pastiglia con l'avanzamento del render in background: toccala per andare ai tuoi render */
+export function RenderPill() {
+  const job = useRenders((s) => s.job);
+  if (!job) return null;
+  const pct = Math.round(job.progress * 100);
+  return (
+    <a className="g-pill" href="#render" data-testid="render-pill" aria-label={`Render in corso, ${pct}%`}>
+      <svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="5" />
+        <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${(pct / 100) * 94.2} 94.2`} transform="rotate(-90 18 18)" strokeLinecap="round" />
+      </svg>
+      {pct}%
+    </a>
+  );
+}
+
+/** avvisi: render partito, pronto o non riuscito */
+export function RenderToasts() {
+  const job = useRenders((s) => s.job);
+  const ready = useRenders((s) => s.ready);
+  const error = useRenders((s) => s.error);
+  const [open, setOpen] = useState<{ meta: RenderMeta; url: string } | null>(null);
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (!job) return;
+    setStarted(true);
+    const t = setTimeout(() => setStarted(false), 4000);
+    return () => clearTimeout(t);
+  }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      {job && started && (
+        <div className="g-toast" role="status" data-testid="render-started">
+          <b>Render avviato</b>
+          <span>Continua pure a lavorare: ti avviso quando è pronto.</span>
+        </div>
+      )}
+      {!job && ready && !open && (
+        <div className="g-toast good" role="status" data-testid="render-ready">
+          <b>Il render è pronto!</b>
+          <span>{ready.projectName}</span>
+          <div className="row">
+            <button
+              className="btn primary small"
+              data-testid="render-open"
+              onClick={async () => {
+                const url = await renderUrl(ready.id);
+                if (url) setOpen({ meta: ready, url });
+              }}
+            >
+              Guarda
+            </button>
+            <button className="btn small" onClick={() => useRenders.setState({ ready: null })}>
+              Dopo
+            </button>
+          </div>
+        </div>
+      )}
+      {!job && error && (
+        <div className="g-toast bad" role="alert">
+          <b>Render non riuscito</b>
+          <span>{error}</span>
+          <button className="btn small" onClick={() => useRenders.setState({ error: null })}>
+            Ok
+          </button>
+        </div>
+      )}
+      {open && (
+        <RenderDialog
+          src={open.url}
+          name={open.meta.projectName}
+          onClose={() => {
+            setOpen(null);
+            useRenders.setState({ ready: null });
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Thumb({ meta, onOpen }: { meta: RenderMeta; onOpen: (url: string) => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    renderUrl(meta.id).then(setUrl);
+  }, [meta.id]);
+  return (
+    <button className="g-shot" onClick={() => url && onOpen(url)} data-testid="render-shot">
+      {url ? <img src={url} alt={`Render di ${meta.projectName}`} loading="lazy" /> : <span className="g-shot-ph" />}
+      <span className="g-shot-cap">
+        <b>{meta.projectName}</b>
+        <small>
+          {when(meta.createdAt)} · {meta.quality === 'photo' ? 'fotorealistico' : 'rapido'}
+        </small>
+      </span>
+    </button>
+  );
+}
+
+/** «I miei render»: la galleria di tutti i render fatti in questo browser */
+export default function MyRenders() {
+  const list = useRenders((s) => s.list);
+  const job = useRenders((s) => s.job);
+  const [open, setOpen] = useState<{ meta: RenderMeta; url: string } | null>(null);
+  useEffect(() => {
+    loadRenders();
+  }, []);
+  return (
+    <div className="m-home g-renders" data-testid="my-renders">
+      <header className="m-home-top g-head">
+        <a className="btn small" href="#app">
+          ‹ Progetti
+        </a>
+      </header>
+      <h1>I miei render</h1>
+      {job && (
+        <div className="g-card g-job">
+          <b>In lavorazione: {job.projectName}</b>
+          <div className="m-progress">
+            <i style={{ width: `${Math.round(job.progress * 100)}%` }} />
+          </div>
+          <span className="note">{Math.round(job.progress * 100)}% · puoi tornare al progetto, continua da solo</span>
+        </div>
+      )}
+      {list.length ? (
+        <div className="g-gallery">
+          {list.map((m) => (
+            <div key={m.id} className="g-shot-wrap">
+              <Thumb meta={m} onOpen={(url) => setOpen({ meta: m, url })} />
+              <button className="g-del" aria-label="Elimina render" onClick={() => deleteRender(m.id)}>
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        !job && (
+          <div className="g-card">
+            <b>Nessun render ancora</b>
+            <span>Apri un progetto, passa al 3D e tocca «Render»: la foto della tua casa arriva qui.</span>
+          </div>
+        )
+      )}
+      {open && <RenderDialog src={open.url} name={open.meta.projectName} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}

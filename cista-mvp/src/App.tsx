@@ -12,6 +12,7 @@ import Metrics from './pages/Metrics';
 import Review from './pages/Review';
 const ModelLab = lazy(() => import('./pages/ModelLab'));
 import MobileEditor from './mobile/MobileEditor';
+import MyRenders from './mobile/Renders';
 import MobileHome from './mobile/MobileHome';
 import StartDialog from './editor/StartDialog';
 import Logo from './brand/Logo';
@@ -64,6 +65,7 @@ export default function App() {
 
   // sul telefono: app a tutto schermo, con i progetti come schermata iniziale
   if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;
+  if (r === 'render') return <MyRenders />;
   if (isEditor && phone) return <MobileEditor key={project.id} readOnlyHint={r.startsWith('progetto-')} />;
 
   return (

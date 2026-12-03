@@ -141,7 +141,7 @@ const check = (name, ok, detail = '') => {
     m.on('pageerror', (e) => errors.push(e.message));
     // il render fotorealistico vero gira, ma con pochissimi campioni: qui la GPU è emulata
     await m.addInitScript(() => {
-      window.__cistaPT = { samples: 2, width: 300, maxMs: 60000 };
+      window.__cistaPT = { samples: 2, maxPixels: 90000, maxMs: 60000 };
     });
     const ptWarn = [];
     m.on('console', (msg) => /path tracing non disponibile/.test(msg.text()) && ptWarn.push(msg.text()));
@@ -171,8 +171,19 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-3d]');
     await m.waitForTimeout(1500);
     await m.click('[data-testid=m-render]');
-    const rendered = await m.waitForSelector('[data-testid=render-dialog] img', { timeout: 120000 }).then(() => true, () => false);
-    check('Telefono: il render fotorealistico (path tracing) della stanza si crea', rendered && ptWarn.length === 0, ptWarn.join(' '));
+    const pill = await m.waitForSelector('[data-testid=render-pill]', { timeout: 8000 }).then(() => true, () => false);
+    check('Telefono: il render parte in background (pastiglia con avanzamento)', pill);
+    // mentre il render lavora l'app resta usabile: si apre il catalogo
+    await m.click('[data-testid=m-add]');
+    const usable = await m.locator('[data-testid^=m-add-ikea]').first().isVisible();
+    check('Telefono: durante il render si continua a lavorare', usable);
+    const ready = await m.waitForSelector('[data-testid=render-open]', { timeout: 120000 }).then(() => true, () => false);
+    if (ready) await m.click('[data-testid=render-open]');
+    const rendered = ready && (await m.waitForSelector('[data-testid=render-dialog] img', { timeout: 10000 }).then(() => true, () => false));
+    check('Telefono: il render fotorealistico (path tracing) è pronto e si apre', rendered && ptWarn.length === 0, ptWarn.join(' '));
+    await m.goto(BASE + '#render');
+    const shots = await m.waitForSelector('[data-testid=render-shot]', { timeout: 8000 }).then(() => m.locator('[data-testid=render-shot]').count(), () => 0);
+    check('Telefono: «I miei render» conserva il render nella galleria', shots >= 1, `${shots} render`);
     await m.close();
 
     // 11. laboratorio modelli: il modello ha le misure del sito

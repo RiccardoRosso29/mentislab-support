@@ -45,48 +45,60 @@ export { requestRender } from './renderRequest';
 export function RenderCapture() {
   const { gl, scene, camera, size } = useThree();
   useEffect(() => {
+    let alive = true;
     const on = (e: Event) => {
       const req = (e as CustomEvent<RenderRequest>).detail;
       req.onStart();
       if (req.quality === 'photo') {
         const phone = Math.min(screen.width, screen.height) < 600;
-        import('./pathtrace')
-          .then(({ pathTrace }) =>
-            pathTrace(gl, scene, camera, size, {
-              width: Math.min(req.width ?? 2048, phone ? 1600 : 2400),
-              samples: phone ? 96 : 220,
-              maxMs: phone ? 75000 : 90000,
+        // la scena si «fotografa» adesso: poi si può continuare a lavorare mentre il render calcola
+        const snap = import('./pathtrace').then((m) => ({ m, src: m.snapshotScene(scene, camera) }));
+        snap
+          .then(({ m, src }) =>
+            m.pathTrace(src, {
+              // telefono: ~1,1 milioni di pixel (es. 860×1290) bastano e non esauriscono la memoria grafica
+              maxPixels: phone ? 1.1e6 : 2.6e6,
+              aspect: size.width / Math.max(1, size.height),
+              samples: phone ? 128 : 256,
+              maxMs: phone ? 120000 : 150000,
               onProgress: req.onProgress,
               // solo per le prove automatiche (GPU emulata): meno campioni
               ...(window as unknown as { __cistaPT?: object }).__cistaPT,
             }),
           )
-          .then(req.onDone, (err) => {
-            // GPU senza i requisiti del path tracing: si ripiega sul render veloce
-            console.warn('path tracing non disponibile', err);
-            fast(req);
-          });
+          .then(
+            (blob) => req.onDone(blob, 'photo'),
+            (err) => {
+              // GPU senza i requisiti o memoria esaurita: si ripiega sul render veloce, che non fallisce
+              console.warn('path tracing non disponibile', err);
+              fast(req);
+            },
+          );
         return;
       }
       fast(req);
     };
     const fast = (req: RenderRequest) => {
+      // la vista 3D è stata chiusa nel frattempo: niente render veloce possibile
+      if (!alive) return req.onError(new Error('vista 3D chiusa: riprova dal 3D'));
       const prevPR = gl.getPixelRatio();
       // quote, selezioni e linee d'aiuto non vanno nel render
       const hidden: THREE.Object3D[] = [];
       scene.traverse((o) => {
-        if ((o.userData.overlay || (o as THREE.LineSegments).isLineSegments || (o as THREE.Line).isLine) && o.visible) hidden.push(o);
+        if ((o.userData.overlay || (o as THREE.LineSegments).isLineSegments || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) && o.visible) hidden.push(o);
       });
       hidden.forEach((o) => (o.visible = false));
-      const W = Math.min(req.width ?? 2048, 3200);
-      const pr = W / size.width;
+      const phone = Math.min(screen.width, screen.height) < 600;
+      // stessi limiti di pixel del render fotografico
+      const maxPx = phone ? 1.4e6 : 3.5e6;
+      const pr = Math.sqrt(maxPx / Math.max(1, size.width * size.height));
       const lights: THREE.DirectionalLight[] = [];
       scene.traverse((o) => {
         if ((o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) lights.push(o as THREE.DirectionalLight);
       });
       const prevMaps = lights.map((l) => l.shadow.mapSize.clone());
       for (const l of lights) {
-        l.shadow.mapSize.set(4096, 4096);
+        l.shadow.mapSize.set(phone ? 2048 : 4096, phone ? 2048 : 4096);
         l.shadow.radius = 4;
         l.shadow.map?.dispose();
         l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
@@ -105,22 +117,34 @@ export function RenderCapture() {
       composer.addPass(ao);
       composer.addPass(new OutputPass());
       composer.render();
-      const url = gl.domElement.toDataURL('image/jpeg', 0.92);
-      composer.dispose();
-      ao.dispose();
-      lights.forEach((l, i) => {
-        l.shadow.mapSize.copy(prevMaps[i]);
-        l.shadow.map?.dispose();
-        l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
-      });
-      gl.setPixelRatio(prevPR);
-      gl.setSize(size.width, size.height, false);
-      hidden.forEach((o) => (o.visible = true));
-      gl.render(scene, camera);
-      req.onDone(url);
+      const restore = () => {
+        composer.dispose();
+        ao.dispose();
+        lights.forEach((l, i) => {
+          l.shadow.mapSize.copy(prevMaps[i]);
+          l.shadow.map?.dispose();
+          l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+        });
+        gl.setPixelRatio(prevPR);
+        gl.setSize(size.width, size.height, false);
+        hidden.forEach((o) => (o.visible = true));
+        gl.render(scene, camera);
+      };
+      gl.domElement.toBlob(
+        (b) => {
+          restore();
+          if (b) req.onDone(b, 'fast');
+          else req.onError(new Error('render non riuscito'));
+        },
+        'image/jpeg',
+        0.92,
+      );
     };
     addEventListener(RENDER_EVENT, on);
-    return () => removeEventListener(RENDER_EVENT, on);
+    return () => {
+      alive = false;
+      removeEventListener(RENDER_EVENT, on);
+    };
   }, [gl, scene, camera, size]);
   return null;
 }

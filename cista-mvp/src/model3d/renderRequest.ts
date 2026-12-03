@@ -2,38 +2,31 @@
 
 export type RenderQuality = 'fast' | 'photo';
 export type RenderRequest = {
-  width?: number;
   quality: RenderQuality;
   onStart: () => void;
   onProgress: (f: number) => void;
-  onDone: (dataUrl: string) => void;
+  /** quality: quella ottenuta davvero (se il path tracing non regge si ripiega su 'fast') */
+  onDone: (img: Blob, quality: RenderQuality) => void;
   onError: (e: unknown) => void;
 };
 export const RENDER_EVENT = 'cista-render';
 
 /**
- * Chiede un render alla scena 3D aperta.
- * - 'photo': path tracing fotorealistico (da pochi secondi a un minuto, con avanzamento)
+ * Chiede un render alla scena 3D aperta. Torna subito: il render lavora in background.
+ * - 'photo': path tracing fotorealistico (da pochi secondi a un paio di minuti)
  * - 'fast': rasterizzazione con occlusione ambientale, immediata
  */
-export function requestRender(width?: number, opts: { quality?: RenderQuality; onProgress?: (f: number) => void } = {}): Promise<string> {
+export function requestRender(opts: { quality?: RenderQuality; onProgress?: (f: number) => void } = {}): Promise<{ blob: Blob; quality: RenderQuality }> {
   return new Promise((resolve, reject) => {
-    let t = setTimeout(() => reject(new Error('Nessuna vista 3D aperta')), 4000);
+    const t = setTimeout(() => reject(new Error('Nessuna vista 3D aperta')), 4000);
     dispatchEvent(
       new CustomEvent<RenderRequest>(RENDER_EVENT, {
         detail: {
-          width,
           // i test automatici (GPU emulata) possono chiedere il render veloce
           quality: opts.quality ?? (window as unknown as { __cistaRenderQuality?: RenderQuality }).__cistaRenderQuality ?? 'photo',
-          onStart: () => {
-            clearTimeout(t);
-            t = setTimeout(() => reject(new Error('Il render ci sta mettendo troppo')), 180000);
-          },
+          onStart: () => clearTimeout(t),
           onProgress: (f) => opts.onProgress?.(f),
-          onDone: (u) => {
-            clearTimeout(t);
-            resolve(u);
-          },
+          onDone: (blob, quality) => resolve({ blob, quality }),
           onError: (e) => {
             clearTimeout(t);
             reject(e);

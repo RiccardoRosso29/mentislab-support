@@ -184,7 +184,7 @@ export default function ModelLab() {
               setBusy(true);
               try {
                 setProgress(0);
-                setRender(await requestRender(2048, { onProgress: setProgress }));
+                setRender(URL.createObjectURL((await requestRender({ onProgress: setProgress })).blob));
               } finally {
                 setBusy(false);
               }

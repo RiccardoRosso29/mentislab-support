@@ -8,7 +8,7 @@ import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
 import { labelPoint } from '../model/geometry';
-import { snapDrag } from '../model/edit';
+import { collisions, snapDrag } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
@@ -62,7 +62,91 @@ function lockTexture() {
 }
 
 /** pedana sotto il mobile selezionato: gialla se si può spostare, grigia col lucchetto se è bloccato */
-function SelectionPad({ w, d, h, locked, lifted }: { w: number; d: number; h: number; locked: boolean; lifted: boolean }) {
+/** cielo: cupola con sfumatura dall'azzurro all'orizzonte chiaro (solo vista; il render usa il suo cielo) */
+function SkyDome({ center }: { center: THREE.Vector3 }) {
+  const { scene } = useThree();
+  // il render fotorealistico usa un cielo vero solo per la casa (non per il laboratorio prodotti)
+  useEffect(() => {
+    scene.userData.sky = true;
+  }, [scene]);
+  const geo = useMemo(() => {
+    const g = new THREE.SphereGeometry(80, 32, 16);
+    const col = new Float32Array(g.attributes.position.count * 3);
+    const top = new THREE.Color('#6fc0ff');
+    const hor = new THREE.Color('#e9f6ff');
+    const c = new THREE.Color();
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      const y = Math.max(0, g.attributes.position.getY(i) / 80);
+      c.copy(hor).lerp(top, Math.pow(y, 0.6));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  }, []);
+  return (
+    <mesh geometry={geo} position={[center.x, 0, center.z]} userData={{ overlay: true }} renderOrder={-1}>
+      <meshBasicMaterial vertexColors side={THREE.BackSide} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/** prato intorno alla casa: erba con un po' di variazione, che riceve le ombre */
+let grassTex: THREE.CanvasTexture | null = null;
+function grassTexture() {
+  if (grassTex) return grassTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#7cc86a';
+  g.fillRect(0, 0, 256, 256);
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `hsla(${95 + rnd() * 25} ${40 + rnd() * 25}% ${36 + rnd() * 22}% / .55)`;
+    g.fillRect(rnd() * 256, rnd() * 256, 1.5, 3 + rnd() * 3);
+  }
+  grassTex = new THREE.CanvasTexture(c);
+  grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
+  grassTex.repeat.set(40, 40);
+  grassTex.colorSpace = THREE.SRGBColorSpace;
+  return grassTex;
+}
+function Lawn({ center, span }: { center: THREE.Vector3; span: number }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, -0.012, center.z]} receiveShadow>
+      <circleGeometry args={[Math.max(30, span * 3), 64]} />
+      <meshStandardMaterial map={grassTexture()} roughness={0.95} />
+    </mesh>
+  );
+}
+
+/** segnalino che fluttua sopra il mobile selezionato: giallo = si sposta, grigio = bloccato */
+function SelectionPin({ h, locked }: { h: number; locked: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const { invalidate } = useThree();
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    ref.current.position.y = h * M + 0.32 + Math.sin(t * 3) * 0.05;
+    ref.current.rotation.y = t * 1.6;
+    invalidate();
+  });
+  const col = locked ? '#9aa6bf' : '#ffc83a';
+  return (
+    <group ref={ref} userData={{ overlay: true }}>
+      <mesh rotation={[Math.PI, 0, 0]} userData={{ overlay: true }}>
+        <coneGeometry args={[0.09, 0.2, 4]} />
+        <meshStandardMaterial color={col} emissive={col} emissiveIntensity={0.35} roughness={0.35} flatShading />
+      </mesh>
+      <mesh position={[0, 0.13, 0]} userData={{ overlay: true }}>
+        <octahedronGeometry args={[0.04, 0]} />
+        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.4} flatShading />
+      </mesh>
+    </group>
+  );
+}
+
+function SelectionPad({ w, d, h, locked, lifted, bad }: { w: number; d: number; h: number; locked: boolean; lifted: boolean; bad?: boolean }) {
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(w * M + 0.02, h * M + 0.02, d * M + 0.02)), [w, d, h]);
   // pedana più larga del mobile di 15 cm per lato, con il bordo inchiostro: si vede anche sotto un letto
   const pw = w * M + 0.3;
@@ -81,7 +165,7 @@ function SelectionPad({ w, d, h, locked, lifted }: { w: number; d: number; h: nu
     <group userData={{ overlay: true }}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y0, 0]} userData={{ overlay: true }}>
         <planeGeometry args={[pw, pd]} />
-        <meshBasicMaterial color={locked ? '#9a9c9e' : '#ffcd1c'} transparent opacity={lifted ? 0.9 : 0.7} depthWrite={false} />
+        <meshBasicMaterial color={locked ? '#9aa6bf' : bad ? '#f0524f' : '#2fae58'} transparent opacity={lifted ? 0.85 : 0.6} depthWrite={false} />
       </mesh>
       <lineLoop geometry={rim} position={[0, y0 + 0.002, 0]} userData={{ overlay: true }}>
         <lineBasicMaterial color="#121416" />
@@ -89,8 +173,9 @@ function SelectionPad({ w, d, h, locked, lifted }: { w: number; d: number; h: nu
       <lineSegments geometry={edges} position={[0, (h / 2) * M, 0]} userData={{ overlay: true }}>
         <lineBasicMaterial color={locked ? '#6b6e72' : lifted ? '#e0a800' : '#121416'} />
       </lineSegments>
+      {!lifted && <SelectionPin h={h} locked={locked} />}
       {locked && (
-        <sprite position={[0, h * M + 0.25, 0]} scale={[0.32, 0.32, 1]} userData={{ overlay: true }}>
+        <sprite position={[0, h * M + 0.6, 0]} scale={[0.32, 0.32, 1]} userData={{ overlay: true }}>
           <spriteMaterial map={lockTexture()} depthTest={false} />
         </sprite>
       )}
@@ -108,7 +193,7 @@ function SnapGlow({ w, d, h }: { w: number; d: number; h: number }) {
   );
 }
 
-function ItemMesh({ it, selected, lifted, snapped }: { it: Item; selected: boolean; lifted: boolean; snapped: boolean }) {
+function ItemMesh({ it, selected, lifted, snapped, bad }: { it: Item; selected: boolean; lifted: boolean; snapped: boolean; bad: boolean }) {
   const def = defOf(it.type);
   const real = modelFor(it.productId);
   const parts = useMemo(() => (real ? [] : def.parts(it)), [it, def, real]);
@@ -132,7 +217,7 @@ function ItemMesh({ it, selected, lifted, snapped }: { it: Item; selected: boole
           <meshPhysicalMaterial {...partMaterial(p, color)} />
         </mesh>
       ))}
-      {selected && <SelectionPad w={it.w} d={it.d} h={it.h} locked={!!it.fixed} lifted={lifted} />}
+      {selected && <SelectionPad w={it.w} d={it.d} h={it.h} locked={!!it.fixed} lifted={lifted} bad={bad} />}
       {snapped && !selected && <SnapGlow w={it.w} d={it.d} h={it.h} />}
     </group>
   );
@@ -545,6 +630,7 @@ export default function View3D() {
   // camminando dentro casa le pareti sono sempre intere: si vede la stanza come dal vero
   const low = useStore((s) => s.lowWalls) && cam !== 'walk';
   const lift = useStore((s) => s.lift);
+  const bad = useMemo(() => (sel?.kind === 'item' ? collisions(project) : new Set<string>()), [project, sel]);
   const { center, span } = useMemo(() => {
     const xs = project.nodes.map((n) => n.x);
     const ys = project.nodes.map((n) => n.y);
@@ -556,11 +642,12 @@ export default function View3D() {
   return (
     <div className="three" data-testid="view3d">
       <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.05, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
-        <color attach="background" args={[cam === 'walk' ? '#e6e5df' : '#ecebe6']} />
+        <color attach="background" args={['#bfe5ff']} />
+        <SkyDome center={center} />
         <StudioEnvironment intensity={0.35} />
         <RenderCapture />
-        <hemisphereLight args={['#fffaf2', '#a89c8c', 0.75]} />
-        <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
+        <hemisphereLight args={['#dff1ff', '#8fbf73', 0.8]} />
+        <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={1.9} color="#fff4e0" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
         <ambientLight intensity={0.25} />
         <Floors p={project} />
         <Walls p={project} low={low} />
@@ -568,12 +655,9 @@ export default function View3D() {
           <FixtureMesh key={f.id} f={f} low={low} snapped={!!lift?.snapTo.includes(f.id)} />
         ))}
         {project.items.map((it) => (
-          <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} />
+          <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} bad={bad.has(it.id)} />
         ))}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, -0.01, center.z]} receiveShadow>
-          <planeGeometry args={[60, 60]} />
-          <shadowMaterial opacity={0.15} />
-        </mesh>
+        <Lawn center={center} span={span} />
         <Controls center={center} span={span} />
       </Canvas>
       {cam === 'walk' && (
