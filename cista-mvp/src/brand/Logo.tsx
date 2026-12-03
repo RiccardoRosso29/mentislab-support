@@ -1,50 +1,69 @@
 /**
- * Marchio CiSta!: le iniziali «CS» seguite da un punto esclamativo fatto come un metro da falegname.
- * L'asta del «!» è un tratto di metro con le tacche (una lunga ogni cinque), il punto è il nottolino.
- * Inchiostro + cotto. Il metro resta sempre color cotto, anche nel tema scuro.
+ * Marchio CiSta!: il punto esclamativo è un metro a nastro.
+ * Il punto è la cassa del metro (con il perno del nastro arrotolato), l'asta è il nastro giallo
+ * con le tacche nere e la linguetta in cima. Colori del metro: giallo nastro e nero.
+ *
+ * Nell'app si usa solo la versione estesa «CiSta!»; la compatta «CS!» è per favicon e icona.
  */
 
-/** tacche del metro lungo l'asta: corte ogni 2,5, lunghe ogni 5 unità (come i mm e i cm) */
+const TAPE = '#ffc21a';
+const INK = '#16181d';
+
+/** tacche del nastro: corte e lunghe alternate, come mm e cm */
 function ticks(x: number, y0: number, y1: number, short: number, long: number) {
   const d: string[] = [];
   let i = 0;
-  for (let y = y0; y <= y1 + 0.01; y += 2.5, i++) d.push(`M${x} ${y.toFixed(2)}h${i % 2 ? short : long}`);
+  for (let y = y0; y <= y1 + 0.01; y += 2.4, i++) d.push(`M${x} ${y.toFixed(2)}h${i % 2 ? short : long}`);
   return d.join('');
 }
 
+/** il «!» a metro, disegnato in un riquadro 14 × 36 */
+function TapeBang({ outline = true }: { outline?: boolean }) {
+  return (
+    <>
+      {/* nastro */}
+      <rect x="3.6" y="2.2" width="6.8" height="19.6" fill={TAPE} stroke={outline ? INK : 'none'} strokeWidth="1.2" />
+      <path d={ticks(3.6, 5, 19.6, 2, 3.6)} stroke={INK} strokeWidth="1.1" />
+      {/* linguetta in cima */}
+      <rect x="2.6" y="0.6" width="8.8" height="2.6" rx="0.8" fill={INK} />
+      {/* cassa del metro con il perno */}
+      <rect x="1" y="24.4" width="12" height="10.8" rx="3.4" fill={TAPE} stroke={INK} strokeWidth="1.3" />
+      <circle cx="7" cy="29.8" r="3" fill={INK} />
+      <circle cx="7" cy="29.8" r="1.05" fill={TAPE} />
+      <path d="M1.6 27.6h2.2" stroke={INK} strokeWidth="1.1" />
+    </>
+  );
+}
+
+/** versione compatta «CS!»: icona dell'app (piastrella scura) */
 export function Mark({ size = 30, tile = true }: { size?: number; tile?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="mark">
-      {tile && <rect width="64" height="64" rx="16" fill="var(--mark-bg)" />}
-      <g fill="none" stroke="var(--mark-ink)" strokeWidth="5.8" strokeLinecap="round">
-        {/* C */}
-        <path d="M23.3 25.6A7.6 10 0 1 0 23.3 38.4" />
-        {/* S */}
-        <path d="M40.4 25.4A5.2 5 0 1 0 35.4 32A5.2 5 0 1 1 30.4 38.6" />
+      {tile && <rect width="64" height="64" rx="16" fill="#1c2230" />}
+      <g fill="none" stroke="#fbf8f3" strokeWidth="5.8" strokeLinecap="round">
+        <path d="M22.3 25.6A7.6 10 0 1 0 22.3 38.4" />
+        <path d="M39.4 25.4A5.2 5 0 1 0 34.4 32A5.2 5 0 1 1 29.4 38.6" />
       </g>
-      {/* ! come un metro */}
-      <rect x="46.5" y="16" width="9" height="25" rx="2" fill="var(--brand)" />
-      <path d={ticks(46.5, 19, 38, 2.4, 4.2)} stroke="var(--mark-bg)" strokeWidth="1.3" />
-      <circle cx="51" cy="47.4" r="3.9" fill="var(--brand)" />
+      <g transform="translate(43.6 14.5) scale(.98)">
+        <TapeBang outline={false} />
+      </g>
     </svg>
   );
 }
 
-/** il «!» del nome, da mettere dopo il testo: stessa altezza delle maiuscole */
+/** il «!» del nome, alto quanto le maiuscole */
 export function Bang({ className = 'bang' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 12 34" aria-hidden="true">
-      <rect x="1" y="0" width="10" height="23" rx="2" fill="var(--brand)" />
-      <path d={ticks(1, 3, 20.5, 2.6, 4.6)} stroke="var(--bg)" strokeWidth="1.3" />
-      <circle cx="6" cy="29.6" r="4.2" fill="var(--brand)" />
+    <svg className={className} viewBox="0 0 14 36" aria-hidden="true">
+      <TapeBang />
     </svg>
   );
 }
 
-export default function Logo({ size = 30 }: { size?: number; tagline?: boolean }) {
+/** versione estesa «CiSta!», l'unica usata dentro l'app */
+export default function Logo(_: { size?: number; tagline?: boolean }) {
   return (
     <span className="logo" aria-label="CiSta!">
-      <Mark size={size} />
       <span className="wordmark" aria-hidden="true">
         CiSta
         <Bang />

@@ -1,4 +1,4 @@
-import type { Level, LevelData, Project } from './types';
+import type { Item, Level, LevelData, Project } from './types';
 import { uid } from './geometry';
 
 /**
@@ -29,6 +29,17 @@ export function allLevels(p: Project): { level: Level; data: LevelData; index: n
 /** tutti i mobili della casa, di tutti i piani (per la lista acquisti) */
 export function allItems(p: Project) {
   return allLevels(p).flatMap((l) => l.data.items.map((it) => ({ it, level: l.level.name })));
+}
+
+/** cambia i mobili con questi id, su qualunque piano si trovino */
+export function mapItems(p: Project, ids: Set<string>, fn: (it: Item) => Item): Project {
+  const m = (items: Item[]) => items.map((it) => (ids.has(it.id) ? fn(it) : it));
+  const cur = activeLevel(p);
+  return {
+    ...p,
+    items: m(p.items),
+    levels: p.levels?.map((l, i) => (i === cur || !l.data ? l : { ...l, data: { ...l.data, items: m(l.data.items) } })),
+  };
 }
 
 export function switchLevel(p: Project, to: number): Project {

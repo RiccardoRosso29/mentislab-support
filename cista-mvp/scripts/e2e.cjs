@@ -58,6 +58,18 @@ const check = (name, ok, detail = '') => {
     check('La lista acquisti contiene il prodotto con il totale', (await page.locator('[data-testid="list-row"]').count()) === 1 && /€|da verificare/.test(total), total);
     const nAll = await page.locator('[data-testid="list-item"]').count();
     check('La lista riepiloga tutti i mobili del modello, stanza per stanza', nAll > 10 && (await page.locator('[data-testid="list-room"]').count()) > 2, `${nAll} righe`);
+    // segna un mobile come già acquistato e uno come già in casa
+    const li = page.locator('[data-testid="list-item"]');
+    await li.nth(1).locator('[data-testid="list-buy-bought"]').click();
+    await li.nth(2).locator('[data-testid="list-buy-have"]').click();
+    const nb = await page.locator('[data-testid="list-n-bought"]').innerText();
+    const nh = await page.locator('[data-testid="list-n-have"]').innerText();
+    await page.click('[data-testid="list-filter-bought"]');
+    const shownBought = await li.count();
+    await page.click('[data-testid="list-filter-all"]');
+    await li.nth(1).locator('[data-testid="list-buy-todo"]').click();
+    await li.nth(2).locator('[data-testid="list-buy-todo"]').click();
+    check('Nella lista si segna cosa è acquistato e cosa è già in casa', nb === '1' && nh === '1' && shownBought === 1, `acquistati ${nb}, in casa ${nh}, filtro ${shownBought}`);
 
     // 5. uscita verso il negozio tracciata
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.locator('[data-testid="list-row"] a').first().click()]);

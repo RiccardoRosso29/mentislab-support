@@ -214,7 +214,7 @@ function SelectionPin({ h, locked }: { h: number; locked: boolean }) {
     ref.current.rotation.y = t * 1.6;
     invalidate();
   });
-  const col = locked ? '#9aa6bf' : '#e0603f';
+  const col = locked ? '#9aa6bf' : '#ffc21a';
   return (
     <group ref={ref} userData={{ overlay: true }}>
       <mesh rotation={[Math.PI, 0, 0]} userData={{ overlay: true }}>
@@ -254,7 +254,7 @@ function SelectionPad({ w, d, h, locked, lifted, bad }: { w: number; d: number; 
         <lineBasicMaterial color="#121416" />
       </lineLoop>
       <lineSegments geometry={edges} position={[0, (h / 2) * M, 0]} userData={{ overlay: true }}>
-        <lineBasicMaterial color={locked ? '#6b6e72' : lifted ? '#e0603f' : '#121416'} />
+        <lineBasicMaterial color={locked ? '#6b6e72' : lifted ? '#ffc21a' : '#121416'} />
       </lineSegments>
       {!lifted && <SelectionPin h={h} locked={locked} />}
       {locked && (

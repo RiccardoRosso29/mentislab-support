@@ -91,6 +91,8 @@ export type Item = {
   /** prodotto reale scelto o provato */
   productId?: string;
   chosen?: boolean;
+  /** stato nella lista: già acquistato, oppure già presente in casa (da non comprare). Assente = da comprare */
+  buy?: 'bought' | 'have';
   /** misure del modello originale, per tornare indietro dopo «prova nel 3D» */
   model?: { w: number; d: number; h: number; x: number; y: number; color?: string; params?: Record<string, number> };
   /** mobili fissi (sanitari, elettrodomestici incassati): non si spostano trascinando */
