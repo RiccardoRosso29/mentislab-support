@@ -3,6 +3,8 @@ import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PRODUCT_MODELS } from '../data/productModels';
+import type { ProductModel } from '../model3d/spec';
+import { validateSpec } from '../model3d/validate';
 import { affiliateUrl, eur, productById } from '../model/catalog';
 import { buildPieces, piecesBounds } from '../model3d/build';
 import { ProductObject, RenderCapture, StudioEnvironment, requestRender } from '../model3d/studio';
@@ -78,7 +80,20 @@ function Quotes({ w, d, h }: { w: number; d: number; h: number }) {
   return <primitive object={group} />;
 }
 
-function Orbit({ w, d, h }: { w: number; d: number; h: number }) {
+/** inquadrature fisse, per confrontare il modello con le foto del prodotto (il fronte del mobile guarda verso +z) */
+export const LAB_VIEWS = {
+  '3q': { label: '3/4', dir: [0.55, 0.42, 0.72] },
+  front: { label: 'Fronte', dir: [0, 0.12, 1] },
+  side: { label: 'Lato', dir: [1, 0.12, 0] },
+  top: { label: 'Alto', dir: [0, 1, 0.02] },
+} as const;
+export type LabView = keyof typeof LAB_VIEWS;
+
+/** scheda passata da fuori (la catena foto → modello apre il laboratorio con la scheda da controllare) */
+type External = { spec: ProductModel['spec']; dims: { w: number; d: number; h: number }; title: string; view?: LabView; quotes?: boolean };
+const external = (): External | undefined => (window as unknown as { __cistaLabSpec?: External }).__cistaLabSpec;
+
+function Orbit({ w, d, h, view }: { w: number; d: number; h: number; view: LabView }) {
   const { camera, gl, invalidate } = useThree();
   const ref = useRef<OrbitControls>();
   useEffect(() => {
@@ -107,28 +122,34 @@ function Orbit({ w, d, h }: { w: number; d: number; h: number }) {
     const hf = 2 * Math.atan(Math.tan(vf / 2) * (size.width / size.height));
     const dist = (r / Math.sin(Math.min(vf, hf) / 2)) * 1.05;
     c.target.set(0, (h / 2) * M * 0.9, 0);
-    const dir = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
+    const dir = new THREE.Vector3(...LAB_VIEWS[view].dir).normalize();
     camera.position.copy(c.target).addScaledVector(dir, dist);
     c.minDistance = dist * 0.35;
     c.maxDistance = dist * 3;
     c.maxPolarAngle = Math.PI / 2 - 0.03;
     c.update();
     invalidate();
-  }, [w, d, h, size.width, size.height, camera, invalidate]);
+  }, [w, d, h, view, size.width, size.height, camera, invalidate]);
   return null;
 }
 
 export default function ModelLab() {
+  const ext = useMemo(external, []);
   const [idx, setIdx] = useState(0);
-  const [quotes, setQuotes] = useState(true);
+  const [quotes, setQuotes] = useState(ext?.quotes ?? true);
   const [box, setBox] = useState(false);
+  const [view, setView] = useState<LabView>(ext?.view ?? '3q');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [mix, setMix] = useState(0.5);
   const [render, setRender] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
-  const pm = PRODUCT_MODELS[idx];
-  const p = productById(pm.productId)!;
-  const dims = { w: p.w!, d: p.d!, h: p.h! };
+  const pm: ProductModel = ext ? { productId: 'esterno', spec: ext.spec } : PRODUCT_MODELS[idx];
+  const p = ext ? undefined : productById(pm.productId)!;
+  const title = ext ? ext.title : p!.title;
+  const dims = ext ? ext.dims : { w: p!.w!, d: p!.d!, h: p!.h! };
   const b = piecesBounds(buildPieces(pm.spec, dims));
+  const check = useMemo(() => validateSpec(pm.spec, dims), [pm, dims.w, dims.d, dims.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const mats = [...new Set(Object.values(pm.spec.mats))].map((k) => LOOKS[k].label);
 
   return (
@@ -138,11 +159,11 @@ export default function ModelLab() {
       <p className="lead">
         L’ingombro viene dal sito del negozio e il modello lo rispetta al millimetro. Dentro, ripiani, cassetti e cuscini seguono le foto del prodotto.
       </p>
-      <div className="chips lab-chips" role="tablist" aria-label="Prodotti">
+      <div className="chips lab-chips" role="tablist" aria-label="Prodotti" hidden={!!ext}>
         {PRODUCT_MODELS.map((m, i) => {
           const pp = productById(m.productId)!;
           return (
-            <button key={m.productId} role="tab" aria-selected={i === idx} className={i === idx ? 'chip on' : 'chip'} onClick={() => setIdx(i)} data-testid={`lab-${m.productId}`}>
+            <button key={m.productId} role="tab" aria-selected={i === idx} className={i === idx ? 'chip on' : 'chip'} onClick={() => { setIdx(i); setPhoto(null); }} data-testid={`lab-${m.productId}`}>
               {pp.title.split(' ')[0]}
             </button>
           );
@@ -166,16 +187,45 @@ export default function ModelLab() {
             <planeGeometry args={[40, 40]} />
             <shadowMaterial opacity={0.22} />
           </mesh>
-          <Orbit {...dims} />
+          <Orbit {...dims} view={view} />
           <RenderCapture />
         </Canvas>
-        <div className="lab-tools">
+        {photo && <img className="lab-photo" src={photo} alt="Foto del prodotto" style={{ opacity: mix }} data-testid="lab-photo" />}
+        <div className="seg lab-views" role="group" aria-label="Inquadratura" hidden={!!ext}>
+          {(Object.keys(LAB_VIEWS) as LabView[]).map((k) => (
+            <button key={k} aria-pressed={view === k} onClick={() => setView(k)} data-testid={`lab-view-${k}`}>
+              {LAB_VIEWS[k].label}
+            </button>
+          ))}
+        </div>
+        <div className="lab-tools" hidden={!!ext}>
           <label className="menu-check">
             <input type="checkbox" checked={quotes} onChange={(e) => setQuotes(e.target.checked)} /> Quote
           </label>
           <label className="menu-check">
             <input type="checkbox" checked={box} onChange={(e) => setBox(e.target.checked)} data-testid="lab-box" /> Ingombro dal sito
           </label>
+          <label className="menu-check lab-file">
+            <input
+              type="file"
+              accept="image/*"
+              data-testid="lab-photo-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                setPhoto(URL.createObjectURL(f));
+                setQuotes(false);
+              }}
+            />
+            📷 Confronta con una foto
+          </label>
+          {photo && (
+            <label className="menu-check">
+              Modello
+              <input type="range" min={0} max={1} step={0.05} value={mix} onChange={(e) => setMix(Number(e.target.value))} aria-label="Quanto si vede la foto sopra il modello" />
+              Foto
+            </label>
+          )}
           <button
             className="btn primary small"
             disabled={busy}
@@ -195,9 +245,14 @@ export default function ModelLab() {
         </div>
       </div>
       <section className="lab-card">
-        <h2>{p.title}</h2>
-        <p className="note">
-          {p.retailer} · {p.color} · {eur(p.price)}
+        <h2>{title}</h2>
+        {p && (
+          <p className="note">
+            {p.retailer} · {p.color} · {eur(p.price)}
+          </p>
+        )}
+        <p className={check.errors.length ? 'lab-check bad' : 'lab-check'} data-testid="lab-check">
+          {check.errors.length ? `✗ ${check.errors.join(' · ')}` : `✓ Controllo automatico superato${check.warnings.length ? ` · da guardare: ${check.warnings.join(' · ')}` : ''}`}
         </p>
         <table className="lab-dims">
           <thead>
@@ -210,7 +265,7 @@ export default function ModelLab() {
           </thead>
           <tbody>
             <tr>
-              <th>Sito del negozio</th>
+              <th>{p ? 'Sito del negozio' : 'Scheda prodotto'}</th>
               <td>{fmtCm(dims.w)}</td>
               <td>{fmtCm(dims.d)}</td>
               <td>{fmtCm(dims.h)}</td>
@@ -227,11 +282,13 @@ export default function ModelLab() {
         <p>{pm.spec.source}</p>
         {pm.notes && <p className="note">{pm.notes}</p>}
         <p className="note">Materiali: {mats.join(', ')}.</p>
-        <a className="btn" href={affiliateUrl(p)} target="_blank" rel="noopener sponsored">
-          Vedi su {p.retailer} ↗
-        </a>
+        {p && (
+          <a className="btn" href={affiliateUrl(p)} target="_blank" rel="noopener sponsored">
+            Vedi su {p.retailer} ↗
+          </a>
+        )}
       </section>
-      {render && <RenderDialog src={render} name={p.title} onClose={() => setRender(null)} />}
+      {render && <RenderDialog src={render} name={title} onClose={() => setRender(null)} />}
     </div>
   );
 }

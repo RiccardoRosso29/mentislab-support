@@ -18,49 +18,44 @@ Cosa promettiamo (e cosa no):
 - ✔ Gratis, senza registrazione, il progetto resta nel browser.
 - ✘ Niente «render da sogno» o «AI che arreda per te»: non è il nostro mestiere e non lo diciamo.
 
-## Il segno: la quota
-Il marchio è una **quota**, la linea di misura del disegno tecnico con i due tagli alle estremità, su un quadrato **giallo metro**
-(il colore del metro a nastro). La quota torna in tutta l'interfaccia: misure digitate, distanze che compaiono mentre trascini, motivi
-«ne restano 9,5 cm». File: `public/favicon.svg`, componente `src/brand/Logo.tsx`.
+## Stile «costruisci la tua casa» (da dicembre 2026)
+L'app si usa come un gioco di costruzione: una casa delle bambole sul prato, sotto il cielo, che si arreda con le mani.
+Il gioco rende il processo leggero; i numeri restano veri. **Ispirazione di genere, identità nostra**: nessun elemento,
+icona, colore-firma o interfaccia presi da giochi esistenti.
 
-Uso del marchio:
-- Area di rispetto pari a metà del lato del quadrato; dimensione minima 16 px.
-- Il quadrato resta giallo anche nel tema scuro; la quota è sempre inchiostro.
-- Mai ruotarlo, mai cambiare il giallo, mai metterlo su sfondi gialli o a righe.
+| Token | Chiaro | Scuro | Ruolo |
+|---|---|---|---|
+| `--bg` | #FFFDF7 | navy | Fondo dei fogli. |
+| `--sheet` | #EEF7FF | navy più chiaro | Fondo dell'app (cielo). |
+| `--ink` | #23304A | chiaro | Testo, contorni morbidi. |
+| `--accent` blu cielo | #2F8CFF | — | Scelte attive (segmenti, vista selezionata). |
+| `--brand` giallo metro | #FFC83A | — | Azione principale (Render, Aggiungi), segnalino sopra il mobile selezionato. |
+| `--ok` / `--no` | #2FAE58 / #F0524F | — | **Solo** esito: ci sta / non ci sta; pedana verde o rossa sotto il mobile. |
+| `--grass`, `--sky-1/2` | — | — | Prato e cielo della scena 3D e delle miniature. |
 
-## Colori
-L'idea: la tavola tecnica dell'architetto più il metro snodato giallo. Carta bianca, inchiostro nero, giallo metro.
-
-| Token | Chiaro | Ruolo |
-|---|---|---|
-| `--bg` carta | #FFFFFF | Fondo della pianta e dei fogli. |
-| `--sheet` cemento chiaro | #F4F4F1 | Fondo dell'app e dei riquadri dei disegni. |
-| `--ink` inchiostro | #121416 | Testo, bordi da 1,5 px, muri, barra in basso del telefono, selezione. |
-| `--brand` giallo metro | #FFCD1C | Azioni principali, quote come nastri gialli, mobile selezionato, bordo-metro dei fogli. |
-| `--concrete` | #E4E3DE | Cuscini, mobili generici, piani secondari. |
-| `--est` grigio stima | — | Misure dedotte dal disegno, sempre con «≈». |
-| `--ok` / `--warn` / `--no` | #17804A / ambra / #D23A1F | Solo per l'esito: ci sta / con riserva / non ci sta. |
-
-Regole: il verde, l'ambra e il rosso significano **solo** compatibilità. Niente blu: le azioni sono gialle con bordo
-inchiostro, i link sono inchiostro sottolineato. Angoli a 3 px, niente ombre morbide: i bordi fanno il lavoro.
-Il bordo-metro (`.ruler`, tacche ogni centimetro e ogni 5) apre fogli, barra di selezione e card «Nuovo progetto».
+Forme: pulsanti a pillola che «si schiacciano» (ombra sotto che sparisce alla pressione), angoli 14 px, fogli che salgono con un
+piccolo rimbalzo, dock in basso con icone in bolle colorate (verde Aggiungi, arancio Costruisci, blu Misure, viola Lista).
+Nel 3D: cielo a sfumatura, prato, segnalino giallo che ruota sopra il mobile selezionato, pedana colorata, **Giorno/Sera**
+(di sera si accendono le plafoniere delle stanze).
 
 ## Caratteri
-- **Barlow Condensed** (titoli, etichette, pulsanti, numeri delle quote): ricorda il lettering delle tavole tecniche ed è stretto,
-  quindi le misure stanno sulle linee senza coprire il disegno.
-- **Barlow** (testo): stessa famiglia, leggibile a 14–16 px.
-- Etichette in maiuscolo/minuscolo normale: niente maiuscoletto spaziato.
+- **Fredoka** (titoli, pulsanti, numeri grandi): rotondo e amichevole, da gioco.
+- **Nunito** (testo): leggibile a 14–16 px, stesso spirito morbido.
+
+## Il segno: la quota
+Il marchio resta la **quota** su quadrato **giallo metro** (`public/favicon.svg`, `src/brand/Logo.tsx`).
+Il quadrato resta giallo anche nel tema scuro; mai ruotarlo o cambiarne il giallo.
 
 ## Disegni
-- Miniatura del progetto = la sua pianta (muri pieni, prodotti veri in giallo).
-- Ogni prodotto del catalogo ha il suo prospetto frontale disegnato alle misure del negozio, con larghezza e altezza sul nastro.
-- Icone a tratto 1,8 px disegnate per CiSta, niente emoji.
+- Miniatura del progetto = la sua pianta su prato e cielo.
+- Ogni prodotto del catalogo ha il suo prospetto frontale alle misure del negozio.
+- Le emoji sono ammesse solo come icone di stato brevi (☀️ Giorno, 🌙 Sera, 📷 foto), mai nei testi.
 
 ## Tono di voce
 Parliamo come un amico che fa il geometra: preciso, concreto, mai saccente.
 - **Tu**, frasi brevi, verbo all'inizio dei pulsanti («Disegna la stanza», «Scegli», «Prova nel 3D»).
 - **Il numero prima dell'aggettivo**: «Alto 145 cm: supera di 1 cm il motore del condizionatore» invece di «Troppo alto».
-- **Niente punti esclamativi**, niente «Ops!», niente emoji nell'interfaccia.
+- **Pochi punti esclamativi**, solo per le buone notizie («Il render è pronto!»); niente «Ops!».
 - **Errori con la soluzione**: «Il link del progetto è incompleto. Chiedi a chi te l'ha mandato di copiarlo di nuovo.»
 - **Onestà sui limiti**: «misura da verificare», «prezzo rilevato il 30 nov, può cambiare», «IKEA non ci paga: il link è normale».
 

@@ -170,6 +170,9 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-lock]');
     await m.click('[data-testid=m-3d]');
     await m.waitForTimeout(1500);
+    await m.click('[data-testid=m-night]');
+    check('Telefono: «Sera» accende le luci della casa', /Sera/.test(await m.locator('[data-testid=m-night]').innerText()));
+    await m.click('[data-testid=m-night]');
     await m.click('[data-testid=m-render]');
     const pill = await m.waitForSelector('[data-testid=render-pill]', { timeout: 8000 }).then(() => true, () => false);
     check('Telefono: il render parte in background (pastiglia con avanzamento)', pill);
@@ -193,6 +196,12 @@ const check = (name, ok, detail = '') => {
     await lab.click('[data-testid=lab-ikea-it-80275887]');
     const md = await lab.locator('[data-testid=lab-model-dims]').innerText();
     check('Laboratorio: il KALLAX del modello misura 77 × 39 × 147', /77\s+39\s+147/.test(md.replace(/\s+/g, ' ')), md.replace(/\s+/g, ' '));
+    check('Laboratorio: il controllo automatico della scheda è superato', /Controllo automatico superato/.test(await lab.locator('[data-testid=lab-check]').innerText()));
+    await lab.click('[data-testid=lab-view-front]');
+    // confronto con una foto: un'immagine qualsiasi sopra il modello, con la trasparenza regolabile
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await lab.setInputFiles('[data-testid=lab-photo-input]', { name: 'foto.png', mimeType: 'image/png', buffer: png });
+    check('Laboratorio: «Confronta con una foto» mette la foto sopra il modello', await lab.locator('[data-testid=lab-photo]').isVisible());
     await lab.close();
     check('Nessun errore JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {

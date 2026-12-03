@@ -229,6 +229,7 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
   const [versions, setVersions] = useState(false);
   const is3d = view === '3d';
   const low = useStore((s) => s.lowWalls);
+  const night = useStore((s) => s.daytime) === 'night';
   // sul telefono il 3D parte con le pareti basse: si vede dentro la stanza come in una casa delle bambole
   useEffect(() => {
     if (!useStore.getState().lowWalls) set({ lowWalls: true });
@@ -299,6 +300,9 @@ export default function MobileEditor({ readOnlyHint }: { readOnlyHint?: boolean 
               ))}
               <button aria-pressed={!low} onClick={() => set({ lowWalls: !low })} title="Pareti alte o basse">
                 Pareti
+              </button>
+              <button aria-pressed={night} onClick={() => set({ daytime: night ? 'day' : 'night' })} title="Giorno o sera: la sera si accendono le luci" data-testid="m-night">
+                {night ? '🌙 Sera' : '☀️ Giorno'}
               </button>
             </div>
           )}

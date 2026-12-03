@@ -66,6 +66,7 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
   const view = useStore((s) => s.view);
   const cam = useStore((s) => s.cam);
   const low = useStore((s) => s.lowWalls);
+  const night = useStore((s) => s.daytime) === 'night';
   const zones = useStore((s) => s.showZones);
   const panel = useStore((s) => s.panel);
   const sel = useStore((s) => s.sel);
@@ -174,6 +175,9 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
               </label>
               <label className="menu-check">
                 <input type="checkbox" checked={low} onChange={() => set({ lowWalls: !low })} /> Pareti basse nel 3D
+              </label>
+              <label className="menu-check">
+                <input type="checkbox" checked={night} onChange={() => set({ daytime: night ? 'day' : 'night' })} /> Sera (luci accese)
               </label>
               {project.background && (
                 <label className="menu-check">

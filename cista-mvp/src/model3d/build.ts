@@ -1,4 +1,4 @@
-import type { BedFrame, Bookcase, CubeShelf, Desk, DrawerChest, MaterialKey, ModelSpec, Sofa } from './spec';
+import type { BedFrame, Bookcase, CubeShelf, Custom, Desk, DrawerChest, MaterialKey, ModelSpec, Sofa } from './spec';
 
 /**
  * Pezzo del modello, in cm, coordinate locali del mobile:
@@ -313,6 +313,35 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
   return out;
 }
 
+/** pezzi liberi: l'insieme viene scalato e centrato per avere ESATTAMENTE l'ingombro del prodotto */
+function custom(s: Custom, m: Dims, mats: Record<'body' | 'front' | 'detail', MaterialKey>): Piece[] {
+  const raw: Piece[] = s.parts
+    .filter((q) => q.w > 0 && q.d > 0 && q.h > 0)
+    .map((q) => ({
+      x: q.x,
+      y: q.y,
+      z: q.z,
+      w: q.w,
+      d: q.d,
+      h: q.h,
+      mat: mats[q.role] ?? mats.body,
+      shape: q.shape,
+      ...(q.shape === 'rbox' ? { r: q.r ?? 1 } : q.shape === 'taper' ? { taper: q.r ?? 0.6 } : {}),
+    }));
+  if (!raw.length) return [box(0, 0, 0, m.w, m.d, m.h, mats.body)];
+  const b = piecesBounds(raw);
+  const sx = m.w / b.w;
+  const sy = m.d / b.d;
+  const sz = m.h / b.h;
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  return raw.map((q) => {
+    const out: Piece = { ...q, x: (q.x - cx) * sx, y: (q.y - cy) * sy, z: (q.z - b.z0) * sz, w: q.w * sx, d: q.d * sy, h: q.h * sz };
+    if (out.shape === 'rbox') out.r = Math.max(0.1, Math.min(out.r ?? 1, out.w / 2 - 0.01, out.d / 2 - 0.01, out.h / 2 - 0.01));
+    return out;
+  });
+}
+
 export function buildPieces(spec: ModelSpec, m: Dims): Piece[] {
   const body = spec.mats.body;
   const front = spec.mats.front ?? body;
@@ -330,6 +359,8 @@ export function buildPieces(spec: ModelSpec, m: Dims): Piece[] {
       return desk(spec, m, body, front, detail);
     case 'bed-frame':
       return bedFrame(spec, m, body, front);
+    case 'custom':
+      return custom(spec, m, { body, front, detail });
   }
 }
 

@@ -63,17 +63,18 @@ function lockTexture() {
 
 /** pedana sotto il mobile selezionato: gialla se si può spostare, grigia col lucchetto se è bloccato */
 /** cielo: cupola con sfumatura dall'azzurro all'orizzonte chiaro (solo vista; il render usa il suo cielo) */
-function SkyDome({ center }: { center: THREE.Vector3 }) {
-  const { scene } = useThree();
+function SkyDome({ center, night }: { center: THREE.Vector3; night: boolean }) {
+  const { scene, invalidate } = useThree();
   // il render fotorealistico usa un cielo vero solo per la casa (non per il laboratorio prodotti)
   useEffect(() => {
-    scene.userData.sky = true;
-  }, [scene]);
+    scene.userData.sky = night ? 'night' : 'day';
+    invalidate();
+  }, [scene, night, invalidate]);
   const geo = useMemo(() => {
     const g = new THREE.SphereGeometry(80, 32, 16);
     const col = new Float32Array(g.attributes.position.count * 3);
-    const top = new THREE.Color('#6fc0ff');
-    const hor = new THREE.Color('#e9f6ff');
+    const top = new THREE.Color(night ? '#0d1532' : '#6fc0ff');
+    const hor = new THREE.Color(night ? '#3a4a7a' : '#e9f6ff');
     const c = new THREE.Color();
     for (let i = 0; i < g.attributes.position.count; i++) {
       const y = Math.max(0, g.attributes.position.getY(i) / 80);
@@ -82,11 +83,88 @@ function SkyDome({ center }: { center: THREE.Vector3 }) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
-  }, []);
+  }, [night]);
   return (
     <mesh geometry={geo} position={[center.x, 0, center.z]} userData={{ overlay: true }} renderOrder={-1}>
       <meshBasicMaterial vertexColors side={THREE.BackSide} depthWrite={false} toneMapped={false} />
     </mesh>
+  );
+}
+
+/**
+ * Soffitto di ogni stanza, all'altezza vera del progetto.
+ * È una superficie che guarda in basso: da dentro casa si vede, dall'alto (vista «casa delle bambole») è trasparente.
+ * Camminando fa ombra, così la luce del giorno entra solo dalle finestre.
+ */
+/** allarga il poligono di `d` cm su ogni lato (spigoli a mitra): il soffitto entra nei muri e non lascia fessure */
+function grow(poly: { x: number; y: number }[], d: number) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a2 += p.x * q.y - q.x * p.y;
+  }
+  const s = a2 > 0 ? 1 : -1; // normale verso l'esterno a seconda del verso del poligono
+  const nrm = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+    const l = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    return { x: (s * (q.y - p.y)) / l, y: (-s * (q.x - p.x)) / l };
+  };
+  return poly.map((p, i) => {
+    const n1 = nrm(poly[(i + poly.length - 1) % poly.length], p);
+    const n2 = nrm(p, poly[(i + 1) % poly.length]);
+    const m = { x: n1.x + n2.x, y: n1.y + n2.y };
+    const dot = Math.max(0.35, (m.x * n1.x + m.y * n1.y) / (Math.hypot(m.x, m.y) || 1));
+    const ml = Math.hypot(m.x, m.y) || 1;
+    return { x: p.x + (m.x / ml) * (d / dot), y: p.y + (m.y / ml) * (d / dot) };
+  });
+}
+
+function Ceilings({ p, walk }: { p: Project; walk: boolean }) {
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fbfaf7', roughness: 0.95, side: THREE.FrontSide }), []);
+  return (
+    <group>
+      {p.rooms.map((r) => {
+        const poly = roomPolygon(p, r);
+        if (poly.length < 3) return null;
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(grow(poly, 6).map((q) => new THREE.Vector2(q.x * M, q.y * M))));
+        return <mesh key={r.id} geometry={geo} material={mat} rotation={[Math.PI / 2, 0, 0]} position={[0, (p.ceiling - 0.5) * M, 0]} castShadow={walk} receiveShadow userData={{ ceiling: true }} />;
+      })}
+    </group>
+  );
+}
+
+/**
+ * Una plafoniera al centro di ogni stanza (Ø 36 cm, a filo soffitto).
+ * La sera è accesa: luce calda 3000 K che illumina la stanza (anche nel render fotorealistico, dove la plafoniera stessa emette luce).
+ */
+function Lamps({ p, on, high }: { p: Project; on: boolean; high: boolean }) {
+  const shade = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }), []);
+  const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff7ea', emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 0, roughness: 0.6 }), []);
+  glow.emissiveIntensity = on ? 6 : 0;
+  return (
+    <group>
+      {p.rooms.map((r) => {
+        const poly = roomPolygon(p, r);
+        if (poly.length < 3) return null;
+        const c = labelPoint(poly);
+        const y = p.ceiling * M;
+        return (
+          <group key={r.id} position={[c.x * M, 0, c.y * M]}>
+            {high && (
+              <>
+                <mesh position={[0, y - 0.015, 0]} material={shade}>
+                  <cylinderGeometry args={[0.18, 0.18, 0.03, 32]} />
+                </mesh>
+                <mesh position={[0, y - 0.045, 0]} material={glow}>
+                  <sphereGeometry args={[0.175, 32, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+                </mesh>
+              </>
+            )}
+            {on && <pointLight position={[0, Math.min(y - 0.25, 2.4), 0]} intensity={7} distance={9} decay={2} color="#ffd6a0" userData={{ lamp: true }} />}
+          </group>
+        );
+      })}
+    </group>
   );
 }
 
@@ -630,6 +708,7 @@ export default function View3D() {
   // camminando dentro casa le pareti sono sempre intere: si vede la stanza come dal vero
   const low = useStore((s) => s.lowWalls) && cam !== 'walk';
   const lift = useStore((s) => s.lift);
+  const night = useStore((s) => s.daytime) === 'night';
   const bad = useMemo(() => (sel?.kind === 'item' ? collisions(project) : new Set<string>()), [project, sel]);
   const { center, span } = useMemo(() => {
     const xs = project.nodes.map((n) => n.x);
@@ -642,13 +721,15 @@ export default function View3D() {
   return (
     <div className="three" data-testid="view3d">
       <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.05, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
-        <color attach="background" args={['#bfe5ff']} />
-        <SkyDome center={center} />
-        <StudioEnvironment intensity={0.35} />
+        <color attach="background" args={[night ? '#16203d' : '#bfe5ff']} />
+        <SkyDome center={center} night={night} />
+        <StudioEnvironment intensity={night ? 0.06 : 0.35} />
         <RenderCapture />
-        <hemisphereLight args={['#dff1ff', '#8fbf73', 0.8]} />
-        <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={1.9} color="#fff4e0" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
-        <ambientLight intensity={0.25} />
+        <hemisphereLight args={night ? ['#3a4a7a', '#1c2a1c', 0.18] : ['#dff1ff', '#8fbf73', 0.8]} />
+        <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={night ? 0.22 : 1.9} color={night ? '#9fb4ff' : '#fff4e0'} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
+        <ambientLight intensity={night ? 0.04 : 0.25} />
+        {!low && <Ceilings p={project} walk={cam === 'walk'} />}
+        <Lamps p={project} on={night} high={!low} />
         <Floors p={project} />
         <Walls p={project} low={low} />
         {project.fixtures.map((f) => (

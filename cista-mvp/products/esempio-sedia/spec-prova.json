@@ -1,0 +1,15 @@
+{
+ "family": "custom",
+ "parts": [
+  { "name": "gamba anteriore sinistra", "shape": "taper", "x": -19, "y": 19, "z": 0, "w": 3.2, "d": 3.2, "h": 44, "r": 0.7, "role": "detail" },
+  { "name": "gamba anteriore destra", "shape": "taper", "x": 19, "y": 19, "z": 0, "w": 3.2, "d": 3.2, "h": 44, "r": 0.7, "role": "detail" },
+  { "name": "gamba posteriore sinistra", "shape": "taper", "x": -19, "y": -19, "z": 0, "w": 3.2, "d": 3.2, "h": 44, "r": 0.7, "role": "detail" },
+  { "name": "gamba posteriore destra", "shape": "taper", "x": 19, "y": -19, "z": 0, "w": 3.2, "d": 3.2, "h": 44, "r": 0.7, "role": "detail" },
+  { "name": "seduta imbottita", "shape": "cushion", "x": 0, "y": 0.5, "z": 44, "w": 42, "d": 41, "h": 5, "role": "front" },
+  { "name": "montante sinistro schienale", "shape": "box", "x": -19, "y": -19.5, "z": 44, "w": 3, "d": 3, "h": 41, "role": "detail" },
+  { "name": "montante destro schienale", "shape": "box", "x": 19, "y": -19.5, "z": 44, "w": 3, "d": 3, "h": 41, "role": "detail" },
+  { "name": "schienale", "shape": "rbox", "x": 0, "y": -19.5, "z": 62, "w": 42, "d": 3, "h": 24, "r": 1.2, "role": "body" }
+ ],
+ "mats": { "body": "rovere-chiaro", "front": "tessuto-beige", "detail": "rovere-chiaro" },
+ "source": "Esempio scritto a mano per provare la catena: sedia 43 × 44 × 86 con seduta imbottita."
+}

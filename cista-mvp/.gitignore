@@ -6,3 +6,5 @@ dist-artifact
 data/imported/*.json
 data/cache
 dist-artifact-src
+products/*/confronto-*.png
+products/*/resoconto.json

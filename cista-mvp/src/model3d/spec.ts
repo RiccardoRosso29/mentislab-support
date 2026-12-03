@@ -4,25 +4,27 @@
 // la scheda descrive solo come è fatto dentro quell'ingombro (vani, ripiani, cassetti, cuscini, gambe, materiali).
 // Così le misure restano affidabili anche quando l'estetica è un'approssimazione.
 
-export type MaterialKey =
-  | 'laminato-bianco'
-  | 'mordente-bianco'
-  | 'rovere-chiaro'
-  | 'rovere-sonoma'
-  | 'noce'
-  | 'marrone-nero'
-  | 'tessuto-grigio-scuro'
-  | 'tessuto-grigio-chiaro'
-  | 'tessuto-beige'
-  | 'tessuto-verde'
-  | 'similpelle-bianca'
-  | 'metallo-bianco'
-  | 'metallo-nero'
-  | 'metallo-cromo'
-  | 'plastica-nera'
-  | 'materasso'
-  | 'biancheria'
-  | 'fessura';
+export const MATERIAL_KEYS = [
+  'laminato-bianco',
+  'mordente-bianco',
+  'rovere-chiaro',
+  'rovere-sonoma',
+  'noce',
+  'marrone-nero',
+  'tessuto-grigio-scuro',
+  'tessuto-grigio-chiaro',
+  'tessuto-beige',
+  'tessuto-verde',
+  'similpelle-bianca',
+  'metallo-bianco',
+  'metallo-nero',
+  'metallo-cromo',
+  'plastica-nera',
+  'materasso',
+  'biancheria',
+  'fessura',
+] as const;
+export type MaterialKey = (typeof MATERIAL_KEYS)[number];
 
 export type CubeShelf = {
   family: 'cube-shelf';
@@ -114,7 +116,28 @@ export type BedFrame = {
   showMattress?: boolean;
 };
 
-export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame) & {
+/**
+ * Mobile «a pezzi liberi», per i prodotti che non rientrano in una famiglia (sedie, lampade, tavolini, carrelli…).
+ * I pezzi sono in cm nelle coordinate del prodotto: x lungo la larghezza (centro 0), y verso il fronte (centro 0),
+ * z da terra (base del pezzo). Al montaggio l'insieme viene riportato ESATTAMENTE all'ingombro del prodotto.
+ */
+export type CustomPart = {
+  /** cosa rappresenta (es. «gamba anteriore sinistra»): serve a chi controlla */
+  name: string;
+  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion';
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  /** raggio di smusso (rbox) o rapporto raggio alto/basso (taper) */
+  r?: number;
+  role: 'body' | 'front' | 'detail';
+};
+export type Custom = { family: 'custom'; parts: CustomPart[] };
+
+export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame | Custom) & {
   /** materiali: corpo, frontali/cuscini, gambe/dettagli */
   mats: { body: MaterialKey; front?: MaterialKey; detail?: MaterialKey };
   /** cosa è certo e cosa è stimato, detto all'utente */

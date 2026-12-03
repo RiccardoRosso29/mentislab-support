@@ -95,4 +95,15 @@ export const PRODUCT_MODELS: ProductModel[] = [
   },
 ];
 
+/**
+ * Modelli prodotti dalla catena «foto → modello» (scripts/photo2model.ts): un file JSON per prodotto in src/data/models.
+ * Passano lo stesso controllo automatico dei modelli scritti a mano e, se c'è già un modello per quel prodotto, lo sostituiscono.
+ */
+const generated = Object.values(import.meta.glob<{ default: ProductModel }>('./models/*.json', { eager: true })).map((m) => m.default);
+for (const g of generated) {
+  const i = PRODUCT_MODELS.findIndex((m) => m.productId === g.productId);
+  if (i >= 0) PRODUCT_MODELS[i] = g;
+  else PRODUCT_MODELS.push(g);
+}
+
 export const modelFor = (productId?: string) => (productId ? PRODUCT_MODELS.find((m) => m.productId === productId) : undefined);
