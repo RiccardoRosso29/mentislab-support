@@ -1,6 +1,6 @@
 import type { Opening, Project, Room } from '../model/types';
 import { emptyProject, ensureNode, nearestWall } from '../model/project';
-import { uid } from '../model/geometry';
+import { insetPolygon, polygonArea, uid } from '../model/geometry';
 
 type R = { name: string; x0: number; y0: number; x1: number; y1: number; floor: Room['floor'] };
 type O = { kind: Opening['kind']; x: number; y: number; width: number; sill?: number; height?: number; side?: 1 | -1 };
@@ -68,6 +68,52 @@ export function buildFromRects(name: string, rects: R[], openings: O[]): Project
       side: o.side ?? 1,
     });
   }
+  return p;
+}
+
+export type RoomShape = 'rect' | 'L' | 'niche';
+
+/**
+ * Una stanza sola dalle misure interne, rettangolare, a L (manca un angolo) o con una nicchia (rientranza su un lato).
+ * W × D è l'ingombro interno da muro a muro; cw × cd è l'angolo mancante (L) o la nicchia.
+ */
+export function buildShapeRoom(name: string, floor: Room['floor'], shape: RoomShape, W: number, D: number, cw = 0, cd = 0): Project {
+  const T = 24;
+  let poly: { x: number; y: number }[];
+  if (shape === 'L' && cw > 0 && cd > 0 && cw < W && cd < D) {
+    poly = [{ x: 0, y: 0 }, { x: W - cw, y: 0 }, { x: W - cw, y: cd }, { x: W, y: cd }, { x: W, y: D }, { x: 0, y: D }];
+  } else if (shape === 'niche' && cw > 0 && cd > 0 && cw < W) {
+    const x1 = Math.round((W - cw) / 2);
+    poly = [{ x: 0, y: 0 }, { x: x1, y: 0 }, { x: x1, y: -cd }, { x: x1 + cw, y: -cd }, { x: x1 + cw, y: 0 }, { x: W, y: 0 }, { x: W, y: D }, { x: 0, y: D }];
+  } else poly = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: D }, { x: 0, y: D }];
+  // asse dei muri: mezzo spessore più in fuori del filo interno
+  if (polygonArea(poly) < 0) poly.reverse();
+  const axis = insetPolygon(poly, poly.map(() => -T / 2)).map((q) => ({ x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }));
+  const minX = Math.min(...axis.map((q) => q.x));
+  const minY = Math.min(...axis.map((q) => q.y));
+  let p = emptyProject(name);
+  const ids: string[] = [];
+  for (const q of axis) {
+    const r = ensureNode(p, { x: q.x - minX, y: q.y - minY });
+    p = r.p;
+    ids.push(r.id);
+  }
+  for (let i = 0; i < ids.length; i++) p.walls.push({ id: uid('w'), a: ids[i], b: ids[(i + 1) % ids.length], thickness: T, height: 260, kind: 'ext' });
+  p.rooms = [{ id: uid('r'), name, floor, nodeIds: ids }];
+  // porta in basso a sinistra, finestra sul lato opposto (sul tratto più lungo libero)
+  const ox = -minX;
+  const oy = -minY;
+  const add = (kind: Opening['kind'], x: number, y: number, width: number) => {
+    const nw = nearestWall(p, { x: x + ox, y: y + oy });
+    if (!nw) return;
+    const win = kind === 'window';
+    p.openings.push({ id: uid('o'), wallId: nw.g.wall.id, kind, offset: nw.s, width, height: win ? 140 : 210, sill: win ? 90 : 0, hinge: 'end', side: 1 });
+  };
+  add('door', Math.min(60, W / 2), D + T / 2, 80);
+  const topY = shape === 'niche' ? -cd : 0;
+  const topX = shape === 'L' ? (W - cw) / 2 : shape === 'niche' ? W / 2 : W / 2;
+  const topW = shape === 'L' ? W - cw : shape === 'niche' ? cw : W;
+  add('window', topX, topY - T / 2, Math.max(60, Math.min(120, topW - 40)));
   return p;
 }
 

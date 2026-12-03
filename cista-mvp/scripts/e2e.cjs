@@ -303,6 +303,87 @@ const check = (name, ok, detail = '') => {
     await lab.setInputFiles('[data-testid=lab-photo-input]', { name: 'foto.png', mimeType: 'image/png', buffer: png });
     check('Laboratorio: «Confronta con una foto» mette la foto sopra il modello', await lab.locator('[data-testid=lab-photo]').isVisible());
     await lab.close();
+    // 12. spazio d'uso, budget e condivisione della lista, stanza a L, planimetria → 3D
+    const n = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    n.setDefaultTimeout(10000);
+    n.on('pageerror', (e) => errors.push(e.message));
+    await n.goto(BASE + '#app');
+    await n.evaluate(() => localStorage.clear());
+    await n.goto(BASE + '#demo');
+    await n.waitForSelector('[data-testid=m-usage]');
+    await n.click('[data-testid=m-usage]');
+    const uRows = await n.locator('[data-testid=usage-row]').count();
+    check('Telefono: «Ci sta davvero?» elenca ciò che non si usa bene', uRows >= 1, `${uRows} avvisi`);
+    await n.locator('[data-testid=usage-row]').first().click();
+    check('Telefono: toccando l’avviso si seleziona il mobile e la barra spiega quanto manca', /Mancano \d+ cm/.test(await n.locator('[data-testid=m-item-issue]').innerText()));
+    await n.click('[data-testid=m-tab-list]');
+    await n.fill('[data-testid=list-budget-total]', '3000');
+    await n.press('[data-testid=list-budget-total]', 'Enter');
+    await n.locator('[data-testid=list-item]').filter({ hasText: 'generico' }).first().locator('[data-testid=list-edit]').click();
+    await n.fill('[data-testid=list-price]', '500');
+    await n.press('[data-testid=list-price]', 'Enter');
+    await n.fill('[data-testid=list-note]', 'aspetto i saldi');
+    await n.press('[data-testid=list-note]', 'Enter');
+    await n.waitForTimeout(200);
+    const left = await n.locator('[data-testid=list-budget-left]').innerText();
+    check('Lista: budget e prezzo scritto a mano → quanto resta', /2500/.test(left.replace(/\D/g, '')), left);
+    check('Lista: il mobile con prezzo scritto a mano è tra quelli da comprare', (await n.locator('[data-testid=list-row-own]').count()) === 1);
+    await n.evaluate(() => {
+      delete Navigator.prototype.share;
+      window.__copied = '';
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => (window.__copied = t) } });
+    });
+    await n.click('[data-testid=list-share]');
+    await n.waitForTimeout(400);
+    const shared = await n.evaluate(() => window.__copied);
+    const v = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    v.on('pageerror', (e) => errors.push(e.message));
+    await v.goto(shared);
+    await v.waitForSelector('[data-testid=list-shared]');
+    check('Lista condivisa: si apre in sola lettura con budget e note', /aspetto i saldi/.test(await v.locator('body').innerText()) && (await v.locator('[data-testid=list-buy-bought]').count()) === 0);
+    check('Lista condivisa: non finisce tra i progetti di chi la apre', (await v.evaluate(() => localStorage.getItem('cista:project'))) === null);
+    await v.close();
+    // stanza a L
+    await n.goto(BASE + '#app');
+    await n.evaluate(() => localStorage.clear());
+    await n.reload();
+    await n.click('[data-testid=m-new]');
+    await n.click('[data-testid=start-shape-L]');
+    await n.fill('#start-w', '500');
+    await n.fill('#start-d', '420');
+    await n.click('[data-testid=start-room]');
+    await n.waitForTimeout(800);
+    const lp = await n.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
+    check('Telefono: stanza a L già pronta (6 muri)', lp?.walls.length === 6, `${lp?.walls.length} muri`);
+    // planimetria disegnata al volo: casa 600 × 400 px con un tramezzo e una porta
+    const planPng = await n.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 760;
+      c.height = 560;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, 760, 560);
+      x.fillStyle = '#222';
+      for (const [a, b, w, h] of [[80, 80, 600, 15], [80, 465, 600, 15], [80, 80, 15, 400], [665, 80, 15, 400], [378, 95, 5, 220], [378, 360, 5, 105], [95, 270, 283, 5]]) x.fillRect(a, b, w, h);
+      x.font = 'bold 14px sans-serif';
+      x.fillText('SOGGIORNO', 450, 250);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await n.click('[data-testid=m-build]');
+    await n.click('[data-testid=m-plan-import]');
+    await n.setInputFiles('[data-testid=plan-file]', { name: 'pianta.png', mimeType: 'image/png', buffer: Buffer.from(planPng, "base64") });
+    await n.waitForSelector('[data-testid=plan-found]', { timeout: 15000 });
+    const found = await n.locator('[data-testid=plan-found]').innerText();
+    check('Planimetria: muri, stanze e porta riconosciuti nel browser', /3 stanze/.test(found) && /[1-9]\d* aperture/.test(found), found);
+    await n.fill('[data-testid=plan-width]', '12');
+    await n.click('[data-testid=plan-create]');
+    await n.waitForTimeout(1200);
+    const pp = await n.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
+    const pxs = pp.nodes.map((q) => q.x);
+    const wid = Math.max(...pxs) - Math.min(...pxs) + 30;
+    check('Planimetria: il modello 3D è in scala con la larghezza scritta', pp.rooms.length === 3 && Math.abs(wid - 1200) < 25 && (await n.locator('[data-testid=view3d] canvas').count()) === 1, `${Math.round(wid)} cm`);
+    await n.close();
+
     check('Nessun errore JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     check('Esecuzione', false, e.message);

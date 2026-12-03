@@ -9,6 +9,7 @@ import { defOf } from '../model/furniture';
 import { track } from '../model/analytics';
 import { dimsText } from '../editor/ProductPanel';
 import type { Item, Product } from '../model/types';
+import { encodeProject } from '../model/share';
 
 type Buy = 'todo' | 'bought' | 'have';
 const BUY: [Buy, string][] = [
@@ -18,9 +19,22 @@ const BUY: [Buy, string][] = [
 ];
 const buyOf = (it: Item): Buy => it.buy ?? 'todo';
 
-export default function ListPage({ embedded, onShow }: { embedded?: boolean; onShow?: (itemId: string) => void } = {}) {
+export default function ListPage({ embedded, onShow, shared }: { embedded?: boolean; onShow?: (itemId: string) => void; shared?: boolean } = {}) {
   const project = useStore((s) => s.project);
   const apply = useStore((s) => s.apply);
+  const [editing, setEditing] = useState('');
+  const setInfo = (ids: string[], patch: Partial<Pick<Item, 'price' | 'url' | 'note'>>) => {
+    apply((p) => mapItems(p, new Set(ids), (it) => clean({ ...it, ...patch })));
+  };
+  const setBudget = (room: string | null, n: number | undefined) =>
+    apply((p) => {
+      const b = { ...p.budget, rooms: { ...p.budget?.rooms } };
+      if (room) {
+        if (n) b.rooms[room] = n;
+        else delete b.rooms[room];
+      } else b.total = n || undefined;
+      return { ...p, budget: b };
+    });
   const [filter, setFilter] = useState<Buy | 'all'>('all');
   const setBuy = (ids: string[], b: Buy) => {
     apply((p) => mapItems(p, new Set(ids), (it) => ({ ...it, buy: b === 'todo' ? undefined : b })));
@@ -31,18 +45,21 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
   const multi = levelsOf(project).length > 1;
   // riepilogo di tutti i mobili del modello, stanza per stanza (e piano per piano)
   type Line = { it: Item; qty: number; name: string; p?: Product; ids: string[] };
-  const groups: { key: string; room: string; level?: string; lines: Map<string, Line>; n: number; active: boolean }[] = [];
+  const groups: { key: string; rid?: string; room: string; level?: string; lines: Map<string, Line>; n: number; active: boolean; spent: number; todo: number }[] = [];
   const count: Record<Buy, number> = { todo: 0, bought: 0, have: 0 };
   for (const { level, data, active } of allLevels(project)) {
     const q = active ? project : { ...project, ...data };
     const byRoom = new Map<string, (typeof groups)[number]>();
-    for (const r of q.rooms) byRoom.set(r.id, { key: `${level.id}:${r.id}`, room: r.name, level: multi ? level.name : undefined, lines: new Map(), n: 0, active });
-    const none = { key: `${level.id}:-`, room: 'Fuori dalle stanze', level: multi ? level.name : undefined, lines: new Map<string, Line>(), n: 0, active };
+    for (const r of q.rooms) byRoom.set(r.id, { key: `${level.id}:${r.id}`, rid: r.id, room: r.name, level: multi ? level.name : undefined, lines: new Map(), n: 0, active, spent: 0, todo: 0 });
+    const none = { key: `${level.id}:-`, rid: undefined as string | undefined, room: 'Fuori dalle stanze', level: multi ? level.name : undefined, lines: new Map<string, Line>(), n: 0, active, spent: 0, todo: 0 };
     for (const it of data.items) {
       const g = byRoom.get(roomAt(q, it)?.id ?? '') ?? none;
       const p = it.productId ? productById(it.productId) : undefined;
       const name = it.label ?? defOf(it.type).label;
-      const k = [it.type, name, Math.round(it.w), Math.round(it.d), Math.round(it.h), p?.id ?? '', it.chosen ? 1 : 0, buyOf(it)].join('|');
+      const k = [it.type, name, Math.round(it.w), Math.round(it.d), Math.round(it.h), p?.id ?? '', it.chosen ? 1 : 0, buyOf(it), it.price ?? '', it.url ?? '', it.note ?? ''].join('|');
+      const c = unitPrice(it, p);
+      if (c != null && it.buy === 'bought') g.spent += c;
+      if (c != null && !it.buy) g.todo += c;
       const l = g.lines.get(k) ?? { it, qty: 0, name, p, ids: [] };
       l.qty++;
       l.ids.push(it.id);
@@ -62,8 +79,26 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
   let spent = 0;
   let nBought = 0;
   // tutti i piani della casa: ogni mobile con la stanza del suo piano
+  // mobili senza prodotto del catalogo ma con prezzo o link scritti a mano
+  const own = new Map<string, { it: Item; qty: number; rooms: Set<string>; label: string }>();
   for (const { level, data, active } of allLevels(project)) for (const it of data.items) {
-    if (!it.chosen || !it.productId || it.buy === 'have') continue;
+    if (it.buy === 'have') continue;
+    if (!(it.chosen && it.productId && productById(it.productId))) {
+      if (it.price == null && !it.url) continue;
+      if (it.buy === 'bought') {
+        spent += it.price ?? 0;
+        nBought++;
+        continue;
+      }
+      const q = active ? project : { ...project, ...data };
+      const label = it.label ?? defOf(it.type).label;
+      const k = [label, it.price ?? '', it.url ?? '', it.note ?? ''].join('|');
+      const r = own.get(k) ?? { it, qty: 0, rooms: new Set<string>(), label };
+      r.qty++;
+      r.rooms.add((roomAt(q, it)?.name ?? 'Senza stanza') + (multi ? ` (${level.name})` : ''));
+      own.set(k, r);
+      continue;
+    }
     const p = productById(it.productId);
     if (!p) continue;
     if (it.buy === 'bought') {
@@ -80,8 +115,30 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
   }
   const list = [...rows.values()];
   const units = (r: (typeof list)[number]) => (r.p.pack ? Math.ceil(r.qty / r.p.pack) : r.qty);
-  const total = list.reduce((a, r) => a + (r.p.price ?? 0) * units(r), 0);
-  const missing = list.filter((r) => r.p.price == null).length;
+  const ownList = [...own.values()];
+  const total = list.reduce((a, r) => a + (r.p.price ?? 0) * units(r), 0) + ownList.reduce((a, r) => a + (r.it.price ?? 0) * r.qty, 0);
+  const budget = project.budget?.total;
+  const [link, setLink] = useState('');
+  const share = async () => {
+    const url = `${location.href.split('#')[0]}#lista-${await encodeProject(project)}`;
+    track('list_shared', { items: nItems });
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Lista · ${project.name}`, text: 'La lista dei mobili della casa, fatta con CiSta!', url });
+        return;
+      }
+    } catch {
+      /* condivisione annullata: mostro il link */
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied('Link copiato: chi lo apre vede la lista, senza poterla modificare.');
+      setTimeout(() => setCopied(''), 4000);
+    } catch {
+      setLink(url);
+    }
+  };
+  const missing = list.filter((r) => r.p.price == null).length + ownList.filter((r) => r.it.price == null).length;
   const stores = [...new Set(list.map((r) => r.p.retailer))].map((st) => ({
     st,
     n: list.filter((r) => r.p.retailer === st).length,
@@ -96,6 +153,7 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
       '',
       'Da comprare:',
       ...list.map((r) => `- ${r.label} (${[...r.rooms].join(', ')}): ${r.p.retailer} ${r.p.title}, ${dimsText(r.p)}, ${r.qty > 1 ? `${r.qty} pz, ` : ''}${eur(r.p.price != null ? r.p.price * units(r) : null)} — ${r.p.url}`),
+      ...ownList.map((r) => `- ${r.label} (${[...r.rooms].join(', ')}): ${r.it.note ? `${r.it.note}, ` : ''}${r.qty > 1 ? `${r.qty} pz, ` : ''}${eur(r.it.price != null ? r.it.price * r.qty : null)}${r.it.url ? ` — ${r.it.url}` : ''}`),
       `Ancora da spendere: ${total > 0 ? eur(total) : 'da verificare'}${missing ? ` (${missing} senza prezzo)` : ''}`,
       'Fatta con CiSta!: mobili che ci stanno, al centimetro.',
     ].join('\n');
@@ -113,7 +171,16 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
       <div style={{ display: 'grid', gap: 8 }}>
         {!embedded && <span className="eyebrow">{project.name}</span>}
         <h1>Lista</h1>
-        <p className="lead">Tutti i mobili della casa stanza per stanza. Segna cosa hai già acquistato e cosa c’è già in casa: sotto restano solo i prodotti da comprare, con negozio e prezzo.</p>
+        <p className="lead">
+          {shared
+            ? 'Lista condivisa: tutti i mobili della casa stanza per stanza, con quello che resta da comprare.'
+            : 'Tutti i mobili della casa stanza per stanza. Segna cosa hai già acquistato e cosa c’è già in casa: sotto restano solo i prodotti da comprare, con negozio e prezzo.'}
+        </p>
+        {shared && (
+          <p className="l-shared" data-testid="list-shared">
+            Sola lettura: è una copia della lista di chi te l’ha mandata. Per modificarla serve il progetto.
+          </p>
+        )}
       </div>
       {nItems === 0 ? (
         <EmptyState scene="list" title="Non ci sono ancora mobili">
@@ -140,6 +207,28 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
             </div>
           </div>
 
+          <div className="l-budget" data-testid="list-budget">
+            <div className="l-budget-top">
+              <h2 className="l-h">Budget</h2>
+              {shared ? (
+                <b>{budget ? eur(budget) : 'non indicato'}</b>
+              ) : (
+                <MoneyInput value={budget} onCommit={(n) => setBudget(null, n)} label="Budget della casa" testId="list-budget-total" placeholder="es. 5000" />
+              )}
+            </div>
+            <BudgetBar spent={spent} todo={total} budget={budget} />
+            <p className="note">
+              Speso <b>{eur(Math.round(spent))}</b> · da spendere <b>{total > 0 ? eur(Math.round(total)) : '—'}</b>
+              {budget ? (
+                <>
+                  {' '}
+                  · {budget - spent - total >= 0 ? 'restano' : 'sfori di'} <b data-testid="list-budget-left">{eur(Math.abs(Math.round(budget - spent - total)))}</b>
+                </>
+              ) : null}
+              {missing > 0 && `. ${missing} ${missing > 1 ? 'voci' : 'voce'} senza prezzo`}
+            </p>
+          </div>
+
           <div className="l-head">
             <h2 className="l-h">Tutti i mobili</h2>
             <div className="m-chips l-filter" role="group" aria-label="Mostra">
@@ -161,6 +250,19 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
                     {g.n} {g.n === 1 ? 'mobile' : 'mobili'}
                   </span>
                 </header>
+                {g.rid && (shared ? project.budget?.rooms?.[g.rid] || g.spent + g.todo > 0 : true) && (
+                  <div className="l-room-budget">
+                    {shared ? (
+                      <span className="note">Budget {project.budget?.rooms?.[g.rid] ? eur(project.budget.rooms[g.rid]) : '—'}</span>
+                    ) : (
+                      <MoneyInput value={project.budget?.rooms?.[g.rid]} onCommit={(n) => setBudget(g.rid!, n)} label={`Budget ${g.room}`} small testId="list-budget-room" placeholder="budget" />
+                    )}
+                    <BudgetBar spent={g.spent} todo={g.todo} budget={project.budget?.rooms?.[g.rid]} />
+                    <span className="note">
+                      {g.spent + g.todo > 0 ? `${eur(Math.round(g.spent + g.todo))} in tutto` : 'nessun prezzo'}
+                    </span>
+                  </div>
+                )}
                 <ul>
                   {g.view.map((l) => (
                     <li key={l.it.id} className={`l-item is-${buyOf(l.it)}`} data-testid="list-item">
@@ -177,6 +279,17 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
                           {l.name}
                         </b>
                         )}
+                        {(l.it.note || l.it.url || (l.it.price != null && !(l.p && l.it.chosen))) && (
+                          <span className="l-own">
+                            {l.it.price != null && !(l.p && l.it.chosen) && <b>{eur(l.it.price)}</b>}
+                            {l.it.note && <i>{l.it.note}</i>}
+                            {l.it.url && (
+                              <a href={safeUrl(l.it.url)} target="_blank" rel="noopener noreferrer">
+                                {hostOf(l.it.url)} ↗
+                              </a>
+                            )}
+                          </span>
+                        )}
                         <span className="note">
                           {cm(l.it)} ·{' '}
                           {l.p ? (
@@ -190,6 +303,12 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
                           )}
                         </span>
                       </div>
+                      {shared ? (
+                        <span className={`l-state is-${buyOf(l.it)}`}>
+                          <BuyIcon b={buyOf(l.it)} /> {BUY.find(([b]) => b === buyOf(l.it))![1]}
+                        </span>
+                      ) : (
+                      <div className="l-side">
                       <div className="l-buy" role="radiogroup" aria-label={`Stato di ${l.name}`}>
                         {BUY.map(([b, t]) => (
                           <button
@@ -206,6 +325,34 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
                           </button>
                         ))}
                       </div>
+                      <button className="l-edit" aria-expanded={editing === l.ids[0]} onClick={() => setEditing(editing === l.ids[0] ? '' : l.ids[0])} data-testid="list-edit">
+                        {l.it.note || l.it.url || l.it.price != null ? 'Modifica' : l.p && l.it.chosen ? '+ nota' : '+ prezzo, link, nota'}
+                      </button>
+                      </div>
+                      )}
+                      {editing === l.ids[0] && !shared && (
+                        <div className="l-form" data-testid="list-form">
+                          {!(l.p && l.it.chosen) && (
+                            <label className="field">
+                              Prezzo a pezzo (€)
+                              <MoneyInput value={l.it.price} onCommit={(n) => setInfo(l.ids, { price: n })} label="Prezzo" testId="list-price" placeholder="es. 249" bare />
+                            </label>
+                          )}
+                          {!(l.p && l.it.chosen) && (
+                            <label className="field">
+                              Link al negozio
+                              <TextInput value={l.it.url} onCommit={(t) => setInfo(l.ids, { url: t })} testId="list-url" placeholder="https://…" type="url" />
+                            </label>
+                          )}
+                          <label className="field wide">
+                            Nota
+                            <TextInput value={l.it.note} onCommit={(t) => setInfo(l.ids, { note: t })} testId="list-note" placeholder="es. aspetto i saldi, consegna 12/01" />
+                          </label>
+                          <button className="btn small" onClick={() => setEditing('')}>
+                            Fatto
+                          </button>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -214,7 +361,7 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
           </div>
 
           <h2 className="l-h">Da comprare</h2>
-          {list.length === 0 ? (
+          {list.length + ownList.length === 0 ? (
             <p className="note">
               {nBought > 0
                 ? 'Hai già preso tutto quello che avevi scelto.'
@@ -265,6 +412,31 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
                       </td>
                     </tr>
                   ))}
+                  {ownList.map((r, i) => (
+                    <tr key={`own-${i}`} data-testid="list-row-own">
+                      <td>{[...r.rooms].join(', ')}</td>
+                      <td>{r.label}</td>
+                      <td>
+                        <span className="retailer">{r.it.url ? hostOf(r.it.url) : 'Scelto da te'}</span>
+                        {r.it.note && (
+                          <>
+                            <br />
+                            {r.it.note}
+                          </>
+                        )}
+                      </td>
+                      <td>{cm(r.it)}</td>
+                      <td className="num">{r.qty}</td>
+                      <td className="num">{eur(r.it.price != null ? r.it.price * r.qty : null)}</td>
+                      <td>
+                        {r.it.url && (
+                          <a className="btn small" href={safeUrl(r.it.url)} target="_blank" rel="noopener noreferrer">
+                            Apri ↗
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -298,13 +470,24 @@ export default function ListPage({ embedded, onShow }: { embedded?: boolean; onS
             </p>
           )}
           <div className="row">
+            {!shared && (
+              <button className="btn primary" onClick={share} data-testid="list-share">
+                Condividi la lista
+              </button>
+            )}
             <button className="btn" onClick={copy}>
-              Copia la lista
+              Copia come testo
             </button>
             <span className="note" role="status">
               {copied}
             </span>
           </div>
+          {link && (
+            <label className="field">
+              Copia questo link e mandalo a chi vive con te
+              <input readOnly value={link} onFocus={(e) => e.target.select()} data-testid="list-link" />
+            </label>
+          )}
         </>
       )}
       <p className="disclosure">
@@ -339,5 +522,86 @@ function BuyIcon({ b }: { b: Buy }) {
         </>
       )}
     </svg>
+  );
+}
+
+/** prezzo a pezzo: quello scritto a mano, altrimenti quello del prodotto scelto */
+function unitPrice(it: Item, p?: Product): number | undefined {
+  if (it.chosen && p?.price != null) return p.price / (p.pack ?? 1);
+  return it.price;
+}
+
+/** toglie i campi vuoti, così due mobili uguali restano sulla stessa riga */
+function clean(it: Item): Item {
+  const out = { ...it };
+  if (out.price == null || !Number.isFinite(out.price)) delete out.price;
+  if (!out.url) delete out.url;
+  if (!out.note) delete out.note;
+  return out;
+}
+
+/** solo link web: niente javascript: o altro */
+export function safeUrl(u: string) {
+  const t = u.trim();
+  const withProto = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  try {
+    const url = new URL(withProto);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '#';
+  } catch {
+    return '#';
+  }
+}
+const hostOf = (u: string) => {
+  try {
+    return new URL(safeUrl(u)).hostname.replace(/^www\./, '') || 'link';
+  } catch {
+    return 'link';
+  }
+};
+
+/** barra del budget: speso (pieno), da spendere (tratteggiato), oltre il budget in rosso */
+function BudgetBar({ spent, todo, budget }: { spent: number; todo: number; budget?: number }) {
+  const max = Math.max(budget ?? 0, spent + todo, 1);
+  const over = budget != null && spent + todo > budget;
+  return (
+    <div className={`l-bar${over ? ' over' : ''}`} role="img" aria-label={`Speso ${eur(Math.round(spent))}, da spendere ${eur(Math.round(todo))}${budget ? ` su ${eur(budget)}` : ''}`}>
+      <span className="l-bar-spent" style={{ width: `${(spent / max) * 100}%` }} />
+      <span className="l-bar-todo" style={{ width: `${(todo / max) * 100}%` }} />
+      {budget != null && budget < max && <span className="l-bar-limit" style={{ left: `${(budget / max) * 100}%` }} />}
+    </div>
+  );
+}
+
+/** campo in euro: si salva quando lo lasci (o con Invio) */
+function MoneyInput({ value, onCommit, label, testId, placeholder, small, bare }: { value?: number; onCommit: (n: number | undefined) => void; label: string; testId?: string; placeholder?: string; small?: boolean; bare?: boolean }) {
+  const [t, setT] = useState(value != null ? String(value) : '');
+  useEffect(() => setT(value != null ? String(value) : ''), [value]);
+  const commit = () => {
+    const n = parseFloat(t.replace(/€|\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    const v = t.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <span className={`l-money${small ? ' small' : ''}${bare ? ' bare' : ''}`}>
+      <span aria-hidden="true">€</span>
+      <input inputMode="decimal" aria-label={label} value={t} placeholder={placeholder} onChange={(e) => setT(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} data-testid={testId} />
+    </span>
+  );
+}
+
+function TextInput({ value, onCommit, testId, placeholder, type = 'text' }: { value?: string; onCommit: (t: string) => void; testId?: string; placeholder?: string; type?: string }) {
+  const [t, setT] = useState(value ?? '');
+  useEffect(() => setT(value ?? ''), [value]);
+  return (
+    <input
+      type={type}
+      value={t}
+      maxLength={300}
+      placeholder={placeholder}
+      onChange={(e) => setT(e.target.value)}
+      onBlur={() => t.trim() !== (value ?? '') && onCommit(t.trim())}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      data-testid={testId}
+    />
   );
 }

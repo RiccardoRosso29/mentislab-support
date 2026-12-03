@@ -93,6 +93,12 @@ export type Item = {
   chosen?: boolean;
   /** stato nella lista: già acquistato, oppure già presente in casa (da non comprare). Assente = da comprare */
   buy?: 'bought' | 'have';
+  /** prezzo indicativo a pezzo, scritto a mano (mobili senza un prodotto del catalogo) */
+  price?: number;
+  /** link al negozio scelto a mano */
+  url?: string;
+  /** nota libera nella lista: «aspetto i saldi», «consegna 12/01» */
+  note?: string;
   /** mobile a cui è agganciato (la TV sul mobile TV, la sedia al tavolo): lo segue quando si sposta */
   on?: string;
   /** misure del modello originale, per tornare indietro dopo «prova nel 3D» */
@@ -153,6 +159,8 @@ export type Project = {
   rooms: Room[];
   dims: Dimension[];
   background?: Background;
+  /** budget della casa e delle singole stanze (id della stanza → euro) */
+  budget?: { total?: number; rooms?: Record<string, number> };
   /**
    * piani della casa. Il piano attivo vive nei campi qui sopra (nodes, walls, items…);
    * gli altri piani tengono i loro dati in `data`. Senza `levels` la casa ha un solo piano.

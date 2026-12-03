@@ -10,6 +10,7 @@ import { addWall, changeWallLength, ensureNode, moveNode, roomArea, roomPolygon,
 import { defOf, newItem, zonesOf, type Part } from '../model/furniture';
 import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, dragTo } from '../model/edit';
 import { track } from '../model/analytics';
+import { usageIssues } from '../model/usage';
 
 type ViewT = { s: number; tx: number; ty: number };
 type Drag =
@@ -406,6 +407,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
 
   // ---------- dati derivati ----------
   const bad = useMemo(() => collisions(project), [project]);
+  const issues = useMemo(() => usageIssues(project), [project]);
   const selItem = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
   const clr = useMemo(() => (selItem ? clearances(project, selItem) : []), [project, selItem]);
   const fs = (px: number) => px / t.s;
@@ -482,6 +484,27 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
           {[...project.items].sort((a, b) => layer(a) - layer(b)).map((it) => (
             <ItemShape key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} bad={bad.has(it.id)} showZone={showZones || (sel?.kind === 'item' && sel.id === it.id)} fs={fs} />
           ))}
+          {/* spazio d'uso che manca: la zona occupata (ante, sedia, lato del letto, passaggio) in rosso tratteggiato */}
+          {issues.map((i) =>
+            i.zone ? (
+              <rect
+                key={i.id}
+                data-testid="usage-zone"
+                x={-i.zone.w / 2}
+                y={-i.zone.d / 2}
+                width={i.zone.w}
+                height={i.zone.d}
+                transform={`translate(${i.zone.cx} ${i.zone.cy}) rotate(${i.zone.rot})`}
+                fill={i.level === 'no' ? 'var(--no)' : 'var(--warn)'}
+                fillOpacity={0.14}
+                stroke={i.level === 'no' ? 'var(--no)' : 'var(--warn)'}
+                strokeDasharray="5 3"
+                strokeWidth={1.2}
+                vectorEffect="non-scaling-stroke"
+                pointerEvents="none"
+              />
+            ) : null,
+          )}
           {lift && <SnapTargets p={project} ids={lift.snapTo} />}
           <Walls p={project} sel={sel} fs={fs} tool={tool} />
           <RoomLabels p={project} fs={fs} />

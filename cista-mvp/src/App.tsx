@@ -45,6 +45,10 @@ export default function App() {
         st.load(emptyProject('La mia casa'));
         setStart(true);
       }
+    } else if (r.startsWith('lista-')) {
+      decodeProject(r.slice('lista-'.length))
+        .then((p) => st.load({ ...p, id: `view-${p.id}` }))
+        .catch(() => alertLater('Il link della lista non è valido o è incompleto.'));
     } else if (r.startsWith('progetto-')) {
       decodeProject(r.slice('progetto-'.length))
         .then((p) => st.load({ ...p, id: `shared-${p.id}` }))
@@ -61,7 +65,7 @@ export default function App() {
     ['lista', 'Lista'],
     ['come-funziona', 'Come funziona'],
   ];
-  const current = isEditor ? (r === 'demo' ? 'demo' : 'editor') : r;
+  const current = isEditor ? (r === 'demo' ? 'demo' : 'editor') : r.startsWith('lista-') ? 'lista' : r;
 
   // sul telefono: app a tutto schermo, con i progetti come schermata iniziale
   if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;
@@ -91,6 +95,7 @@ export default function App() {
         <div className="page">
           {r === 'home' && <Home />}
           {r === 'lista' && <ListPage />}
+          {r.startsWith('lista-') && (project.id.startsWith('view-') ? <ListPage shared /> : <p className="page-in">Apro la lista…</p>)}
           {r === 'come-funziona' && <HowItWorks />}
           {r === 'come-guadagniamo' && <HowWeEarn />}
           {r === 'privacy' && <Privacy />}
@@ -102,7 +107,7 @@ export default function App() {
             </Suspense>
           )}
           {seo && <SeoPage page={seo} />}
-          {!['home', 'lista', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
+          {!r.startsWith('lista-') && !['home', 'lista', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
             <div className="page-in narrow">
               <h1>Pagina non trovata</h1>
               <p>

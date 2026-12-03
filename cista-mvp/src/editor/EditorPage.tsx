@@ -10,6 +10,7 @@ import { exportPng, exportSvg } from './exportPlan';
 import { encodeProject } from '../model/share';
 import ProDialog from './ProDialog';
 import { HelpDialog, PhoneNote, SaveStatus, VersionsDialog } from './EditorChrome';
+import UsageList, { issueSummary, useIssues } from './UsageList';
 
 const View3D = lazy(() => import('./View3D'));
 
@@ -77,6 +78,7 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
   const [pro, setPro] = useState(false);
   const [help, setHelp] = useState(false);
   const [versions, setVersions] = useState(false);
+  const issues = useIssues();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -198,6 +200,14 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
           <button className="btn small" onClick={redo} disabled={!future.length} title="Ripeti (Ctrl+Maiusc+Z)" aria-label="Ripeti">
             ↷
           </button>
+          <details className="menu" data-testid="usage-menu">
+            <summary className={`btn small u-btn ${issues.length ? (issues.some((i) => i.level === 'no') ? 'no' : 'warn') : 'ok'}`}>
+              {issues.length ? `⚠ ${issueSummary(issues)}` : 'Spazi d’uso ✓'}
+            </summary>
+            <div className="menu-list u-pop" onClick={(e) => (e.target as HTMLElement).closest('.u-row') && e.currentTarget.closest('details')?.removeAttribute('open')}>
+              <UsageList issues={issues} />
+            </div>
+          </details>
           <span className="grow" />
           <SaveStatus readOnly={!!readOnlyHint} onVersions={() => setVersions(true)} />
           <button className="btn small" onClick={share}>

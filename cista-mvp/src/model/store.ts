@@ -162,6 +162,8 @@ let firstEdit = true;
 useStore.subscribe((s, prev) => {
   if (s.project === prev.project) return;
   if (s.project.id === 'demo-trilocale') return;
+  // la lista condivisa da un altro si guarda e basta: non entra tra i tuoi progetti
+  if (s.project.id.startsWith('view-')) return;
   // un progetto ancora vuoto non si salva: alla prossima visita si riparte dalla scelta iniziale
   if (!s.project.walls.length && !s.project.items.length) return;
   if (firstEdit) {

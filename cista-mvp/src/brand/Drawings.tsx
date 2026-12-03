@@ -131,7 +131,7 @@ export function Elevation({ product, className }: { product: Product; className?
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
   | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
-  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house';
+  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
@@ -150,6 +150,12 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       <>
         <path d="M3 8v8M21 8v8M3 12h18" />
         <path d="M7 9.5 3.5 12 7 14.5M17 9.5l3.5 2.5-3.5 2.5" />
+      </>
+    ),
+    alert: (
+      <>
+        <path d="M12 4 21 19.5H3z" />
+        <path d="M12 10v4.5M12 17v.5" />
       </>
     ),
     house: (

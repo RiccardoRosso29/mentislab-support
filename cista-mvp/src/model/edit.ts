@@ -146,7 +146,7 @@ export function clearances(p: Project, it: Item): Clearance[] {
 const SEATS = new Set(['chair', 'office-chair', 'stool']);
 const TABLES = new Set(['desk', 'dining-table']);
 /** coppie che si sovrappongono per natura: sedia sotto il tavolo, TV sul mobile, tappeto sotto tutto */
-function companions(a: Item, b: Item | undefined) {
+export function companions(a: Item, b: Item | undefined) {
   if (!b) return false;
   if (a.on === b.id || b.on === a.id) return true;
   if (a.type === 'rug' || b.type === 'rug') return true;

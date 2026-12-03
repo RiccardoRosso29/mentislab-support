@@ -4,6 +4,7 @@ import Plan2D from '../editor/Plan2D';
 import Inspector from '../editor/Inspector';
 import ProductPanel from '../editor/ProductPanel';
 import StartDialog from '../editor/StartDialog';
+import PlanImport from '../editor/PlanImport';
 import { SaveStatus, VersionsDialog } from '../editor/EditorChrome';
 import { addItemFree, collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { CATALOG_LABEL, defOf, FURNITURE, newItem } from '../model/furniture';
@@ -14,6 +15,7 @@ import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
 import ListPage from '../pages/ListPage';
+import UsageList, { issueSummary, useIssues } from '../editor/UsageList';
 import { autoHost, isOnTop } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
@@ -29,7 +31,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
+type SheetId = 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
 
 /** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
 function MoveHint({ locked, item }: { locked: boolean; item?: Item }) {
@@ -813,7 +815,10 @@ const BUILD: [Tool, string, string][] = [
   ['outlet', 'Presa', 'Tocca vicino al muro'],
   ['measure', 'Metro', 'Due tocchi per una quota'],
 ];
-const TOOL_HINT = Object.fromEntries(BUILD.map(([t, l, h]) => [t, `${l}: ${h.toLowerCase()}`])) as Record<string, string>;
+const TOOL_HINT = {
+  ...Object.fromEntries(BUILD.map(([t, l, h]) => [t, `${l}: ${h.toLowerCase()}`])),
+  calibrate: 'Scala: tocca due punti della planimetria di cui conosci la distanza',
+} as Record<string, string>;
 
 export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { readOnlyHint?: boolean; pane?: 'model' | 'list' }) {
   const project = useStore((s) => s.project);
@@ -825,6 +830,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   const future = useStore((s) => s.future);
   const { set, undo, redo, apply, select, setTool } = useStore.getState();
   const [sheet, setSheet] = useState<SheetId>(null);
+  const [planImport, setPlanImport] = useState(false);
   // «Casa» (pianta o 3D) oppure «Lista»: due schede dello stesso progetto, con la barra in basso sempre presente
   const [pane, setPane] = useState(pane0);
   const toModel = (then?: SheetId) => {
@@ -833,9 +839,10 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   };
   const [start, setStart] = useState(pane0 === 'model' && !project.walls.length && !project.items.length && !readOnlyHint);
   // il tasto «indietro» del telefono chiude il foglio aperto (o torna dalla Lista alla casa) invece di uscire dal progetto
-  const layer = !!sheet || start || (pane === 'list' && pane0 === 'model');
+  const layer = !!sheet || start || planImport || (pane === 'list' && pane0 === 'model');
   useBackLayer(layer, () => {
-    if (sheet) setSheet(null);
+    if (planImport) setPlanImport(false);
+    else if (sheet) setSheet(null);
     else if (start) setStart(false);
     else setPane('model');
   });
@@ -850,6 +857,8 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   const item = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
   const room = sel?.kind === 'room' ? project.rooms.find((r) => r.id === sel.id) : undefined;
   const overlap = item ? collisions(project).has(item.id) : false;
+  const issues = useIssues();
+  const itemIssue = item ? issues.find((i) => i.itemId === item.id) : undefined;
   const real = item ? modelFor(item.productId) : undefined;
   const prod = item?.productId ? allProducts().find((p) => p.id === item.productId) : undefined;
 
@@ -939,6 +948,12 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
             )}
           </div>
         )}
+        {issues.length > 0 && !sel && tool === 'select' && (
+          <button className={`m-usage ${issues.some((i) => i.level === 'no') ? 'no' : 'warn'}`} onClick={() => setSheet('usage')} data-testid="m-usage">
+            <Icon name="alert" />
+            {issueSummary(issues)}
+          </button>
+        )}
         {is3d && cam !== 'walk' && !sel && <GestureHint />}
         {tool !== 'select' && (
           <div className="m-toolbar" role="status">
@@ -964,7 +979,13 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                 </span>
               )}
               {item && <MoveHint locked={!!item.fixed} item={item} />}
-              {overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>}
+              {itemIssue ? (
+                <button className={`m-warn m-warn-btn ${itemIssue.level}`} onClick={() => setSheet('usage')} data-testid="m-item-issue">
+                  {itemIssue.text}
+                </button>
+              ) : (
+                overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>
+              )}
             </div>
             {!item && !room && (
               <div className="m-actions">
@@ -1081,6 +1102,11 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         </button>
       </nav>
 
+      {sheet === 'usage' && (
+        <Sheet title="Ci sta davvero?" onClose={() => setSheet(null)} testId="m-sheet-usage">
+          <UsageList issues={issues} onPick={() => setSheet(null)} />
+        </Sheet>
+      )}
       {sheet === 'add' && (
         <Sheet title="Aggiungi" onClose={() => setSheet(null)} testId="m-sheet-add">
           <AddSheet onDone={() => setSheet(null)} />
@@ -1101,6 +1127,33 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           >
             Nuova stanza con le misure
           </button>
+          <button
+            className="btn m-wide"
+            onClick={() => {
+              setSheet(null);
+              setPlanImport(true);
+            }}
+            data-testid="m-plan-import"
+          >
+            Dalla planimetria al 3D
+          </button>
+          {project.background && (
+            <div className="m-row2">
+              <button className="btn" onClick={() => apply((p) => (p.background ? { ...p, background: { ...p.background, visible: !p.background.visible } } : p), false)}>
+                {project.background.visible ? 'Nascondi la planimetria' : 'Mostra la planimetria'}
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  set({ view: '2d' });
+                  setTool('calibrate');
+                  setSheet(null);
+                }}
+              >
+                Rifai la scala
+              </button>
+            </div>
+          )}
           <div className="m-grid m-types">
             {BUILD.map(([t, l, h]) => (
               <button
@@ -1156,6 +1209,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           <ProductPanel onChosen={() => setSheet(null)} />
         </Sheet>
       )}
+      {planImport && <PlanImport onClose={() => setPlanImport(false)} />}
       {start && (
         <StartDialog
           onClose={() => {

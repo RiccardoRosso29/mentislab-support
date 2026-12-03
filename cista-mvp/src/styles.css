@@ -818,3 +818,75 @@ img.m-elev { object-fit: cover; }
 .m-next { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 18px; background: var(--panel); box-shadow: var(--sh-2); }
 .m-next span { flex: 1; display: grid; gap: 2px; font-size: 13.5px; color: var(--muted); line-height: 1.35; }
 .m-next b { font: 700 16px var(--f-tech); color: var(--ink); letter-spacing: -.01em; }
+
+/* «Ci sta davvero?»: spazio d'uso e passaggi */
+.m-usage { position: absolute; top: 58px; left: 10px; z-index: 5; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: var(--panel); color: var(--ink); font: 600 13.5px var(--f-body); box-shadow: var(--sh-2); cursor: pointer; }
+.m-usage svg { width: 18px; height: 18px; color: var(--no); }
+.m-usage.warn svg { color: var(--warn); }
+.m-warn-btn { display: block; width: 100%; padding: 4px 0 0; border: 0; background: none; text-align: left; font: 600 13px/1.35 var(--f-body); cursor: pointer; }
+.m-warn-btn.warn { color: var(--warn-ink, var(--warn)); }
+.u-list { display: grid; gap: 12px; }
+.u-list h5 { margin: 6px 0 4px; font: 700 13px var(--f-tech); color: var(--muted); }
+.u-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.u-row { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: start; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); text-align: left; font: 14px/1.4 var(--f-body); cursor: pointer; }
+.u-row:hover { border-color: var(--ink); }
+.u-row b { display: block; font-size: 12px; text-transform: none; color: var(--no); }
+.u-row.warn b { color: var(--warn-ink, var(--warn)); }
+.u-dot { width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: var(--no); }
+.u-row.warn .u-dot { background: var(--warn); }
+.u-ok { margin: 0; padding: 12px; border-radius: 12px; background: var(--brand-soft); font-size: 14px; }
+.u-pop { width: min(420px, 80vw); max-height: 60vh; overflow: auto; padding: 12px; }
+.u-btn.no { border-color: var(--no); color: var(--no); }
+.u-btn.warn { border-color: var(--warn); }
+
+/* lista: budget, prezzi e note scritti a mano */
+.l-budget { display: grid; gap: 8px; padding: 16px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--panel); }
+.l-budget-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.l-budget-top .l-h { margin: 0; }
+.l-budget .note b { color: var(--ink); }
+.l-bar { position: relative; display: flex; height: 12px; border-radius: 6px; background: var(--sheet); overflow: hidden; }
+.l-bar-spent { background: var(--ink); }
+.l-bar-todo { background: repeating-linear-gradient(135deg, var(--brand) 0 6px, var(--brand-soft) 6px 9px); }
+.l-bar.over .l-bar-todo { background: repeating-linear-gradient(135deg, var(--no) 0 6px, var(--no-soft) 6px 9px); }
+.l-bar-limit { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--no); }
+.l-money { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); font-weight: 700; }
+.l-money input { width: 8ch; min-height: 38px; border: 0; background: transparent; font: inherit; color: var(--ink); outline: none; padding: 0; }
+.l-money:focus-within { border-color: var(--ink); }
+.l-money.small { padding: 0 8px; border-radius: 8px; font-size: 13px; }
+.l-money.small input { width: 7ch; min-height: 30px; }
+.l-money.bare { display: flex; }
+.l-money.bare input { width: 100%; }
+.l-room-budget { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.l-room-budget .l-bar { height: 8px; }
+.l-own { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.l-own i { color: var(--muted); }
+.l-own a { color: var(--brand-strong); font-weight: 600; }
+.l-side { display: grid; gap: 4px; justify-items: end; }
+.l-edit { border: 0; background: none; padding: 2px 0; color: var(--brand-strong); font: 600 12.5px var(--f-body); cursor: pointer; }
+.l-form { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: end; padding: 10px; border-radius: 12px; background: var(--sheet); }
+.l-form .field.wide { grid-column: 1 / -1; }
+.l-form input { width: 100%; }
+.l-form .btn { justify-self: start; }
+.l-state { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.l-state.is-bought { color: var(--ok); }
+@media (max-width: 520px) { .l-form { grid-template-columns: 1fr; } }
+.l-shared { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--brand-soft); font-size: 14px; max-width: 70ch; }
+
+/* dalla planimetria al 3D */
+.pi { position: relative; }
+.pi-pick { display: grid; gap: 12px; justify-items: start; max-width: 60ch; }
+.modal.pi:has(.pi-view) { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
+.pi h3, .pi-close { grid-column: 1 / -1; }
+.pi-close { justify-self: start; }
+.pi-view { min-width: 0; border-radius: 12px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.pi-view svg { display: block; width: 100%; height: auto; max-height: 62vh; }
+.pi-side { display: grid; gap: 10px; align-content: start; }
+.pi-found { margin: 0; font-size: 17px; }
+.pi-key { display: inline-block; width: 14px; height: 6px; margin: 0 2px 1px 6px; border-radius: 2px; vertical-align: middle; }
+.pi-key.ext { background: var(--ink); }
+.pi-key.int { background: var(--brand-strong); }
+.pi-key.door { background: var(--ok); }
+.pi-key.win { background: #3a8fd6; }
+@media (max-width: 720px) { .modal.pi:has(.pi-view) { grid-template-columns: 1fr; } }
+.start-shapes { display: flex; width: 100%; }
+.start-shapes button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 0 6px; font-size: 13px; }
