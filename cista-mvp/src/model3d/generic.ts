@@ -61,28 +61,43 @@ function stool(it: Item): CustomPart[] {
 function officeChair(it: Item): CustomPart[] {
   const { w, d, h } = it;
   const seatZ = Math.min(48, h * 0.42);
-  const backZ = seatZ + 10;
-  const ex = w / 2 - 2.5;
-  const ey = d / 2 - 2.5;
-  return [
-    // base a croce con le ruote, colonna a gas, seduta imbottita, schienale e braccioli
-    ...[-1, 1].flatMap((s) => [
-      { name: 'ruota', shape: 'cyl', x: s * ex, y: 0, z: 0, w: 5, d: 5, h: 4, role: 'detail' } as CustomPart,
-      { name: 'ruota', shape: 'cyl', x: 0, y: s * ey, z: 0, w: 5, d: 5, h: 4, role: 'detail' } as CustomPart,
-    ]),
-    { name: 'razza x', shape: 'rbox', r: 1, x: 0, y: 0, z: 4, w: w, d: 4, h: 3, role: 'detail' },
-    { name: 'razza y', shape: 'rbox', r: 1, x: 0, y: 0, z: 4, w: 4, d: d, h: 3, role: 'detail' },
-    { name: 'mozzo', shape: 'cyl', x: 0, y: 0, z: 3, w: 10, d: 10, h: 6, role: 'detail' },
-    { name: 'colonna', shape: 'cyl', x: 0, y: 0, z: 9, w: 5, d: 5, h: seatZ - 12, role: 'body' },
-    { name: 'scocca seduta', shape: 'rbox', r: 1, x: 0, y: 2, z: seatZ - 3, w: w * 0.72, d: d * 0.7, h: 3, role: 'detail' },
-    { name: 'seduta', shape: 'cushion', x: 0, y: 2, z: seatZ, w: w * 0.76, d: d * 0.74, h: 7, role: 'front' },
-    { name: 'supporto schienale', shape: 'rbox', r: 1, x: 0, y: -d * 0.33, z: seatZ - 2, w: 6, d: 3, h: backZ - seatZ + 6, role: 'detail' },
-    { name: 'schienale', shape: 'cushion', x: 0, y: -d * 0.33, z: backZ, w: w * 0.7, d: 7, h: h - backZ, role: 'front' },
-    ...[-1, 1].flatMap((s) => [
-      { name: 'braccio', shape: 'rbox', r: 1, x: s * w * 0.36, y: 2, z: seatZ - 1, w: 3, d: 4, h: 21, role: 'detail' } as CustomPart,
-      { name: 'appoggio braccio', shape: 'rbox', r: 1.2, x: s * w * 0.36, y: 3, z: seatZ + 20, w: 5.5, d: d * 0.38, h: 3, role: 'detail' } as CustomPart,
-    ]),
-  ];
+  const spoke = (k: number) => ((k * 72 + 36) * Math.PI) / 180; // 5 razze, una verso il fronte
+  const backY = -d / 2 + 2.5;
+  const backZ = seatZ + 12;
+  const P: CustomPart[] = [];
+  // base a stella: 5 razze dal mozzo alle ruote doppie; la base occupa tutta la pianta
+  for (let k = 0; k < 5; k++) {
+    const rx = Math.sin(spoke(k)) * (w / 2 - 2);
+    const ry = -Math.cos(spoke(k)) * (d / 2 - 2.5);
+    const L = Math.hypot(rx, ry);
+    const yaw = (Math.atan2(rx, -ry) * 180) / Math.PI;
+    P.push({ name: 'razza', shape: 'rbox', r: 1.2, x: rx / 2, y: ry / 2, z: 5, w: 4, d: L - 1, h: 3, role: 'detail', yaw });
+    P.push({ name: 'ruota', shape: 'cyl', axis: 'x', x: rx, y: ry, z: 0, w: 4, d: 5, h: 5, role: 'detail', mat: 'plastica-nera' });
+    P.push({ name: 'forcella', shape: 'cyl', x: rx, y: ry, z: 4.6, w: 2.4, d: 2.4, h: 1.6, role: 'detail' });
+  }
+  P.push(
+    { name: 'mozzo', shape: 'taper', r: 0.7, x: 0, y: 0, z: 4, w: 9, d: 9, h: 6, role: 'detail' },
+    { name: 'pistone a gas', shape: 'cyl', x: 0, y: 0, z: 10, w: 5, d: 5, h: 12, role: 'detail' },
+    { name: 'colonna', shape: 'cyl', x: 0, y: 0, z: 22, w: 3.6, d: 3.6, h: seatZ - 27, role: 'body' },
+    { name: 'meccanismo', shape: 'rbox', r: 1, x: 0, y: 1, z: seatZ - 6, w: Math.min(24, w * 0.4), d: Math.min(22, d * 0.4), h: 3.5, role: 'detail' },
+    { name: 'scocca seduta', shape: 'rbox', r: 1.5, x: 0, y: 2, z: seatZ - 3, w: w * 0.74, d: d * 0.72, h: 3, role: 'detail' },
+    { name: 'seduta', shape: 'cushion', x: 0, y: 2.5, z: seatZ - 0.5, w: w * 0.76, d: d * 0.74, h: 8, role: 'front' },
+    // stelo a L che porta lo schienale, poi lo schienale sagomato: supporto lombare più spesso
+    { name: 'stelo schienale', shape: 'rbox', r: 1, x: 0, y: backY + 1, z: seatZ - 4, w: 6, d: 3, h: backZ - seatZ + 10, role: 'detail' },
+    { name: 'scocca schienale', shape: 'rbox', r: 3, x: 0, y: backY - 0.5, z: backZ, w: w * 0.66, d: 2.5, h: h - backZ - 0.5, role: 'detail', tilt: 8 },
+    { name: 'schienale', shape: 'cushion', x: 0, y: backY + 2.5, z: backZ + 1, w: w * 0.62, d: 5, h: h - backZ - 3, role: 'front', tilt: 8 },
+    { name: 'lombare', shape: 'cushion', x: 0, y: backY + 6, z: backZ + 4, w: w * 0.5, d: 3, h: Math.min(14, (h - backZ) * 0.3), role: 'front', tilt: 8 },
+  );
+  // braccioli a T con il poggiabraccio morbido
+  for (const sx of [-1, 1]) {
+    const x = sx * Math.min(w / 2 - 3, w * 0.38 + 3);
+    P.push(
+      { name: 'attacco bracciolo', shape: 'rbox', r: 0.8, x: sx * ((w * 0.3 + Math.abs(x)) / 2), y: 1, z: seatZ - 4, w: Math.abs(x) - w * 0.3 + 3, d: 4, h: 2.5, role: 'detail' },
+      { name: 'braccio', shape: 'rbox', r: 1, x, y: 1, z: seatZ - 4, w: 3, d: 5, h: 23, role: 'detail' },
+      { name: 'poggiabraccio', shape: 'cushion', x, y: 2, z: seatZ + 19, w: 6, d: Math.min(26, d * 0.42), h: 3, role: 'detail', mat: 'plastica-nera' },
+    );
+  }
+  return P;
 }
 
 type P = CustomPart;
@@ -325,9 +340,9 @@ export function genericSpec(it: Item): ModelSpec | null {
       };
     }
     case 'coffee-table':
-      return { family: 'desk', top: 3, legStyle: 'square', legW: 4, inset: 3, mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
+      return { family: 'desk', top: 4, topR: 1.2, legStyle: 'square', legW: 5, inset: 3, apron: 5, shelf: h > 35 ? 10 : undefined, mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
     case 'dining-table':
-      return { family: 'desk', top: 3.5, legStyle: 'square', legW: 6, inset: 5, mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
+      return { family: 'desk', top: 3.5, topR: 1, legStyle: 'square', legW: 6, inset: 5, apron: 9, mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
     case 'desk':
       return { family: 'desk', top: 2.5, legStyle: 'round', legW: 4, inset: 4, modesty: true, mats: { body: 'laminato-bianco', detail: 'metallo-nero' }, source: src };
     case 'tv-unit':

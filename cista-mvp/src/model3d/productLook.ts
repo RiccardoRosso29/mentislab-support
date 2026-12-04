@@ -114,7 +114,8 @@ export function lookFromColor(color: string, category: string): Look {
     look.mats.detail = /ner|negr|marrone-nero/.test(main) ? 'metallo-nero' : /bianc|blanc/.test(main) ? 'metallo-bianco' : (look.mats.body ?? 'metallo-nero');
     look.mats.body = 'vetro';
     look.tint = undefined;
-    look.read.push('piano di vetro');
+    look.read = look.read.filter((r) => r !== 'legno' && r !== 'colore');
+    look.read.push('struttura', 'piano di vetro');
   } else if (second) {
     if (/ner|negr|metal|acciaio|acero|ferro/.test(second)) look.mats.detail = /bianc|blanc/.test(second) ? 'metallo-bianco' : 'metallo-nero';
     else if (/ottone|oro|gold/.test(second)) look.mats.detail = 'ottone';

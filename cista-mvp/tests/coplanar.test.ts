@@ -11,7 +11,7 @@ import { buildPieces, faceGap, FACE_GAP, insetBox, renderInsets, type Piece } fr
  */
 function clashes(ps: Piece[]): string[] {
   const ins = renderInsets(ps);
-  const bs = ps.map((p, i) => (p.shape === 'leaves' || p.shape === 'lathe' || p.tilt ? null : insetBox(p, ins[i])));
+  const bs = ps.map((p, i) => (p.shape === 'leaves' || p.shape === 'lathe' || p.tilt || p.yaw ? null : insetBox(p, ins[i])));
   const out: string[] = [];
   for (let i = 0; i < bs.length; i++)
     for (let j = i + 1; j < bs.length; j++) {

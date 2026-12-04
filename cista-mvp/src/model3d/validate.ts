@@ -1,4 +1,4 @@
-import { buildPieces, piecesBounds, type Dims, type Piece } from './build';
+import { buildPieces, footprint, piecesBounds, type Dims, type Piece } from './build';
 import { MATERIAL_KEYS, type ModelSpec } from './spec';
 
 /**
@@ -21,8 +21,11 @@ function supported(ps: Piece[]): number[] {
     if (p.z <= TOL) return;
     const ok = ps.some((q, j) => {
       if (j === i) return false;
-      const overlapX = Math.min(p.x + p.w / 2, q.x + q.w / 2) - Math.max(p.x - p.w / 2, q.x - q.w / 2);
-      const overlapY = Math.min(p.y + p.d / 2, q.y + q.d / 2) - Math.max(p.y - p.d / 2, q.y - q.d / 2);
+      // impronte in pianta (per i pezzi ruotati, il rettangolo che li contiene)
+      const [pw, pd] = footprint(p);
+      const [qw, qd] = footprint(q);
+      const overlapX = Math.min(p.x + pw, q.x + qw) - Math.max(p.x - pw, q.x - qw);
+      const overlapY = Math.min(p.y + pd, q.y + qd) - Math.max(p.y - pd, q.y - qd);
       const touchZ = p.z <= q.z + q.h + TOL && p.z + p.h >= q.z - TOL;
       return overlapX > -TOL && overlapY > -TOL && touchZ;
     });

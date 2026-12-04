@@ -34,6 +34,8 @@ export type Piece = {
   grain?: 'x' | 'z';
   /** cilindro rivolto in avanti (y) o coricato lungo la larghezza (x) */
   axis?: 'x' | 'y';
+  /** rotazione attorno alla verticale, in gradi, come tiltDir (razze di una base a stella) */
+  yaw?: number;
 };
 
 export type Dims = { w: number; d: number; h: number };
@@ -286,7 +288,7 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
 
 function desk(s: Desk, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
   const { w, d, h } = m;
-  const out: Piece[] = [box(0, 0, h - s.top, w, d, s.top, body, { grain: 'x' })];
+  const out: Piece[] = [s.topR ? { ...rbox(0, 0, h - s.top, w, d, s.top, body, Math.min(s.topR, s.top / 2 - 0.1)), grain: 'x' } : box(0, 0, h - s.top, w, d, s.top, body, { grain: 'x' })];
   const legTop = h - s.top;
   const castor = s.castors ? 5 : 0;
   const ped = s.pedestal;
@@ -319,6 +321,18 @@ function desk(s: Desk, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
     }
   }
   if (s.modesty) out.push(box(0, -d / 2 + s.inset + 1, legTop - 12, w - 2 * s.inset - 2 * s.legW, 1.6, 10, detail));
+  if ((s.apron || s.shelf) && !ped && (s.legStyle === 'square' || s.legStyle === 'round')) {
+    // fascia e ripiano corrono tra le gambe, sulla loro linea di mezzo (rientrati rispetto alle facce)
+    const lx = w / 2 - s.inset - s.legW / 2;
+    const ly = d / 2 - s.inset - s.legW / 2;
+    const t = Math.min(2.2, s.legW * 0.45);
+    if (s.apron) {
+      const ah = Math.min(s.apron, legTop * 0.3);
+      for (const sy of [-1, 1]) out.push(box(0, sy * ly, legTop - ah, 2 * lx - s.legW, t, ah - 0.4, detail, { grain: 'x' }));
+      for (const sx of [-1, 1]) out.push(box(sx * lx, 0, legTop - ah, t, 2 * ly - s.legW, ah - 0.4, detail, { grain: 'x' }));
+    }
+    if (s.shelf) out.push(box(0, 0, Math.min(s.shelf, legTop * 0.4), 2 * lx - s.legW * 0.2, 2 * ly - s.legW * 0.2, 1.8, body, { grain: 'x' }));
+  }
   return out;
 }
 
@@ -428,6 +442,7 @@ function custom(s: Custom, m: Dims, mats: Record<'body' | 'front' | 'detail', Ma
       ...(q.prof ? { prof: q.prof, open: q.open } : {}),
       ...(q.leaf ? { leaf: q.leaf, seed: q.seed } : {}),
       ...(q.tilt ? { tilt: q.tilt, tiltDir: q.tiltDir } : {}),
+      ...(q.yaw ? { yaw: q.yaw } : {}),
       ...(q.shape === 'rbox' ? { r: q.r ?? 1 } : q.shape === 'taper' ? { taper: q.r ?? 0.6 } : {}),
     }));
   if (!raw.length) return [box(0, 0, 0, m.w, m.d, m.h, mats.body)];
@@ -467,25 +482,35 @@ export function buildPieces(spec: ModelSpec, m: Dims): Piece[] {
 }
 
 /** ingombro dei pezzi (min/max su x, y, z), per verificare che il modello rispetti le misure */
+/** mezza larghezza e mezza profondità dell'ingombro in pianta (ruotato, se il pezzo ha yaw) */
+export function footprint(p: Pick<Piece, 'w' | 'd' | 'yaw'>): [number, number] {
+  if (!p.yaw) return [p.w / 2, p.d / 2];
+  const a = (p.yaw * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a));
+  const s = Math.abs(Math.sin(a));
+  return [(p.w / 2) * c + (p.d / 2) * s, (p.w / 2) * s + (p.d / 2) * c];
+}
+
 export function piecesBounds(ps: Piece[]) {
   const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
   for (const p of ps) {
-    b.x0 = Math.min(b.x0, p.x - p.w / 2);
-    b.x1 = Math.max(b.x1, p.x + p.w / 2);
-    b.y0 = Math.min(b.y0, p.y - p.d / 2);
-    b.y1 = Math.max(b.y1, p.y + p.d / 2);
+    const [hw, hd] = footprint(p);
+    b.x0 = Math.min(b.x0, p.x - hw);
+    b.x1 = Math.max(b.x1, p.x + hw);
+    b.y0 = Math.min(b.y0, p.y - hd);
+    b.y1 = Math.max(b.y1, p.y + hd);
     b.z0 = Math.min(b.z0, p.z);
     b.z1 = Math.max(b.z1, p.z + p.h);
   }
   return { ...b, w: b.x1 - b.x0, d: b.y1 - b.y0, h: b.z1 - b.z0 };
 }
 
-type InsetPiece = Pick<Piece, 'x' | 'y' | 'z' | 'w' | 'd' | 'h'> & { shape?: Piece['shape']; tilt?: number };
+type InsetPiece = Pick<Piece, 'x' | 'y' | 'z' | 'w' | 'd' | 'h'> & { shape?: Piece['shape']; tilt?: number; yaw?: number };
 
 /** distanza minima (cm) fra due facce parallele sovrapposte perché la profondità le distingua anche da lontano */
 export const FACE_GAP = 0.015;
 const CANDIDATES = [0.01, 0.035, 0.06, 0.085, 0.11, 0.0225, 0.0475, 0.0725, 0.0975, 0.135, 0.16, 0.003, 0.016, 0.029, 0.041, 0.054];
-const free = (p: InsetPiece) => p.shape !== 'leaves' && p.shape !== 'lathe' && !p.tilt;
+const free = (p: InsetPiece) => p.shape !== 'leaves' && p.shape !== 'lathe' && !p.tilt && !p.yaw;
 
 /** scatola disegnata di un pezzo con rientro e (cm per lato) */
 export function insetBox(p: InsetPiece, e: number) {

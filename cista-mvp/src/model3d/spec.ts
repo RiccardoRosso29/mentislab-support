@@ -138,6 +138,12 @@ export type Desk = {
   pedestal?: { side: 'left' | 'right'; w: number; drawers: number };
   /** traversa posteriore */
   modesty?: boolean;
+  /** fascia sotto il piano tra le gambe (altezza in cm), come nei tavoli da pranzo */
+  apron?: number;
+  /** ripiano basso (altezza da terra in cm), come nei tavolini */
+  shelf?: number;
+  /** bordo del piano arrotondato (raggio in cm) */
+  topR?: number;
 };
 
 export type BedFrame = {
@@ -190,6 +196,8 @@ export type CustomPart = {
   mat?: MaterialKey;
   /** cilindro rivolto in avanti (y: oblò, manopole) o coricato lungo la larghezza (x: rulli, traverse) invece che in piedi */
   axis?: 'x' | 'y';
+  /** rotazione attorno alla verticale in gradi, misurata come tiltDir: il lato lungo (d) punta in quella direzione */
+  yaw?: number;
 };
 export type Custom = { family: 'custom'; parts: CustomPart[] };
 

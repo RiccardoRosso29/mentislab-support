@@ -335,6 +335,8 @@ export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string }
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top);
       mesh.position.set(p.x * M + top.x * (p.h / 2) * M, p.z * M + top.y * (p.h / 2) * M, p.y * M + top.z * (p.h / 2) * M);
     }
+    // la profondità del pezzo (asse z della scena) punta verso yaw: 0 retro, 90 destra…
+    if (p.yaw) mesh.rotation.y = (-p.yaw * Math.PI) / 180;
     mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro';
     mesh.receiveShadow = true;
     g.add(mesh);
