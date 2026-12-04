@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { buildPieces, type Dims, type Piece } from './build';
+import { buildPieces, renderInsets, type Dims, type Piece } from './build';
 import type { MaterialKey, ModelSpec } from './spec';
 import { MAT_TEX, pbrMaps } from './texlib';
 import { latheGeometry, leavesGeometry } from './organic';
@@ -239,10 +239,12 @@ function cushionGeometry(w: number, h: number, d: number, r: number, uvRep: numb
   return g;
 }
 
-function geometryFor(p: Piece): THREE.BufferGeometry {
-  const w = Math.max(p.w, 0.05) * M;
-  const h = Math.max(p.h, 0.05) * M;
-  const d = Math.max(p.d, 0.05) * M;
+function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
+  // rientro (cm per lato) contro le facce coincidenti: vedi renderInsets
+  const e = p.shape === 'leaves' || p.shape === 'lathe' ? 0 : inset;
+  const w = Math.max(p.w - 2 * e, 0.05) * M;
+  const h = Math.max(p.h - 2 * e, 0.05) * M;
+  const d = Math.max(p.d - 2 * e, 0.05) * M;
   const look = LOOKS[p.mat];
   const rep = MAT_TEX[p.mat]?.cm ?? (look.tex ? REP[look.tex] : 100);
   if (p.axis === 'y' && (p.shape === 'cyl' || p.shape === 'taper')) {
@@ -302,10 +304,12 @@ function twoSided(m: THREE.MeshStandardMaterial) {
 /** costruisce il modello 3D: gruppo con origine al centro della base, fronte verso +z (come il resto della scena) */
 export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string } = {}): THREE.Group {
   const g = new THREE.Group();
-  for (const p of buildPieces(spec, dims)) {
+  const pieces = buildPieces(spec, dims);
+  const insets = renderInsets(pieces);
+  for (const [i, p] of pieces.entries()) {
     const tint = opts.tint && (p.mat === spec.mats.body || p.mat === spec.mats.front) ? opts.tint : undefined;
     const base = materialFor(p.mat, tint);
-    const mesh = new THREE.Mesh(geometryFor(p), p.shape === 'leaves' ? leafMaterial(base) : p.open ? twoSided(base) : base);
+    const mesh = new THREE.Mesh(geometryFor(p, insets[i]), p.shape === 'leaves' ? leafMaterial(base) : p.open ? twoSided(base) : base);
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
     if (p.tilt) {
       // inclinato all'indietro attorno alla base: la cima va verso il retro (-z)

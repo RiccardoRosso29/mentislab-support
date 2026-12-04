@@ -394,3 +394,62 @@ export function piecesBounds(ps: Piece[]) {
   }
   return { ...b, w: b.x1 - b.x0, d: b.y1 - b.y0, h: b.z1 - b.z0 };
 }
+
+type InsetPiece = Pick<Piece, 'x' | 'y' | 'z' | 'w' | 'd' | 'h'> & { shape?: Piece['shape']; tilt?: number };
+
+/** distanza minima (cm) fra due facce parallele sovrapposte perché la profondità le distingua anche da lontano */
+export const FACE_GAP = 0.015;
+const CANDIDATES = [0.01, 0.035, 0.06, 0.085, 0.11, 0.0225, 0.0475, 0.0725, 0.0975, 0.135, 0.16, 0.003, 0.016, 0.029, 0.041, 0.054];
+const free = (p: InsetPiece) => p.shape !== 'leaves' && p.shape !== 'lathe' && !p.tilt;
+
+/** scatola disegnata di un pezzo con rientro e (cm per lato) */
+export function insetBox(p: InsetPiece, e: number) {
+  return { lo: [p.x - p.w / 2 + e, p.y - p.d / 2 + e, p.z + e], hi: [p.x + p.w / 2 - e, p.y + p.d / 2 - e, p.z + p.h - e] };
+}
+type Box = ReturnType<typeof insetBox>;
+
+/** distanza più piccola fra facce parallele, rivolte dallo stesso lato e sovrapposte, di due scatole (Infinity se nessuna) */
+export function faceGap(a: Box, b: Box): number {
+  let min = Infinity;
+  for (let ax = 0; ax < 3; ax++) {
+    let overlap = true;
+    for (let k = 0; k < 3; k++)
+      if (k !== ax && Math.min(a.hi[k], b.hi[k]) - Math.max(a.lo[k], b.lo[k]) <= 0.05) overlap = false;
+    if (!overlap) continue;
+    min = Math.min(min, Math.abs(a.lo[ax] - b.lo[ax]), Math.abs(a.hi[ax] - b.hi[ax]));
+  }
+  return min;
+}
+
+/**
+ * Rientri di disegno (cm per lato) dei pezzi di un mobile. Due facce coincidenti (un'anta a filo
+ * della scocca, un piano a filo del fianco) si contendono gli stessi pixel e «sfarfallano» a righe
+ * chiare e scure muovendo la vista. Ogni pezzo rientra di 0,1-1,6 mm, scelti uno alla volta
+ * in modo che nessuna sua faccia finisca a meno di FACE_GAP da una faccia parallela di un pezzo
+ * già sistemato: invisibile, ma due facce non coincidono mai, qualunque sia il mobile.
+ * Solo per il disegno: misure e controlli usano i pezzi veri.
+ */
+export function renderInsets(ps: InsetPiece[]): number[] {
+  const out: number[] = [];
+  const boxes: (Box | null)[] = [];
+  for (const p of ps) {
+    if (!free(p)) {
+      out.push(0);
+      boxes.push(null);
+      continue;
+    }
+    const cap = Math.max(0.002, Math.min(p.w, p.d, p.h) * 0.4);
+    let best = { e: Math.min(CANDIDATES[0], cap), gap: -1 };
+    for (const c of CANDIDATES) {
+      const e = Math.min(c, cap);
+      const b = insetBox(p, e);
+      let gap = Infinity;
+      for (const o of boxes) if (o) gap = Math.min(gap, faceGap(b, o));
+      if (gap > best.gap) best = { e, gap };
+      if (gap >= FACE_GAP) break;
+    }
+    out.push(best.e);
+    boxes.push(insetBox(p, best.e));
+  }
+  return out;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { materialFor } from '../model3d/three';
@@ -17,6 +17,7 @@ import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
 import { onTexLoad } from '../model3d/texlib';
+import { renderInsets } from '../model3d/build';
 import { DEFAULT_WALL, DOOR_STYLES, WINDOW_STYLES } from '../model/finishes';
 import { finishMaterial, FINISH_REP } from '../model3d/walls';
 import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
@@ -231,6 +232,29 @@ function grassTexture() {
 }
 /** Sole con ombre. Riquadro d'ombra stretto sulla casa, puntato al suo centro, e bias:
  *  senza, sulle superfici compaiono righe chiaro/scuro (shadow acne) che cambiano muovendo la camera. */
+/**
+ * Architettura (muri, pavimenti, soffitti, tetti, prato): disegnata «un filo più lontano» nella profondità
+ * (polygon offset). Dove un mobile o un elemento fisso tocca esattamente un muro, un pavimento o il taglio
+ * dei muri abbassati, vince sempre il mobile: niente più righe chiare e scure che cambiano muovendo la vista.
+ * Vale per tutto ciò che sta dentro il gruppo, anche per gli elementi aggiunti in futuro.
+ */
+function Arch({ children }: { children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    ref.current?.traverse((o) => {
+      const mm = (o as THREE.Mesh).material;
+      if (!mm) return;
+      for (const m of Array.isArray(mm) ? mm : [mm]) {
+        if (m.polygonOffset) continue;
+        m.polygonOffset = true;
+        m.polygonOffsetFactor = 1;
+        m.polygonOffsetUnits = 4;
+      }
+    });
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
 /** le texture fotografiche arrivano dopo: quando una è pronta, si ridisegna (la vista disegna solo su richiesta) */
 function TexRefresh() {
   const invalidate = useThree((s) => s.invalidate);
@@ -358,6 +382,7 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
     return g && validateSpec(g.spec, g.dims).errors.length === 0 ? g : null;
   }, [it, real]);
   const parts = useMemo(() => (real || generic ? [] : def.parts(it)), [it, def, real, generic]);
+  const insets = useMemo(() => renderInsets(parts.map((p) => ({ x: p.x, y: p.y, z: p.z, w: p.w, h: p.h, d: p.shape === 'cyl' ? p.w : p.d }))), [parts]);
   const color = it.color ?? def.color;
   const { select, set } = useStore.getState();
   return (
@@ -380,7 +405,11 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
       )}
       {parts.map((p, i) => (
         <mesh key={i} position={[p.x * M, (p.z + p.h / 2) * M, p.y * M]} castShadow receiveShadow>
-          {p.shape === 'cyl' ? <cylinderGeometry args={[(p.w / 2) * M, (p.w / 2) * M, p.h * M, 32]} /> : <BevelBox w={p.w} h={p.h} d={p.d} />}
+          {p.shape === 'cyl' ? (
+            <cylinderGeometry args={[(p.w / 2 - insets[i]) * M, (p.w / 2 - insets[i]) * M, (p.h - 2 * insets[i]) * M, 32]} />
+          ) : (
+            <BevelBox w={p.w - 2 * insets[i]} h={p.h - 2 * insets[i]} d={p.d - 2 * insets[i]} />
+          )}
           <meshPhysicalMaterial {...partMaterial(p, color)} />
         </mesh>
       ))}
@@ -412,7 +441,8 @@ function FixtureMesh({ f, low, snapped }: { f: Fixture; low: boolean; snapped?: 
   return (
     <group position={[f.x * M, 0, f.y * M]} rotation={[0, (-f.rot * Math.PI) / 180, 0]}>
       <mesh position={[0, (f.z0 + h / 2) * M, 0]} castShadow receiveShadow>
-        <boxGeometry args={[f.w * M, h * M, Math.max(f.d, 1) * M]} />
+        {/* 1 mm più piccolo per lato: il cielo dell'armadio a muro non coincide col taglio del muro (sfarfallio) */}
+        <boxGeometry args={[(f.w - 0.2) * M, (h - 0.2) * M, (Math.max(f.d, 1) - 0.2) * M]} />
         <meshStandardMaterial color={col} roughness={0.6} />
       </mesh>
       {f.kind === 'kitchen' && !low && (
@@ -535,8 +565,9 @@ function DoorLeaf({ len, h, style }: { len: number; h: number; style: OpeningSty
 const railMetal = new THREE.MeshStandardMaterial({ color: '#3c4044', roughness: 0.45, metalness: 0.4 });
 const railPlaster = new THREE.MeshStandardMaterial({ color: '#ece8e0', roughness: 0.9 });
 const railStone = new THREE.MeshStandardMaterial({ color: '#d9d4ca', roughness: 0.6 });
-const railWood = materialFor('teak');
-const railLeaf = materialFor('foglie');
+// copie: i muri hanno il loro polygon offset (vedi Arch) e non devono toccare i materiali dei mobili
+const railWood = materialFor('teak').clone();
+const railLeaf = materialFor('foglie').clone();
 const railNet = new THREE.MeshStandardMaterial({ color: '#4d6b45', roughness: 0.7, metalness: 0.2, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
 
 function Railing({ p, wallId }: { p: Project; wallId: string }) {
@@ -1352,21 +1383,23 @@ export default function View3D() {
         <SunLight center={center} span={span} night={night} />
         <TexRefresh />
         <ambientLight intensity={night ? 0.04 : 0.25} />
-        {!low && <Ceilings p={project} walk={cam === 'walk'} />}
+        <Arch>
+          {!low && <Ceilings p={project} walk={cam === 'walk'} />}
+          <Floors p={project} />
+          <Walls p={project} low={low} />
+          <OtherLevels p={project} />
+          {!low && cam !== 'walk' && <Roofs p={project} />}
+          <group position={[0, -groundY, 0]}>
+            <Lawn center={center} span={span} />
+          </group>
+        </Arch>
         <Lamps p={project} on={night} high={!low} />
-        <Floors p={project} />
-        <Walls p={project} low={low} />
         {project.fixtures.map((f) => (
           <FixtureMesh key={f.id} f={f} low={low} snapped={!!lift?.snapTo.includes(f.id)} />
         ))}
         {project.items.map((it) => (
           <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} bad={bad.has(it.id)} />
         ))}
-        <OtherLevels p={project} />
-        {!low && cam !== 'walk' && <Roofs p={project} />}
-        <group position={[0, -groundY, 0]}>
-          <Lawn center={center} span={span} />
-        </group>
         <Controls center={center} span={span} />
       </Canvas>
       {cam === 'walk' && (
