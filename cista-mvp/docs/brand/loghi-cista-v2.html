@@ -1,0 +1,155 @@
+<title>Loghi CiSta! raffinati</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Manrope:wght@800&family=Outfit:wght@800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: seconda tavola di marchio, due direzioni scelte e rifinite
+   IDEA il foglio di presentazione di uno studio: ogni variante su chiaro, su scuro, come icona e dentro la barra dell'app
+   PICTURE la variante grande su carta, con la costruzione a quadretti visibile per la millimetrata
+   COLOUR bianco carta, inchiostro #16181d, giallo nastro #ffc21a
+   TYPE Barlow 600 per la pagina; i loghi in quadretti disegnati a mano o in Manrope/Outfit 800
+   LAYOUT laptop: titolo, poi due sezioni con tre schede ciascuna in griglia; telefono: una colonna */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1114);--ink:light-dark(#16181d,#eef0f2);--muted:light-dark(#5b6068,#a4a9b1);--line:light-dark(#e4e5e8,#2a2d33);--panel:light-dark(#f6f6f4,#181b20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,4.4vw,48px)/1.05 Barlow,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h2{font:600 clamp(26px,3vw,34px)/1.1 Barlow,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.lead{max-width:66ch;color:var(--muted);margin:0}
+.hero{margin-top:26px;border:1px solid var(--line);border-radius:18px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.hero>div{display:grid;place-items:center;padding:clamp(28px,5vw,64px) 18px;min-height:240px}
+.paper{background-color:#fbfaf7;background-image:linear-gradient(#ece4cf 1px,transparent 1px),linear-gradient(90deg,#ece4cf 1px,transparent 1px);background-size:12px 12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;display:grid;align-content:start}
+.light{background:#fbfaf7;display:grid;place-items:center;min-height:170px;padding:26px 16px}
+.dark{background:#16181d;display:grid;place-items:center;padding:20px 12px;min-height:104px;border-top:1px solid var(--line)}
+.icons{display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:16px 12px;background:var(--panel);border-top:1px solid var(--line)}
+.icons svg{display:block;filter:drop-shadow(0 1px 2px rgb(0 0 0/.18))}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 14px;background:#fff;border-top:1px solid var(--line);color:#16181d;font:600 14px Barlow,sans-serif;white-space:nowrap;overflow:hidden}
+.bar .sp{flex:1}
+.bar span{color:#5b6068}
+.meta{padding:14px 16px 18px;border-top:1px solid var(--line)}
+.meta h3{font:600 20px/1.2 Barlow,sans-serif;margin:0 0 4px}
+.meta p{margin:0;color:var(--muted);font-size:15px}
+.wm{display:inline-flex;align-items:flex-end;white-space:nowrap;line-height:1}
+.wm svg{display:block}
+.sec{margin-top:clamp(36px,5vw,60px)}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.grid,.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>CiSta! millimetrata e spunta, rifinite</h1>
+  <p class="lead">Tre varianti per ciascuna delle due direzioni scelte. In tutte la C e la S sono maiuscole e il resto è minuscolo, così il nome si legge «Ci sta» al primo sguardo. Ogni variante è su chiaro, su scuro, come icona (96, 48 e 29 px) e nella barra in alto dell'app.</p>
+  <div class="hero" aria-label="Le due direzioni a confronto">
+    <div class="paper" id="heroM"></div>
+    <div style="background:#fbfaf7" id="heroS"></div>
+  </div>
+
+  <section class="sec" aria-labelledby="hm">
+    <h2 id="hm">Millimetrata</h2>
+    <p class="lead">Lettere costruite su una griglia di quadretti: 7 quadretti per le maiuscole, 5 per le minuscole, come su un foglio a quadretti da geometra. Il «!» è il metro giallo, fatto anche lui di quadretti con le tacche.</p>
+    <div class="grid" id="gm"></div>
+  </section>
+
+  <section class="sec" aria-labelledby="hs">
+    <h2 id="hs">Spunta</h2>
+    <p class="lead">Il nome con una spunta al posto del punto esclamativo. Il tratto lungo della spunta è un righello con le tacche: «misurato e verificato». La spunta può fare anche da bollino sui prodotti che ci stanno.</p>
+    <div class="grid" id="gs"></div>
+  </section>
+</div></div>
+
+<script>
+{
+const Y = '#ffc21a', K = '#16181d', W = '#fbf8f3', GR = '#c9ccd1';
+
+// alfabeto a quadretti: maiuscole alte 7, minuscole alte 5 (righe 2–6), «t» con l'asta che sale
+const PX = {
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  S: ['.###.', '#...#', '#....', '.###.', '....#', '#...#', '.###.'],
+  i: ['#', '.', '#', '#', '#', '#', '#'],
+  t: ['.#.', '.#.', '###', '.#.', '.#.', '.#.', '..#'],
+  a: ['....', '....', '.##.', '...#', '.###', '#..#', '.###'],
+  '!': ['#', '#', '#', '#', '#', '.', '#'],
+};
+let uid = 0;
+// cella: quadrato pieno, tessera con fuga, o puntino
+const cell = (x, y, c, col, kind) => kind === 'dot' ? `<circle cx="${x + c / 2}" cy="${y + c / 2}" r="${c * .42}" fill="${col}"/>` : kind === 'tile' ? `<rect x="${x + c * .07}" y="${y + c * .07}" width="${c * .86}" height="${c * .86}" rx="${c * .16}" fill="${col}"/>` : `<rect x="${x}" y="${y}" width="${c + .02}" height="${c + .02}" fill="${col}"/>`;
+// il «!» a metro: celle gialle con le tacche nere, la cassa in fondo con il perno
+const tapeBang = (x, c, ink) => { let o = ''; for (let j = 0; j < 5; j++) o += `<rect x="${x}" y="${j * c}" width="${c}" height="${c}" fill="${Y}"/><path d="M${x} ${j * c + c * .5}h${c * (j % 2 ? .35 : .6)}" stroke="${ink}" stroke-width="${c * .12}"/>`; o += `<rect x="${x - c * .1}" y="${-c * .12}" width="${c * 1.2}" height="${c * .3}" rx="${c * .1}" fill="${ink}"/>`; o += `<rect x="${x}" y="${6 * c}" width="${c}" height="${c}" rx="${c * .22}" fill="${Y}"/><circle cx="${x + c / 2}" cy="${6.5 * c}" r="${c * .22}" fill="${ink}"/>`; return o; };
+function pixWord(word, c, o) {
+  let x = 0, out = '';
+  for (const ch of word) {
+    const g = PX[ch], w = g[0].length;
+    if (ch === '!' && o.tape) out += tapeBang(x, c, o.ink);
+    else g.forEach((row, j) => [...row].forEach((v, i) => { if (v === '#') out += cell(x + i * c, j * c, c, ch === '!' ? Y : o.ink, o.kind); else if (o.ghost) out += cell(x + i * c, j * c, c, o.ghost, o.kind); }));
+    x += (w + 1) * c;
+  }
+  return { out, w: x - c, h: 7 * c };
+}
+function pixLogo(o, dark, h) {
+  const c = 10, ink = dark ? W : K, p = pixWord('CiSta!', c, { ...o, ink, ghost: o.kind === 'dot' ? (dark ? '#23272d' : '#f1eee7') : null });
+  let extra = '', H = p.h;
+  if (o.ruler) { const yy = p.h + c * .9; extra = `<path d="M0 ${yy}H${p.w}" stroke="${Y}" stroke-width="${c * .3}"/><path d="${[...Array(Math.round(p.w / c) + 1)].map((_, i) => `M${i * c} ${yy}v${i % 5 ? c * .45 : c * .9}`).join('')}" stroke="${Y}" stroke-width="${c * .14}"/>`; H = yy + c * .95; }
+  const pad = c * .3;
+  return `<svg viewBox="${-pad} ${-pad - c * .2} ${p.w + 2 * pad} ${H + 2 * pad + c * .2}" style="height:${h}px;width:auto" aria-hidden="true">${p.out}${extra}</svg>`;
+}
+const tile = (px, bg, body, label) => `<svg viewBox="0 0 100 100" width="${px}" height="${px}" role="img" aria-label="${label}"><rect width="100" height="100" rx="22.4" fill="${bg}"/>${body}</svg>`;
+function pixIcon(o, px) {
+  const c = o.icon === 'CS' ? 7 : 8, word = o.icon === 'CS' ? 'CS' : 'C!';
+  const ink = o.iconBg === K ? (o.iconInk || W) : K;
+  const p = pixWord(word, c, { kind: o.kind, ink, tape: o.tape, ghost: o.kind === 'dot' ? (o.iconBg === K ? '#23272d' : '#ffd65c') : null });
+  const x0 = (100 - p.w) / 2, y0 = (100 - p.h) / 2 + (o.ruler ? -4 : 0);
+  let paper = '';
+  if (o.paper) { const id = 'cp' + (++uid); paper = `<clipPath id="${id}"><rect width="100" height="100" rx="22.4"/></clipPath><g clip-path="url(#${id})"><path d="${[...Array(26)].map((_, i) => `M${(x0 % c) + i * c / 2} 0V100M0 ${(y0 % c) + i * c / 2}H100`).join('')}" stroke="#ece4cf" stroke-width=".5"/><path d="${[...Array(14)].map((_, i) => `M${(x0 % c) + i * c} 0V100M0 ${(y0 % c) + i * c}H100`).join('')}" stroke="#dfd3b4" stroke-width=".7"/></g>`; }
+  const rul = o.ruler ? `<path d="M${x0} ${y0 + p.h + c}H${x0 + p.w}" stroke="${o.iconBg === Y ? K : Y}" stroke-width="2.2"/><path d="${[...Array(Math.round(p.w / c) + 1)].map((_, i) => `M${x0 + i * c} ${y0 + p.h + c}v${i % 5 ? 3 : 5.5}`).join('')}" stroke="${o.iconBg === Y ? K : Y}" stroke-width="1"/>` : '';
+  return tile(px, o.iconBg, `${paper}<g transform="translate(${x0} ${y0})">${p.out}</g>${rul}`, 'Icona');
+}
+
+// spunta con il righello: tacche ritagliate nel tratto lungo
+function check(x1, y1, x2, y2, x3, y3, sw, ink, cut, n = 5) {
+  const dx = x3 - x2, dy = y3 - y2, L = Math.hypot(dx, dy), d = [dx / L, dy / L], nn = [-d[1], -d[0]];
+  const nx = d[1] < 0 ? -d[1] : d[1], ny = d[0];
+  const N = [-dy / L, dx / L]; const s = N[0] + N[1] > 0 ? 1 : -1; const n2 = [N[0] * s, N[1] * s];
+  let ticks = '';
+  for (let i = 0; i < n; i++) { const t = .3 + i * (.55 / (n - 1)), px = x2 + dx * t, py = y2 + dy * t, len = sw * (i % 2 ? .32 : .55); const ex = px + n2[0] * sw / 2, ey = py + n2[1] * sw / 2; ticks += `M${ex.toFixed(2)} ${ey.toFixed(2)}L${(ex - n2[0] * len).toFixed(2)} ${(ey - n2[1] * len).toFixed(2)}`; }
+  return `<path d="M${x1} ${y1}L${x2} ${y2}L${x3} ${y3}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>${cut ? `<path d="${ticks}" stroke="${cut}" stroke-width="${sw * .16}" stroke-linecap="butt"/>` : ''}`;
+}
+const word = (font, size, col, track = '-.03em') => `<span style="font:800 ${size}px ${font};letter-spacing:${track};color:${col}">CiSta</span>`;
+
+const M = [
+  { name: 'Quadretti', idea: 'Quadretti pieni sul foglio a quadretti, «!» a metro. È la più fedele all\'idea: si legge bene e a 29 px resta una «C» col metro.', kind: 'square', tape: true, paper: true, iconBg: W, icon: 'C!' },
+  { name: 'Tessere', idea: 'Quadretti come piastrelle con la fuga, e sotto il nome una riga gialla con le tacche ogni quadretto: il nome diventa una misura.', kind: 'tile', tape: true, ruler: true, iconBg: K, icon: 'CS', iconInk: W },
+  { name: 'Puntini', idea: 'Lettere a puntini su una griglia di puntini spenti, come un quaderno a puntini o un display. Più leggera, adatta a fondi colorati.', kind: 'dot', tape: false, iconBg: Y, icon: 'CS' },
+];
+const S = [
+  { name: 'Bollino', idea: 'Il nome in Manrope e, al posto del «!», un bollino giallo con la spunta. Il bollino da solo è l\'icona e il segno «ci sta» sui prodotti.',
+    word: (dark, h) => `<span class="wm" style="gap:${h * .14}px;align-items:center">${word('Manrope', h, dark ? W : K)}<svg viewBox="0 0 50 50" style="height:${h * .78}px;width:auto;margin-bottom:${h * .02}px"><rect width="50" height="50" rx="13" fill="${Y}"/>${check(12, 26, 21, 35, 39, 14, 6.5, K, Y, 4)}</svg></span>`,
+    icon: (px) => tile(px, Y, check(22, 52, 42, 72, 80, 28, 13, K, Y), 'Icona') },
+  { name: 'Spunta al posto del «!»', idea: 'La spunta sta dove starebbe il punto esclamativo, alta come le maiuscole, gialla con le tacche: si legge ancora «CiSta!», con un segno in più.',
+    word: (dark, h) => `<span class="wm" style="gap:${h * .06}px">${word('Manrope', h, dark ? W : K)}<svg viewBox="0 0 40 50" style="height:${h * .86}px;width:auto;margin-bottom:${h * .1}px">${check(7, 30, 16, 41, 34, 6, 8.5, Y, dark ? '#16181d' : K, 4)}</svg></span>`,
+    icon: (px) => tile(px, K, check(24, 52, 42, 70, 78, 26, 12, Y, K), 'Icona') },
+  { name: 'Timbro', idea: 'Lettere più tonde (Outfit) e la spunta dentro un cerchio, come il timbro «verificato» di un collaudo. Più morbida e amichevole.',
+    word: (dark, h) => `<span class="wm" style="gap:${h * .16}px;align-items:center">${word('Outfit', h, dark ? W : K, '-.02em')}<svg viewBox="0 0 50 50" style="height:${h * .8}px;width:auto"><circle cx="25" cy="25" r="22" fill="none" stroke="${Y}" stroke-width="4"/>${check(14, 26, 22, 34, 37, 16, 6, dark ? W : K, null)}</svg></span>`,
+    icon: (px) => tile(px, W, `<circle cx="50" cy="50" r="33" fill="none" stroke="${Y}" stroke-width="7"/>${check(32, 52, 45, 65, 70, 36, 10, K, null)}`, 'Icona') },
+];
+
+const bar = (logo) => `<div class="bar">${logo}<span class="sp"></span><span>Demo</span><span>La mia casa</span><span>Lista</span></div>`;
+document.getElementById('gm').innerHTML = M.map((o) => `<article class="card">
+  <div class="light ${o.paper ? 'paper' : ''}">${pixLogo(o, false, 66)}</div>
+  <div class="dark">${pixLogo(o, true, 40)}</div>
+  <div class="icons">${pixIcon(o, 96)}${pixIcon(o, 48)}${pixIcon(o, 29)}</div>
+  ${bar(pixLogo(o, false, 24))}
+  <div class="meta"><h3>${o.name}</h3><p>${o.idea}</p></div></article>`).join('');
+document.getElementById('gs').innerHTML = S.map((o) => `<article class="card">
+  <div class="light">${o.word(false, 54)}</div>
+  <div class="dark">${o.word(true, 34)}</div>
+  <div class="icons">${o.icon(96)}${o.icon(48)}${o.icon(29)}</div>
+  ${bar(o.word(false, 22))}
+  <div class="meta"><h3>${o.name}</h3><p>${o.idea}</p></div></article>`).join('');
+document.getElementById('heroM').innerHTML = pixLogo(M[0], false, 96);
+document.getElementById('heroS').innerHTML = S[0].word(false, 78);
+}
+</script>

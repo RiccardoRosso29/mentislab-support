@@ -9,7 +9,7 @@ import imgAttico from '../assets/demos/demo-attico.jpg';
 
 /** case di esempio: si aprono sempre pulite e non si salvano (per salvare si parte da «La mia casa») */
 export const DEMOS: { id: string; route: string; title: string; hint: string; img: string; make: () => Project }[] = [
-  { id: 'demo-trilocale', route: 'demo', title: 'Trilocale di esempio', hint: 'Appartamento vero, arredato con mobili dei negozi', img: imgTrilocale, make: demoProject },
+  { id: 'demo-trilocale', route: 'demo', title: 'Appartamento con trilocale', hint: 'Tre locali, arredati con mobili veri dei negozi', img: imgTrilocale, make: demoProject },
   { id: VILLA_ID, route: 'demo-villa', title: 'Villa con giardino', hint: 'Due piani, tetto in coppi, piscina e orto', img: imgVilla, make: villaProject },
   { id: ATTICO_ID, route: 'demo-attico', title: 'Attico con terrazza', hint: 'Terrazza ad L con pergola e idromassaggio', img: imgAttico, make: atticoProject },
 ];

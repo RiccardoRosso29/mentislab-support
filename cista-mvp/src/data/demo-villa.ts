@@ -353,7 +353,7 @@ export function villaProject(): Project {
   const u = firstFloor();
   let p = assemble(
     VILLA_ID,
-    'Villa con giardino e piscina',
+    'Villa con giardino',
     H,
     [
       { name: 'Piano terra', elev: 0, f: g },

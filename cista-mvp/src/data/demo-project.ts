@@ -107,7 +107,7 @@ export function demoProject(): Project {
   let p: Project = {
     version: 1,
     id: 'demo-trilocale',
-    name: 'Trilocale di esempio (63 m²)',
+    name: 'Appartamento con trilocale',
     ceiling: 260,
     nodes: [],
     walls: [],
