@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Fixture, Item, OpeningStyle, Project, WallFinish } from '../model/types';
+import type { Fixture, Item, OpeningStyle, Project, WallFace, WallFinish } from '../model/types';
 import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
@@ -154,6 +154,8 @@ function Lamps({ p, on, high }: { p: Project; on: boolean; high: boolean }) {
         if (poly.length < 3) return null;
         const c = labelPoint(poly);
         const y = p.ceiling * M;
+        // la stanza ha già il suo lampadario o la sua plafoniera: niente luce di serie
+        if (p.items.some((it) => defOf(it.type).ceiling && insidePoly(it, poly))) return null;
         return (
           <group key={r.id} position={[c.x * M, 0, c.y * M]}>
             {high && (
@@ -170,6 +172,30 @@ function Lamps({ p, on, high }: { p: Project; on: boolean; high: boolean }) {
           </group>
         );
       })}
+      {on &&
+        p.items
+          .filter((it) => defOf(it.type).light)
+          .map((it) => {
+            // la lampadina: sotto il paralume per i lampadari, dentro il paralume per le lampade
+            const d = defOf(it.type);
+            const z = (it.z ?? d.z ?? 0) + (d.ceiling ? (it.type === 'pendant' ? 8 : -15) : it.h * 0.75);
+            const strong = it.type === 'pendant' || it.type === 'ceiling-lamp' || it.type === 'spot-track';
+            return (
+              <group key={it.id}>
+              <mesh position={[it.x * M, (z - (it.type === 'pendant' ? 6 : 0)) * M, it.y * M]} material={glow}>
+                <sphereGeometry args={[it.type === 'spot-track' ? 0.025 : 0.05, 16, 8]} />
+              </mesh>
+              <pointLight
+                position={[it.x * M, z * M, it.y * M]}
+                intensity={strong ? 7 : 2.2}
+                distance={strong ? 9 : 5}
+                decay={2}
+                color={it.type === 'spot-track' ? '#fff0d8' : '#ffd6a0'}
+                userData={{ lamp: true }}
+              />
+              </group>
+            );
+          })}
     </group>
   );
 }
@@ -377,7 +403,10 @@ function sideRooms(p: Project) {
       }
       return undefined;
     };
-    res.set(w.id, [probe(1), probe(-1)]);
+    // la parete colorata da sola vince sulla stanza
+    const own = (f?: WallFace): Side => (f && (f.color || f.finish) ? f : undefined);
+    const [l, r] = [probe(1), probe(-1)];
+    res.set(w.id, [own(w.faces?.l) ? { ...l, ...w.faces!.l } : l, own(w.faces?.r) ? { ...r, ...w.faces!.r } : r]);
   }
   return res;
 }
@@ -501,7 +530,28 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
           const top = z1 >= w.height - 0.01 ? capMat : wallMat;
           const m = mat === wallMat ? [wallMat, wallMat, top, wallMat, mPos, mNeg] : mat;
           return (
-            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={m} geometry={wallBox(s1 - s0, zt - z0, t, (s0 + s1) / 2, (z0 + zt) / 2, rep)} castShadow receiveShadow />
+            <mesh
+              key={key}
+              position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]}
+              rotation={[0, ang, 0]}
+              material={m}
+              geometry={wallBox(s1 - s0, zt - z0, t, (s0 + s1) / 2, (z0 + zt) / 2, rep)}
+              castShadow
+              receiveShadow
+              onClick={
+                mat === wallMat
+                  ? (e) => {
+                      // tocco su una faccia del muro: si seleziona quella parete (per colorarla da sola)
+                      const nz = e.face?.normal.z ?? 0;
+                      if (Math.abs(nz) < 0.5 || e.delta > 6) return;
+                      e.stopPropagation();
+                      const st = useStore.getState();
+                      st.select({ kind: 'wall', id: w.id });
+                      st.set({ wallSide: nz > 0 ? 1 : -1, panel: 'inspector' });
+                    }
+                  : undefined
+              }
+            />
           );
         };
         // un pezzo qualsiasi (telai, ante) posato sul muro: s lungo il muro, off verso la normale

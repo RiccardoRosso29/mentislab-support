@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import type { Fixture, FurnitureStyle, Item, Opening, Project, Room, Wall, WallFinish } from '../model/types';
 import { DEFAULT_WALL, DOOR_STYLES, FLOORS, WALL_FINISHES, WINDOW_STYLES } from '../model/finishes';
+import WallPaint from './WallPaint';
 import { FURNITURE_STYLES, styleApplies } from '../model3d/styles';
 import { defOf, CATALOG_LABEL } from '../model/furniture';
 import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
@@ -317,6 +318,8 @@ export default function Inspector() {
             </select>
           </label>
         </div>
+        <p className="eyebrow">Colore di questa parete</p>
+        <WallPaint wallId={w.id} />
         {actions}
       </>
     );

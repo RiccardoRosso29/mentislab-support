@@ -359,6 +359,15 @@ const check = (name, ok, detail = '') => {
       pocket: await n.getAttribute('[data-testid=opening-v-pocket]', 'aria-checked'),
     };
     check('Telefono: porta toccata e trasformata in scomparsa, noce', /scomparsa/.test(od.title || '') && od.noce === 'true' && od.pocket === 'true', JSON.stringify(od));
+    // categoria illuminazione nei mobili generici
+    await n.goto(BASE + '#demo');
+    await n.reload();
+    await n.waitForTimeout(1000);
+    await n.click('text=Aggiungi');
+    await n.click('text=Mobili generici');
+    await n.click('text=Illuminazione');
+    const lamps = await n.locator('text=Lampadario a sospensione').count() + await n.locator('text=Applique').count() + await n.locator('text=Plafoniera').count();
+    check('Telefono: categoria Illuminazione con lampadario, applique e plafoniera', lamps >= 3, `${lamps}`);
     // stanza a L
     await n.goto(BASE + '#app');
     await n.evaluate(() => localStorage.clear());

@@ -104,10 +104,12 @@ const PICS: Record<string, ReactNode> = {
   ),
   chair: (
     <>
-      <path d="M16 6h15v18" fill="none" />
-      <rect x="17" y="8" width="13" height="9" rx="2" fill={W} />
-      <rect x="14" y="22" width="20" height="4" rx="1.5" fill={F} />
-      <path d="M16 26l-1 15M32 26l1 15M31 6v20M16 31h16" />
+      {/* sedia vista di fronte: schienale dietro, seduta imbottita, gambe leggermente aperte */}
+      <path d="M17 24V9.5a3.5 3.5 0 0 1 3.5-3.5h7A3.5 3.5 0 0 1 31 9.5V24" fill={W} />
+      <path d="M17 13h14M17 17h14" opacity=".45" />
+      <path d="M19 27v12M29 27v12" opacity=".5" />
+      <rect x="13" y="22.5" width="22" height="5" rx="2" fill={F} />
+      <path d="M15 27.5l-1.5 13.5M33 27.5l1.5 13.5" strokeWidth="2" />
       {ground}
     </>
   ),
@@ -304,6 +306,43 @@ const PICS: Record<string, ReactNode> = {
       {ground}
     </>
   ),
+  pendant: (
+    <>
+      <path d="M18 4h12M24 4v14" />
+      <path d="M24 18c-9 0-14 6-15 12h30c-1-6-6-12-15-12z" fill={D} />
+      <path d="M20 33c1 2.5 2.4 3.5 4 3.5s3-1 4-3.5" fill="var(--pic-glow)" stroke="var(--pic-glow)" />
+      <path d="M14 37l-2 4M34 37l2 4M24 39v3" stroke="var(--pic-glow)" />
+    </>
+  ),
+  'ceiling-lamp': (
+    <>
+      <path d="M4 7h40" className="pic-ground" />
+      <path d="M11 7h26v3c0 5-5.8 8-13 8s-13-3-13-8z" fill={L} />
+      <path d="M16 23l-3 5M32 23l3 5M24 23v6M10 20l-4 3M38 20l4 3" stroke="var(--pic-glow)" />
+    </>
+  ),
+  'spot-track': (
+    <>
+      <path d="M4 7h40" className="pic-ground" />
+      <rect x="6" y="9" width="36" height="3" rx="1" fill={D} />
+      {[12, 24, 36].map((x) => (
+        <g key={x}>
+          <path d={`M${x} 12v3`} />
+          <rect x={x - 3.5} y="15" width="7" height="9" rx="2" fill={D} transform={`rotate(${(x - 24) * 0.9} ${x} 15)`} />
+        </g>
+      ))}
+      <path d="M8 30l-2 6M24 29v7M40 30l2 6" stroke="var(--pic-glow)" />
+    </>
+  ),
+  'wall-lamp': (
+    <>
+      <path d="M8 4v38" strokeWidth="3" opacity=".35" />
+      <rect x="9" y="17" width="4" height="10" rx="1" fill={D} />
+      <path d="M13 22h7" strokeWidth="2" />
+      <path d="M17 12h12l5 12H12z" fill={F} />
+      <path d="M18 29l-2 4M30 29l2 4M24 29v5M36 22l4 0" stroke="var(--pic-glow)" />
+    </>
+  ),
   'floor-lamp': (
     <>
       <path d="M17 5h14l4 10H13z" fill={F} />
@@ -415,6 +454,7 @@ export const GROUP_PIC: Record<string, string> = {
   Cucina: 'kitchen-base',
   Bagno: 'bathtub',
   'Ingresso e servizio': 'washing-machine',
+  Illuminazione: 'pendant',
   Decorazione: 'plant',
 };
 

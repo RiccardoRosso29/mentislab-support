@@ -33,7 +33,11 @@ export type Zone = LRect & { kind: 'door' | 'drawer' | 'open' | 'seat' | 'access
 export type FurnitureDef = {
   type: string;
   label: string;
-  group: 'Soggiorno' | 'Camera' | 'Studio' | 'Cucina' | 'Bagno' | 'Ingresso e servizio' | 'Decorazione';
+  group: 'Soggiorno' | 'Camera' | 'Studio' | 'Cucina' | 'Bagno' | 'Ingresso e servizio' | 'Illuminazione' | 'Decorazione';
+  /** appeso al soffitto: la quota si calcola dall'altezza del soffitto */
+  ceiling?: boolean;
+  /** fa luce: la sera si accende davvero nel 3D e nel render */
+  light?: boolean;
   w: number;
   d: number;
   h: number;
@@ -617,7 +621,8 @@ export const FURNITURE: FurnitureDef[] = [
   {
     type: 'floor-lamp',
     label: 'Lampada da terra',
-    group: 'Decorazione',
+    group: 'Illuminazione',
+    light: true,
     w: 35,
     d: 35,
     h: 160,
@@ -629,7 +634,8 @@ export const FURNITURE: FurnitureDef[] = [
     // si appoggia da sola sul comodino, sul cassettone o sulla scrivania
     type: 'table-lamp',
     label: 'Lampada da tavolo',
-    group: 'Decorazione',
+    group: 'Illuminazione',
+    light: true,
     w: 26,
     d: 26,
     h: 45,
@@ -637,6 +643,61 @@ export const FURNITURE: FurnitureDef[] = [
     color: '#e8dcc4',
     passage: { min: 0, comfort: 0 },
     parts: (i) => [p(0, 0, 0, i.w * 0.6, i.d * 0.6, 3, 'dark', 'cyl'), p(0, 0, 3, 2, 2, i.h * 0.55, 'metal', 'cyl'), p(0, 0, i.h * 0.55, i.w, i.d, i.h * 0.45, 'main', 'cyl')],
+  },
+  {
+    type: 'pendant',
+    label: 'Lampadario a sospensione',
+    group: 'Illuminazione',
+    ceiling: true,
+    light: true,
+    w: 45,
+    d: 45,
+    h: 80,
+    z: 190,
+    color: '#2a2d31',
+    passage: { min: 0, comfort: 0 },
+    parts: (i) => [p(0, 0, i.h - 4, 12, 12, 4, 'dark', 'cyl'), p(0, 0, 22, 1, 1, i.h - 26, 'dark', 'cyl'), p(0, 0, 0, i.w, i.d, 22, 'main', 'cyl')],
+  },
+  {
+    type: 'ceiling-lamp',
+    label: 'Plafoniera',
+    group: 'Illuminazione',
+    ceiling: true,
+    light: true,
+    w: 40,
+    d: 40,
+    h: 10,
+    z: 260,
+    color: '#f4f2ec',
+    passage: { min: 0, comfort: 0 },
+    parts: (i) => [p(0, 0, 0, i.w, i.d, i.h, 'linen', 'cyl')],
+  },
+  {
+    type: 'spot-track',
+    label: 'Faretti su binario',
+    group: 'Illuminazione',
+    ceiling: true,
+    light: true,
+    w: 120,
+    d: 8,
+    h: 14,
+    z: 256,
+    color: '#26282b',
+    passage: { min: 0, comfort: 0 },
+    parts: (i) => [p(0, 0, i.h - 3, i.w, 4, 3, 'dark'), ...[-0.35, 0, 0.35].map((k) => p(k * i.w, 0, 0, 7, 7, i.h - 3, 'dark', 'cyl'))],
+  },
+  {
+    type: 'wall-lamp',
+    label: 'Applique',
+    group: 'Illuminazione',
+    light: true,
+    w: 18,
+    d: 14,
+    h: 24,
+    z: 175,
+    color: '#e8dcc4',
+    passage: { min: 0, comfort: 0 },
+    parts: (i) => [p(0, -i.d / 2 + 1, 4, 10, 2, 16, 'dark'), p(0, 1, 0, i.w, i.d - 2, i.h, 'main', 'cyl')],
   },
 ];
 

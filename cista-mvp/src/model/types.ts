@@ -12,7 +12,11 @@ export type Wall = {
   thickness: number;
   height: number;
   kind: 'ext' | 'int';
+  /** pittura o rivestimento di una sola parete: l = lato verso la normale sinistra (a→b), r = l'altro; vince sulla stanza */
+  faces?: { l?: WallFace; r?: WallFace };
 };
+
+export type WallFace = { color?: string; finish?: WallFinish };
 
 export type OpeningKind = 'door' | 'sliding' | 'gap' | 'window' | 'window-fixed';
 

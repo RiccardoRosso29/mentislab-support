@@ -3,7 +3,7 @@ import type { Fixture, Item, Opening, Project, Vec } from './types';
 import type { Sel } from './store';
 import { add, localExtent, mul, obbCorners, obbOverlap, toWorld, uid, v, type Frame } from './geometry';
 import { collectObstacles } from './obstacles';
-import { footprintOf } from './furniture';
+import { defOf, footprintOf } from './furniture';
 import { nearestWall, snapToWall, wallGeom, removeWall } from './project';
 
 export const FIXTURE_DEFAULTS: Record<string, Omit<Fixture, 'id' | 'x' | 'y' | 'rot'>> = {
@@ -52,9 +52,12 @@ export function addFixtureAt(p: Project, kind: string, pt: Vec): { p: Project; i
 }
 
 /** mobili che stanno al centro della stanza: tutti gli altri, posati vicino a un muro, ci si appoggiano */
-const FREESTANDING = new Set(['coffee-table', 'dining-table', 'chair', 'stool', 'office-chair', 'armchair', 'rug', 'plant', 'floor-lamp']);
+const FREESTANDING = new Set(['coffee-table', 'dining-table', 'chair', 'stool', 'office-chair', 'armchair', 'rug', 'plant', 'floor-lamp', 'pendant', 'ceiling-lamp', 'spot-track']);
 
 export function addItem(p: Project, it: Item, reach = 30): Project {
+  // lampadari e plafoniere: appesi al soffitto vero della casa
+  if (defOf(it.type).ceiling && p.ceiling) it = { ...it, z: Math.max(150, p.ceiling - it.h) };
+  if (FREESTANDING.has(it.type) && defOf(it.type).ceiling) return { ...p, items: [...p.items, it] };
   const s = snapToWall(p, it, FREESTANDING.has(it.type) ? 30 : reach);
   return { ...p, items: [...p.items, s ?? it] };
 }

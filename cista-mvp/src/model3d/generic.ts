@@ -250,6 +250,38 @@ function stairs({ w, d, h }: Item): P[] {
   return out;
 }
 
+function pendant({ w, d, h }: Item): P[] {
+  const shade = Math.min(26, h * 0.35);
+  return [
+    part('rosone', 'cyl', 0, 0, h - 3, 12, 12, 3, 'detail'),
+    part('cavo', 'cyl', 0, 0, shade - 2, 0.6, 0.6, h - shade, 'detail'),
+    part('paralume', 'taper', 0, 0, 0, w, d, shade, 'body', { r: 0.35 }),
+    part('lampadina', 'cyl', 0, 0, 1, w * 0.3, d * 0.3, 3, 'front'),
+  ];
+}
+
+function ceilingLamp({ w, d, h }: Item): P[] {
+  return [part('base', 'cyl', 0, 0, h * 0.6, w, d, h * 0.4, 'detail'), part('diffusore', 'cyl', 0, 0, 0, w * 0.94, d * 0.94, h * 0.6, 'body')];
+}
+
+function spotTrack({ w, d, h }: Item): P[] {
+  return [
+    part('binario', 'rbox', 0, 0, h - 3, w, d, 3, 'detail', { r: 0.4 }),
+    ...[-0.36, 0, 0.36].flatMap((k) => [
+      part('attacco', 'cyl', k * w, 0, h - 6, 1.6, 1.6, 3, 'detail'),
+      part('faretto', 'cyl', k * w, 0, 0, Math.min(7, d), Math.min(7, d), h - 6, 'body'),
+    ]),
+  ];
+}
+
+function wallLamp({ w, d, h }: Item): P[] {
+  return [
+    part('piastra', 'rbox', 0, -d / 2 + 0.8, h * 0.25, 9, 1.6, h * 0.5, 'detail', { r: 0.6 }),
+    part('braccio', 'box', 0, -d / 2 + 4, h * 0.45, 1.4, 6, 1.4, 'detail'),
+    part('paralume', 'taper', 0, 1.5, 0, w, d - 3, h, 'body', { r: 0.75 }),
+  ];
+}
+
 export function genericSpec(it: Item): ModelSpec | null {
   const { w, d, h } = it;
   const fabric: MaterialKey = 'tessuto-grigio-chiaro';
@@ -375,6 +407,14 @@ export function genericSpec(it: Item): ModelSpec | null {
       return { family: 'custom', parts: tableLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
     case 'stairs':
       return { family: 'custom', parts: stairs(it), mats: { body: 'rovere-chiaro', detail: 'laminato-bianco' }, source: src };
+    case 'pendant':
+      return { family: 'custom', parts: pendant(it), mats: { body: 'metallo-nero', front: 'similpelle-bianca', detail: 'metallo-nero' }, source: src };
+    case 'ceiling-lamp':
+      return { family: 'custom', parts: ceilingLamp(it), mats: { body: 'similpelle-bianca', detail: 'metallo-bianco' }, source: src };
+    case 'spot-track':
+      return { family: 'custom', parts: spotTrack(it), mats: { body: 'metallo-nero', detail: 'metallo-nero' }, source: src };
+    case 'wall-lamp':
+      return { family: 'custom', parts: wallLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
     case 'stool':
       return { family: 'custom', parts: stool(it), mats: { body: 'rovere-chiaro', detail: 'metallo-nero' }, source: src };
     default:

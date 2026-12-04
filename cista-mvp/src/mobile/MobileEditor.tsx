@@ -20,7 +20,7 @@ import { autoHost, isOnTop } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { DEFAULT_WALL, FLOORS, PAINTS, WALL_FINISHES } from '../model/finishes';
-import { finishPreview } from '../model3d/walls';
+import WallPaint, { FinishSwatch } from '../editor/WallPaint';
 import { bestRoom, roomShot } from '../model/shots';
 import { activeLevel, addLevel, levelsOf, removeLevel, switchLevel } from '../model/levels';
 import { floorMaps } from '../model3d/floors';
@@ -32,7 +32,7 @@ import type { FloorMaterial, Item, Product, Project, Vec, WallFinish } from '../
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
+type SheetId = 'wallpaint' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
 
 /** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
 function MoveHint({ locked, item }: { locked: boolean; item?: Item }) {
@@ -616,17 +616,6 @@ function FloorSheet({ roomId }: { roomId: string }) {
   );
 }
 
-/** anteprima del rivestimento col colore scelto */
-function FinishSwatch({ id, color }: { id: WallFinish; color: string }) {
-  const [src, setSrc] = useState('');
-  useEffect(() => {
-    if (id === 'paint') return;
-    const t = setTimeout(() => setSrc(finishPreview(id, color, color.toLowerCase() === DEFAULT_WALL)), 30);
-    return () => clearTimeout(t);
-  }, [id, color]);
-  return <span className="m-swatch-img" style={{ background: id === 'paint' ? color : src ? `url(${src}) center / cover` : color }} />;
-}
-
 function PaintSheet({ roomId }: { roomId: string }) {
   const project = useStore((s) => s.project);
   const { apply } = useStore.getState();
@@ -1041,6 +1030,11 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                     Duplica
                   </button>
                 )}
+                {sel.kind === 'wall' && (
+                  <button onClick={() => setSheet('wallpaint')} data-testid="m-wall-paint">
+                    Colora
+                  </button>
+                )}
                 {sel.kind === 'opening' && opening && (opening.kind === 'door' || (opening.kind === 'window' && opening.mech !== 'slide')) && (
                   <button onClick={() => apply((p) => ({ ...p, openings: p.openings.map((o) => (o.id === sel.id ? { ...o, side: o.side === 1 ? -1 : 1 } : o)) }))} data-testid="m-flip">
                     Gira
@@ -1243,6 +1237,11 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       {sheet === 'render' && (
         <Sheet title="Che foto facciamo?" onClose={() => setSheet(null)} testId="m-sheet-render">
           <RenderChooser onRoom={(id) => doRender(id)} onView={() => doRender()} />
+        </Sheet>
+      )}
+      {sheet === 'wallpaint' && sel?.kind === 'wall' && (
+        <Sheet title="Colore di questa parete" onClose={() => setSheet(null)} testId="m-sheet-wallpaint">
+          <WallPaint wallId={sel.id} />
         </Sheet>
       )}
       {sheet === 'edit' && (
