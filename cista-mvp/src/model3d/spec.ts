@@ -110,7 +110,13 @@ export type Sofa = {
   /** altezza dei braccioli da terra */
   armH: number;
   arms: 'both' | 'left' | 'right' | 'none';
-  armStyle: 'square' | 'round' | 'slim';
+  armStyle: 'square' | 'round' | 'slim' | 'block';
+  /** spessore dei cuscini di seduta (predefinito 14) */
+  cushT?: number;
+  /** altezza del telaio dello schienale, quando i cuscini lo superano (predefinito: tutta l'altezza) */
+  backFrameH?: number;
+  /** cuscini decorativi ai lati (predefinito sì; no per i prodotti veri che non li hanno nelle foto) */
+  pillows?: boolean;
   seatCushions: number;
   backCushions: number;
   /** profondità dello schienale */
@@ -118,7 +124,7 @@ export type Sofa = {
   legH: number;
   legStyle: 'block' | 'taper' | 'metal' | 'hidden';
   /** chaise longue integrata: lato e larghezza (la profondità totale è quella del prodotto) */
-  chaise?: { side: 'left' | 'right'; w: number; d?: number };
+  chaise?: { side: 'left' | 'right'; w: number; d?: number; underArm?: boolean };
 };
 
 export type Desk = {

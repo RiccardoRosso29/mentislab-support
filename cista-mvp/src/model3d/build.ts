@@ -192,13 +192,14 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   const ch = s.chaise;
   const mainD = ch ? (ch.d ? d - ch.d : Math.min(d, 100)) : d;
   const yMain = -d / 2 + mainD / 2;
-  const cushT = 14;
+  const cushT = s.cushT ?? 14;
   const baseTop = s.seatH - cushT;
   const rr = s.armStyle === 'round' ? 7 : s.armStyle === 'square' ? 2.5 : 1.5;
   // basamento
   out.push(rbox(0, yMain, baseZ, w, mainD, baseTop - baseZ, body, 2));
   // schienale (tutta la larghezza)
-  out.push(rbox(0, -d / 2 + s.backD / 2, baseTop - 1, w, s.backD, h - baseTop + 1, body, 4));
+  const backTop = Math.min(h, s.backFrameH ?? h);
+  out.push(rbox(0, -d / 2 + s.backD / 2, baseTop - 1, w, s.backD, backTop - baseTop + 1, body, 4));
   // braccioli
   const armTopZ = s.armH;
   for (const [aw, ax] of [
@@ -216,18 +217,35 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
       const pad = Math.min(7, (armTopZ - baseZ) * 0.25);
       out.push(rbox(ax, yMain, baseZ, aw, mainD, armTopZ - baseZ - pad + 1, body, rr));
       out.push({ ...rbox(ax, yMain + 0.3, armTopZ - pad, aw - 0.6, mainD - 0.6, pad, body, 3), shape: 'cushion' });
+    } else if (s.armStyle === 'block') {
+      // bracciolo largo e pieno, con il cordoncino lungo il bordo superiore esterno
+      out.push(rbox(ax, yMain, baseZ, aw, mainD, armTopZ - baseZ, body, 4));
+      out.push({ ...box(ax, yMain + mainD / 2 - 1.6, armTopZ - 2.4, aw - 6, 1.3, 1.3, body), shape: 'cyl', axis: 'x' });
     } else out.push(rbox(ax, yMain, baseZ, aw, mainD, armTopZ - baseZ, body, rr));
   }
   // chaise longue
   if (ch) {
     const cx = ch.side === 'left' ? -w / 2 + ch.w / 2 : w / 2 - ch.w / 2;
     out.push(rbox(cx, -d / 2 + (d - 0.01) / 2, baseZ, ch.w, d - 0.01, baseTop - baseZ, body, 2));
-    out.push({ ...rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, ch.w - 3, d - s.backD - 1.5, cushT, front, 5), shape: 'cushion' });
+    if (ch.underArm) {
+      // il cuscino della chaise sta accanto al bracciolo; davanti al bracciolo un secondo cuscino copre tutta la larghezza
+      const aw = ch.side === 'left' ? armL : armR;
+      const sgn = ch.side === 'left' ? 1 : -1;
+      const ccx = cx + (sgn * aw) / 2;
+      // dietro, accanto al bracciolo; davanti al bracciolo un piano unico largo quanto tutta la chaise
+      const backL = mainD - s.backD;
+      out.push({ ...rbox(ccx, -d / 2 + s.backD + backL / 2 + 0.5, baseTop, ch.w - aw - 0.8, backL - 0.8, cushT, front, 5), shape: 'cushion' });
+      const fd = d - mainD;
+      if (fd > 10) out.push({ ...rbox(cx, -d / 2 + mainD + fd / 2 + 0.2, baseTop, ch.w - 1.4, fd - 1.4, cushT, front, 5), shape: 'cushion' });
+      out.push({ ...box(cx, d / 2 - 1.9, baseTop + cushT - 3.2, ch.w - 7, 1.3, 1.3, front), shape: 'cyl', axis: 'x' });
+    } else out.push({ ...rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, ch.w - 3, d - s.backD - 1.5, cushT, front, 5), shape: 'cushion' });
   }
   // cuscini di seduta
   const seatX0 = -w / 2 + armL;
-  const seatW = w - armL - armR - (ch ? ch.w : 0);
-  const sx0 = ch && ch.side === 'left' ? seatX0 + ch.w : seatX0;
+  // con la chaise sotto il bracciolo, la sua larghezza comprende già il bracciolo
+  const chSeat = ch ? ch.w - (ch.underArm ? (ch.side === 'left' ? armL : armR) : 0) : 0;
+  const seatW = w - armL - armR - chSeat;
+  const sx0 = ch && ch.side === 'left' ? seatX0 + chSeat : seatX0;
   const cwid = seatW / Math.max(1, s.seatCushions);
   const seatD = mainD - s.backD;
   for (let k = 0; k < s.seatCushions; k++) {
@@ -241,11 +259,11 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   const bD = 16;
   for (let k = 0; k < s.backCushions; k++) {
     // cuscini dello schienale appoggiati, leggermente inclinati all'indietro come quelli veri
-    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 + 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 7), shape: 'cushion', tilt: 9 });
+    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 + 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - (backTop < h ? 0 : 4)), front, 7), shape: 'cushion', tilt: 9 });
   }
   // cuscini decorativi ai due lati, appoggiati allo schienale (solo divani, non poltrone)
   const pil = Math.min(44, bw * 0.62, h - s.seatH - 6);
-  if (s.seatCushions >= 2 && pil > 25) {
+  if (s.seatCushions >= 2 && pil > 25 && s.pillows !== false) {
     const py = -d / 2 + s.backD + bD + 8;
     const ends = [-w / 2 + armL + pil / 2 + 4, w / 2 - armR - pil / 2 - 4];
     ends.forEach((x, i) => out.push({ ...rbox(x, py, s.seatH - 2, pil, 13, pil, 'lana', 5), shape: 'cushion', tilt: 16, tiltDir: i ? 350 : 10 }));
@@ -368,9 +386,14 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
     const y0 = -L / 2; // testa del materasso
     // guanciali appoggiati alla testiera, e davanti i cuscini decorativi più piccoli
     const pw = two ? mw / 2 - 7 : mw - 14;
+    // sopra il materasso resta lo spazio fino alla testiera: con una testiera bassa i guanciali stanno più distesi
+    const room = m.h - top;
+    const ph = Math.min(34, (room - 5.5) / 0.94);
     for (const x of two ? [-mw / 4, mw / 4] : [0]) {
-      out.push({ ...rbox(x, y0 + 9, top - 1.5, pw, 12, 34, 'biancheria', 6), shape: 'cushion', tilt: 20 });
-      if (pw > 45) out.push({ ...rbox(x, y0 + 24, top - 1, Math.min(42, pw * 0.65), 11, 30, 'lana', 5), shape: 'cushion', tilt: 14 });
+      if (ph >= 14) out.push({ ...rbox(x, y0 + 9, top - 1.5, pw, 12, ph, 'biancheria', 6), shape: 'cushion', tilt: 20 });
+      else out.push({ ...rbox(x, y0 + 20, top - 1.5, pw, 34, Math.max(4, Math.min(12, room - 0.5)), 'biancheria', 5), shape: 'cushion' });
+      const dh = Math.min(30, (room - 4.5) / 0.97);
+      if (pw > 45 && dh >= 14) out.push({ ...rbox(x, y0 + 24, top - 1, Math.min(42, pw * 0.65), 11, dh, 'lana', 5), shape: 'cushion', tilt: 14 });
     }
     // piumone: copre il letto dai cuscini in giù, ricade sui fianchi e ha il risvolto in testa
     const dy0 = y0 + 46;

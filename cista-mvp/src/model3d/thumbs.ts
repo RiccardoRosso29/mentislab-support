@@ -34,12 +34,12 @@ function renderer() {
   return gl;
 }
 
-function shoot(spec: ModelSpec, dims: Dims): string {
+function shoot(spec: ModelSpec, dims: Dims, tint?: string): string {
   const r = renderer();
   const scene = new THREE.Scene();
   scene.environment = env;
   scene.environmentIntensity = 0.75;
-  const obj = buildObject(spec, dims);
+  const obj = buildObject(spec, dims, { tint });
   scene.add(obj);
   const sun = new THREE.DirectionalLight('#fff6ea', 1.6);
   const big = Math.max(dims.w, dims.d, dims.h) / 100;
@@ -86,13 +86,13 @@ function closeSoon() {
   }, 4000);
 }
 
-export function productShot(key: string, spec: ModelSpec, dims: Dims): Promise<string> {
+export function productShot(key: string, spec: ModelSpec, dims: Dims, opts: { tint?: string } = {}): Promise<string> {
   const hit = cache.get(key);
   if (hit) return hit;
   const job = queue.then(
     async () => {
       // prima i materiali (fanno partire le texture fotografiche), poi la foto quando sono arrivate
-      disposeObject(buildObject(spec, dims));
+      disposeObject(buildObject(spec, dims, opts));
       await Promise.race([texturesSettled(), new Promise((r) => setTimeout(r, 4000))]);
     },
   ).then(
@@ -101,7 +101,7 @@ export function productShot(key: string, spec: ModelSpec, dims: Dims): Promise<s
         // una foto per fotogramma: la pagina resta fluida mentre le foto arrivano
         requestAnimationFrame(() => {
           try {
-            res(shoot(spec, dims));
+            res(shoot(spec, dims, opts.tint));
           } catch (e) {
             rej(e);
           } finally {

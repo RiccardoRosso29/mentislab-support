@@ -43,3 +43,29 @@ ANTHROPIC_API_KEY=... npm run model:photo -- --enable products/<cartella> --roun
 
 Controllo umano: laboratorio (`#modelli`) → inquadratura «Fronte»/«Lato» → «Confronta con una foto»:
 la foto si sovrappone al modello con trasparenza regolabile.
+
+## Prodotti senza modello approvato: il metodo in tre livelli
+
+Finché un prodotto non ha un modello approvato (sopra), l'app lo disegna con `productModel()`
+(`src/model3d/productLook.ts`). Il risultato è fedele quanto le informazioni che abbiamo, e ogni livello si aggiunge al precedente.
+
+1. **Misure.** Vengono sempre dalla scheda del negozio, anche quelle scritte nel testo (per esempio «chaise 163 cm»).
+   Il test `tests/productLook.test.ts` controlla che *ogni* prodotto del catalogo dia un modello valido alle sue misure.
+2. **Colore e materiale.** Si leggono in automatico dal nome della variante, senza lavoro a mano.
+   - Il tessuto: «Kelinge grigio-turchese» diventa tessuto chiaro tinto `#4a7577`.
+   - Il legno: «mordente marrone chiaro» diventa teak; «rovere/nero» diventa rovere con dettagli in metallo nero.
+   - La pelle: «Murum nero» diventa pelle tinta di nero.
+   - Il vetro: «…/vetro» diventa un piano di vetro.
+
+   Per un colore o un tessuto nuovo si aggiunge una riga alle tabelle `COLORS`, `WOODS` o `FABRICS`.
+3. **Forma.** Si scrive una *scheda forma* per **linea di prodotto** (KIVIK, GLOSTAD…) e vale per tutte le varianti e le misure della linea.
+   Le scelte sono poche: braccioli (forma, larghezza), cuscini (numero, spessore), chaise (sotto il bracciolo o no), gambe (tipo, altezza).
+
+### Come aggiungere una linea (circa 10 minuti, nessun costo)
+
+1. Aprire le foto ufficiali della linea sul sito del negozio, a mano. Niente scraping.
+2. Scrivere in `SHAPE_SHEETS` una scheda con `line`, `retailer`, `categories` e `source`, dove `source` dice quali foto sono state viste.
+3. Mettere nella funzione (`sofa: (m) => …`) solo ciò che si vede davvero nelle foto. Ciò che il negozio non dichiara (per esempio la larghezza dei braccioli) va calcolato in proporzione alle misure vere e marcato come stima nel commento.
+4. Controllare con la vista prodotto («Forma della linea …» nel cartellino) e far girare `npx vitest run tests/productLook.test.ts`.
+
+Quando poi arriva un modello approvato dalla catena foto → modello, questo prende il posto del metodo a tre livelli.

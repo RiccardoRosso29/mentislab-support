@@ -376,7 +376,7 @@ export function genericSpec(it: Item): ModelSpec | null {
         mattressW: mw,
         mattressL: ml,
         mattressH: 20,
-        headH: Math.max(60, Math.min(h, 110)),
+        headH: Math.max(40, Math.min(h, 140)),
         footH: 36,
         post: 6,
         railH: 16,

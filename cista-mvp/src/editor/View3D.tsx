@@ -14,6 +14,8 @@ import { faceLook, faceSpans, wallRooms } from '../model/wallfaces';
 import { labelPoint } from '../model/geometry';
 import { collisions, dragTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
+import { productById } from '../model/catalog';
+import { productModel } from '../model3d/productLook';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
 import { onTexLoad } from '../model3d/texlib';
@@ -378,7 +380,9 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
   // senza prodotto vero: lo stesso costruttore dei prodotti veri (cuscini, gambe, maniglie), se il tipo ce l'ha
   const generic = useMemo(() => {
     if (real) return null;
-    const g = genericModel(it);
+    // prodotto vero senza modello approvato: forma della sua linea, colore e materiale della variante
+    const prod = it.productId ? productById(it.productId) : undefined;
+    const g = prod ? productModel(prod, it) : genericModel(it);
     return g && validateSpec(g.spec, g.dims).errors.length === 0 ? g : null;
   }, [it, real]);
   const parts = useMemo(() => (real || generic ? [] : def.parts(it)), [it, def, real, generic]);
@@ -400,7 +404,7 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
       {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
       {generic && (
         <group position={[0, 0, generic.dy * M]}>
-          <ProductObject spec={generic.spec} dims={generic.dims} tint={it.color} />
+          <ProductObject spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : it.color} />
         </group>
       )}
       {parts.map((p, i) => (

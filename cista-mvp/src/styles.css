@@ -690,6 +690,9 @@ img.m-elev { object-fit: cover; }
 .m-lvlbtn span { max-width: 7ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* sul telefono stretto il nome dell'inquadratura lascia posto: l'icona basta, il menu dice il resto */
 @media (max-width: 430px) { .m-cambtn span { display: none; } }
+/* 2D/3D e il box degli strumenti alla stessa altezza: stessi 3 px di cornice e tasti da 36 px */
+.m-viewseg, .m-vtools { box-sizing: border-box; height: 42px; padding: 3px; display: inline-flex; align-items: center; }
+.m-viewseg button { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; }
 .m-banner b { color: var(--ink); }
 .m-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .m-shot { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
