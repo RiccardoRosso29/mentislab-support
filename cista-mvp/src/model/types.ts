@@ -18,7 +18,36 @@ export type Wall = {
   faces?: { l?: WallFace; r?: WallFace };
 };
 
-export type RailKind = 'parapet' | 'metal' | 'glass';
+export type RailKind = 'parapet' | 'metal' | 'glass' | 'wood' | 'hedge' | 'net';
+
+/** tetto: piano, a una falda, a due falde (a capanna), a padiglione */
+export type RoofKind = 'flat' | 'shed' | 'gable' | 'hip';
+/** manto di copertura */
+export type RoofCover = 'coppi' | 'tegole' | 'ardesia' | 'lamiera' | 'ghiaia' | 'verde';
+export type Roof = {
+  id: string;
+  /** ingombro esterno dei muri sotto il tetto (filo esterno), in cm */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  kind: RoofKind;
+  /** pendenza delle falde in gradi */
+  pitch: number;
+  /** sporto di gronda oltre il filo dei muri, cm */
+  overhang: number;
+  /** direzione del colmo (due falde) o della pendenza (una falda): lungo x o lungo y */
+  ridge: 'x' | 'y';
+  /** una falda: il lato basso (verso cui scende) è quello con la coordinata più grande (+1) o più piccola (-1) */
+  low?: 1 | -1;
+  /** quota della linea di gronda sul filo dei muri (sopra il pavimento del piano terra), cm */
+  z: number;
+  cover: RoofCover;
+  /** tetto piano: altezza del parapetto perimetrale (0 = senza) */
+  parapet?: number;
+  /** colore delle pareti del timpano (sotto le falde); senza, intonaco bianco */
+  gableColor?: string;
+};
 
 export type WallFace = { color?: string; finish?: WallFinish };
 
@@ -213,6 +242,8 @@ export type Project = {
   items: Item[];
   rooms: Room[];
   dims: Dimension[];
+  /** tetti della casa (uno o più: corpo principale, garage, portico…) */
+  roofs?: Roof[];
   background?: Background;
   /** budget della casa e delle singole stanze (id della stanza → euro) */
   budget?: { total?: number; rooms?: Record<string, number> };

@@ -1,7 +1,8 @@
 import { linkGuests } from './hosts';
 import { create } from 'zustand';
-import type { Project } from './types';
+import type { Project, RailKind } from './types';
 import { demoProject } from '../data/demo-project';
+import { isDemo } from '../data/demos';
 import { track } from './analytics';
 
 export type Tool =
@@ -9,6 +10,9 @@ export type Tool =
   | 'wall'
   | 'room'
   | 'terrace'
+  | 'garden'
+  | 'fence'
+  | 'roof'
   | 'door'
   | 'sliding'
   | 'gap'
@@ -49,6 +53,8 @@ type State = {
   panel: SidePanel;
   wallKind: 'ext' | 'int';
   wallThickness: number;
+  /** tipo di recinzione che si disegna con lo strumento Recinzione */
+  fenceKind: RailKind;
   /** lato del muro toccato (1 = verso la normale sinistra a→b): per colorare una sola parete */
   wallSide: 1 | -1 | null;
   /** la stanza da cui si guarda la parete selezionata (per colorarne solo il tratto) */
@@ -67,7 +73,7 @@ type State = {
   redo: () => void;
   select: (s: Sel) => void;
   setTool: (t: Tool, placeType?: string | null) => void;
-  set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'daytime' | 'lift' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness' | 'wallSide' | 'wallRoom'>>) => void;
+  set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'daytime' | 'lift' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness' | 'wallSide' | 'wallRoom' | 'fenceKind'>>) => void;
 };
 
 const KEY = 'cista:project';
@@ -133,10 +139,11 @@ export const useStore = create<State>((set, get) => ({
   panel: 'library',
   wallKind: 'int',
   wallThickness: 10,
+  fenceKind: 'wood',
   saved: false,
   savedAt: null,
   saveError: false,
-  load: (p) => set({ project: linkGuests(p), past: [], future: [], sel: null, tool: 'select', placeType: null, saved: p.id !== 'demo-trilocale' }),
+  load: (p) => set({ project: linkGuests(p), past: [], future: [], sel: null, tool: 'select', placeType: null, saved: !isDemo(p.id) }),
   apply: (fn, record = true) => {
     const cur = get().project;
     const next = fn(cur);
@@ -168,7 +175,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let firstEdit = true;
 useStore.subscribe((s, prev) => {
   if (s.project === prev.project) return;
-  if (s.project.id === 'demo-trilocale') return;
+  if (isDemo(s.project.id)) return;
   // la lista condivisa da un altro si guarda e basta: non entra tra i tuoi progetti
   if (s.project.id.startsWith('view-')) return;
   // un progetto ancora vuoto non si salva: alla prossima visita si riparte dalla scelta iniziale

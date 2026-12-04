@@ -161,6 +161,19 @@ const check = (name, ok, detail = '') => {
     check('«?» apre le scorciatoie da tastiera', (await page.getByText('Scorciatoie da tastiera', { exact: true }).count()) === 1);
     await page.keyboard.press('Escape');
 
+    // 7c. case di esempio: villa con tetto a padiglione e attico con tetto verde, senza conflitti d'uso
+    for (const [route, kind, cover] of [['demo-villa', 'hip', 'coppi'], ['demo-attico', 'flat', 'verde']]) {
+      await page.goto(BASE + '#' + route);
+      await page.waitForSelector('[data-testid="view3d"] canvas', { timeout: 10000 });
+      await page.click('[data-testid="tab-library"]');
+      await page.waitForTimeout(800);
+      const kindOn = await page.locator(`[data-testid="roof-kind-${kind}"][aria-pressed="true"]`).count();
+      const coverOn = await page.locator(`[data-testid="roof-cover-${cover}"][aria-pressed="true"]`).count();
+      const usage = await page.locator('[data-testid="usage-menu"] summary').innerText();
+      check(`Demo ${route}: si apre con il tetto (${kind}, ${cover}) e nessun conflitto d'uso`, kindOn === 1 && coverOn === 1 && /✓/.test(usage), `${kindOn}/${coverOn} · ${usage}`);
+    }
+    check('Strumento recinzione con i suoi tipi', (await page.locator('[data-testid="fence-kind"] option').count()) >= 4);
+
     // 8. pagina «per misura»
     await page.goto(BASE + '#stendini-sotto-140');
     const seoCards = await page.locator('[data-testid="product-card"]').count();
@@ -452,7 +465,7 @@ const check = (name, ok, detail = '') => {
     await n.click('[data-testid=m-tab-generic]');
     await n.click('[data-testid=m-group-0]');
     const noOut = await n.locator('[data-testid=m-generic-umbrella], [data-testid=m-generic-out-sofa]').count();
-    check('Telefono: arredo da esterno in una sezione a parte (Esterno), non tra i generici', outCats === 5 && umb === 1 && noOut === 0, `${outCats} sottogruppi, ombrellone ${umb}, nei generici ${noOut}`);
+    check('Telefono: arredo da esterno in una sezione a parte (Esterno), non tra i generici', outCats === 8 && umb === 1 && noOut === 0, `${outCats} sottogruppi, ombrellone ${umb}, nei generici ${noOut}`);
     // stanza a L
     await n.goto(BASE + '#app');
     await n.evaluate(() => localStorage.clear());
@@ -491,7 +504,7 @@ const check = (name, ok, detail = '') => {
     check('Planimetria: muri, stanze e porta riconosciuti nel browser', /3 stanze/.test(found) && /[1-9]\d* apertur[ae]/.test(found), found);
     await n.fill('[data-testid=plan-width]', '12');
     await n.click('[data-testid=plan-create]');
-    await n.waitForTimeout(1200);
+    await n.waitForFunction(() => JSON.parse(localStorage.getItem('cista:project') || 'null')?.rooms?.length > 0, null, { timeout: 8000 }).catch(() => {});
     const pp = await n.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
     const pxs = pp.nodes.map((q) => q.x);
     const wid = Math.max(...pxs) - Math.min(...pxs) + 30;

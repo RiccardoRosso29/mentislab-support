@@ -24,6 +24,8 @@ import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { FLOORS } from '../model/finishes';
 import { OUTDOOR_SUBS } from '../model/furnitureMore';
+import RoofPanel from '../editor/RoofPanel';
+import { RAIL } from '../model/outdoor';
 import RailPicker from '../editor/RailPicker';
 import WallPaint from '../editor/WallPaint';
 import { bestRoom, roomShot } from '../model/shots';
@@ -37,7 +39,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'wallpaint' | 'rail' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
+type SheetId = 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -87,8 +89,10 @@ function selName(p: Project, sel: NonNullable<ReturnType<typeof useStore.getStat
   switch (sel.kind) {
     case 'room':
       return p.rooms.find((r) => r.id === sel.id)?.name ?? 'Stanza';
-    case 'wall':
-      return 'Muro';
+    case 'wall': {
+      const w = p.walls.find((x) => x.id === sel.id);
+      return w?.rail ? (RAIL[w.rail].fence ? 'Recinzione' : 'Ringhiera') : 'Muro';
+    }
     case 'node':
       return 'Angolo del muro';
     case 'opening':
@@ -729,6 +733,9 @@ const BUILD: [Tool, string, string][] = [
   ['room', 'Stanza', 'Trascina da un angolo all’altro'],
   ['terrace', 'Terrazzo', 'Trascina dalla facciata verso fuori'],
   ['wall', 'Muri', 'Tocca ogni angolo, poi Fine'],
+  ['roof', 'Tetto', 'A falde, a padiglione o piano'],
+  ['garden', 'Giardino', 'Trascina il prato'],
+  ['fence', 'Recinzione', 'Tocca ogni palo, poi Fine'],
   ['door', 'Porta', 'Tocca un muro'],
   ['sliding', 'Scorrevole', 'Tocca un muro'],
   ['window', 'Finestra', 'Tocca un muro'],
@@ -769,6 +776,15 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
     return () => ro.disconnect();
   });
   const [sheet, setSheet] = useState<SheetId>(null);
+  const [roofSel, setRoofSel] = useState<string | undefined>();
+  useEffect(() => {
+    const on = (e: Event) => {
+      setRoofSel((e as CustomEvent<string>).detail);
+      setSheet('roof');
+    };
+    window.addEventListener('cista-roof', on);
+    return () => window.removeEventListener('cista-roof', on);
+  }, []);
   const [planImport, setPlanImport] = useState(false);
   // «Casa» (pianta o 3D) oppure «Lista»: due schede dello stesso progetto, con la barra in basso sempre presente
   const [pane, setPane] = useState(pane0);
@@ -1176,6 +1192,10 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                 className="m-type"
                 data-testid={`m-tool-${t}`}
                 onClick={() => {
+                  if (t === 'roof') {
+                    setSheet('roof');
+                    return;
+                  }
                   set({ view: '2d' });
                   setTool(t);
                   setSheet(null);
@@ -1187,6 +1207,18 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               </button>
             ))}
           </div>
+        </Sheet>
+      )}
+      {sheet === 'roof' && (
+        <Sheet title="Tetto" onClose={() => setSheet(null)} testId="m-sheet-roof">
+          <RoofPanel
+            selected={roofSel}
+            onDraw={() => {
+              set({ view: '2d' });
+              setTool('roof');
+              setSheet(null);
+            }}
+          />
         </Sheet>
       )}
       {sheet === 'replace' && item && (

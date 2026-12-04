@@ -1,19 +1,23 @@
 import { useStore } from '../model/store';
 import type { RailKind } from '../model/types';
-import { RAIL, railsOf, roomOfRail, setRail } from '../model/outdoor';
+import { FENCE_KINDS, fenceChain, RAIL, RAIL_KINDS, railsOf, roomOfRail, setRail } from '../model/outdoor';
 
 /** sceglie ringhiera, parapetto in muratura o vetro per tutto il bordo di un terrazzo */
 export default function RailPicker({ wallId, roomId }: { wallId?: string; roomId?: string }) {
   const project = useStore((s) => s.project);
   const { apply } = useStore.getState();
   const wall = wallId ? project.walls.find((w) => w.id === wallId) : undefined;
-  const room = roomId ? project.rooms.find((r) => r.id === roomId) : wall && roomOfRail(project, wall);
-  const ids = room ? railsOf(project, room).map((w) => w.id) : wall ? [wall.id] : [];
+  const room0 = roomId ? project.rooms.find((r) => r.id === roomId) : wall && roomOfRail(project, wall);
+  const fence = room0?.outdoor === 'garden' || (!!wall && (!room0 || !!(wall.rail && RAIL[wall.rail].fence)));
+  // una recinzione cambia tutta insieme lungo la sua catena; un terrazzo su tutto il bordo
+  const room = fence && wall ? undefined : room0;
+  const ids = room ? railsOf(project, room).map((w) => w.id) : wall ? fenceChain(project, wall).map((w) => w.id) : [];
   if (!ids.length) return null;
   const cur = project.walls.find((w) => w.id === ids[0])?.rail;
+  const kinds = fence ? FENCE_KINDS : RAIL_KINDS;
   return (
     <div className="m-swatches rail-pick" data-testid="rail-picker">
-      {(Object.keys(RAIL) as RailKind[]).map((k) => (
+      {kinds.map((k) => (
         <button key={k} className="m-swatch" aria-pressed={cur === k} onClick={() => apply((p) => setRail(p, ids, k))} data-testid={`rail-${k}`}>
           <RailSwatch kind={k} />
           <b>{RAIL[k].label}</b>
@@ -41,6 +45,32 @@ function RailSwatch({ kind }: { kind: RailKind }) {
           {Array.from({ length: 12 }, (_, i) => (
             <path key={i} d={`M${5 + i * 5} 10v19`} />
           ))}
+        </g>
+      )}
+      {kind === 'wood' && (
+        <g>
+          {Array.from({ length: 6 }, (_, i) => (
+            <rect key={i} x="2" y={6 + i * 4.3} width="60" height="3.4" fill={i % 2 ? '#8a5a35' : '#9b6a42'} />
+          ))}
+          <rect x="6" y="4" width="3" height="28" fill="#5d3d24" />
+          <rect x="55" y="4" width="3" height="28" fill="#5d3d24" />
+        </g>
+      )}
+      {kind === 'hedge' && (
+        <g>
+          <path d="M0 32V14c4-5 8-3 11-6 3 3 7 0 10 3 4-4 8-1 11-4 3 3 7 1 10 4 4-3 7 0 11-3 3 3 6 1 11 5v19z" fill="#4f7a38" />
+          {Array.from({ length: 22 }, (_, i) => (
+            <circle key={i} cx={(i * 13) % 64} cy={16 + ((i * 7) % 14)} r="2.2" fill={i % 3 ? '#628f45' : '#3f6630'} />
+          ))}
+        </g>
+      )}
+      {kind === 'net' && (
+        <g stroke="#3d6b45" strokeWidth=".7" fill="none">
+          {Array.from({ length: 14 }, (_, i) => (
+            <path key={i} d={`M${-10 + i * 6} 31l14-22M${-10 + i * 6} 9l14 22`} />
+          ))}
+          <path d="M3 9h58M3 31h58" strokeWidth="1.2" />
+          <path d="M6 6v26M58 6v26" stroke="#2f4f35" strokeWidth="2.4" />
         </g>
       )}
       {kind === 'glass' && (

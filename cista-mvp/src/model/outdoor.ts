@@ -7,11 +7,17 @@ import { uid } from './geometry';
  * gli altri lati diventano parapetti o ringhiere alti circa 1 m (in Italia almeno 100 cm, spesso 105–110).
  */
 export const RAIL_HEIGHT = 105;
-export const RAIL: Record<RailKind, { label: string; hint: string; thickness: number }> = {
-  parapet: { label: 'Parapetto in muratura', hint: 'Muretto pieno con copertina', thickness: 14 },
-  metal: { label: 'Ringhiera in metallo', hint: 'Montanti e corrimano', thickness: 6 },
-  glass: { label: 'Parapetto in vetro', hint: 'Lastre di vetro e corrimano', thickness: 6 },
+export const RAIL: Record<RailKind, { label: string; hint: string; thickness: number; height: number; fence?: boolean }> = {
+  parapet: { label: 'Parapetto in muratura', hint: 'Muretto pieno con copertina', thickness: 14, height: RAIL_HEIGHT },
+  metal: { label: 'Ringhiera in metallo', hint: 'Montanti e corrimano', thickness: 6, height: RAIL_HEIGHT },
+  glass: { label: 'Parapetto in vetro', hint: 'Lastre di vetro e corrimano', thickness: 6, height: RAIL_HEIGHT },
+  wood: { label: 'Frangivista in legno', hint: 'Doghe orizzontali, 180 cm', thickness: 8, height: 180, fence: true },
+  hedge: { label: 'Siepe', hint: 'Lauro o fotinia, 160 cm', thickness: 60, height: 160, fence: true },
+  net: { label: 'Rete metallica', hint: 'Plastificata verde su paletti, 150 cm', thickness: 5, height: 150, fence: true },
 };
+/** tipi per i bordi dei terrazzi e per le recinzioni del giardino */
+export const RAIL_KINDS = (Object.keys(RAIL) as RailKind[]).filter((k) => !RAIL[k].fence);
+export const FENCE_KINDS = (Object.keys(RAIL) as RailKind[]).filter((k) => RAIL[k].fence || k === 'parapet' || k === 'metal');
 
 export const isOutdoor = (r?: Pick<Room, 'outdoor'>) => !!r?.outdoor;
 export const OUTDOOR_LABEL: Record<NonNullable<Room['outdoor']>, string> = { terrace: 'Terrazzo', balcony: 'Balcone', garden: 'Giardino' };
@@ -108,10 +114,54 @@ export function addTerrace(pr: Project, a: Vec, b: Vec, rail: RailKind = 'metal'
   return { p: { ...p, rooms: [...p.rooms, room] }, roomId: room.id };
 }
 
+/** giardino: un ambiente esterno a prato, senza ringhiere (la recinzione si disegna a parte) */
+export function addGarden(pr: Project, a: Vec, b: Vec, name = 'Giardino'): { p: Project; roomId: string } {
+  const x0 = Math.min(a.x, b.x);
+  const x1 = Math.max(a.x, b.x);
+  const y0 = Math.min(a.y, b.y);
+  const y1 = Math.max(a.y, b.y);
+  const room: Room = {
+    id: uid('r'),
+    name,
+    floor: 'grass',
+    outdoor: 'garden',
+    poly: [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ],
+  };
+  return { p: { ...pr, rooms: [...pr.rooms, room] }, roomId: room.id };
+}
+
+/** tutti i tratti di recinzione collegati a questo (stessa catena di pali) */
+export function fenceChain(p: Project, w: Wall): Wall[] {
+  const seen = new Set([w.id]);
+  const todo = [w];
+  while (todo.length) {
+    const c = todo.pop()!;
+    for (const o of p.walls)
+      if (o.rail && !seen.has(o.id) && (o.a === c.a || o.a === c.b || o.b === c.a || o.b === c.b)) {
+        seen.add(o.id);
+        todo.push(o);
+      }
+  }
+  return p.walls.filter((x) => seen.has(x.id));
+}
+
 /** cambia il tipo di ringhiera a tutti i bordi di un terrazzo (quelli che toccano il suo poligono) */
 export function setRail(p: Project, wallIds: string[], rail: RailKind): Project {
   const t = RAIL[rail].thickness;
-  return { ...p, walls: p.walls.map((w) => (wallIds.includes(w.id) && w.rail ? { ...w, rail, thickness: t } : w)) };
+  return {
+    ...p,
+    walls: p.walls.map((w) => {
+      if (!wallIds.includes(w.id) || !w.rail) return w;
+      // cambiando tra ringhiera e recinzione cambia anche l'altezza tipica
+      const h = !!RAIL[w.rail].fence === !!RAIL[rail].fence ? w.height : RAIL[rail].height;
+      return { ...w, rail, thickness: t, height: h };
+    }),
+  };
 }
 
 const distSeg = (p: Vec, a: Vec, b: Vec) => {

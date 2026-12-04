@@ -37,6 +37,21 @@ describe('importazione dai feed', () => {
     expect(classify('Silla de oficina ergonómica')).toBe('office-chair');
     expect(classify('Divano letto 3 posti')).toBe('sofa-bed');
   });
+
+  it('riconosce l’arredo da giardino prima dei mobili di casa', () => {
+    expect(classify('Tavolo da giardino allungabile in alluminio')).toBe('garden-table');
+    expect(classify('Set salotto da giardino in rattan 4 posti')).toBe('garden-sofa');
+    expect(classify('Sedia da esterno impilabile')).toBe('garden-chair');
+    expect(classify('Mesa de jardín extensible')).toBe('garden-table');
+    expect(classify('Ombrellone decentrato 3x3 m')).toBe('parasol');
+    expect(classify('Lettino prendisole reclinabile')).toBe('sunbed');
+    expect(classify('Barbecue a gas 3 fuochi')).toBe('bbq');
+    expect(classify('Gazebo 3x3 pieghevole')).toBe('gazebo');
+    expect(classify('Piscina fuori terra rettangolare')).toBe('pool');
+    expect(classify('Tenda da sole a bracci estensibili')).toBe('awning');
+    // un lettino per bambini resta un letto, non un prendisole
+    expect(classify('Lettino per bambini con sponde')).not.toBe('sunbed');
+  });
 });
 
 describe('foto dei prodotti dai feed', () => {

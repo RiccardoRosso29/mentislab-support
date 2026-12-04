@@ -3,7 +3,10 @@ import { useStore } from '../model/store';
 import { FURNITURE, newItem, type FurnitureDef } from '../model/furniture';
 import { TEMPLATES } from '../data/templates';
 import { emptyProject } from '../model/project';
-import type { Project } from '../model/types';
+import type { Project, RailKind } from '../model/types';
+import RoofPanel from './RoofPanel';
+import { OUTDOOR_SUBS } from '../model/furnitureMore';
+import { FENCE_KINDS, RAIL } from '../model/outdoor';
 
 function MiniPlan({ def }: { def: FurnitureDef }) {
   const it = newItem(def.type, 0, 0);
@@ -29,6 +32,7 @@ export default function Library() {
   const project = useStore((s) => s.project);
   const wallKind = useStore((s) => s.wallKind);
   const wallThickness = useStore((s) => s.wallThickness);
+  const fenceKind = useStore((s) => s.fenceKind);
   const { setTool, apply, load, set } = useStore.getState();
   const fileRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
@@ -67,17 +71,41 @@ export default function Library() {
           </label>
         </div>
       </div>
+      <div>
+        <p className="eyebrow">Recinzione</p>
+        <div className="fields" style={{ marginTop: 6 }}>
+          <label className="field full">
+            Tipo di recinzione
+            <select value={fenceKind} onChange={(e) => { set({ fenceKind: e.target.value as RailKind }); setTool('fence'); }} data-testid="fence-kind">
+              {FENCE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {RAIL[k].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+      <div>
+        <p className="eyebrow">Tetto</p>
+        <RoofPanel onDraw={() => setTool('roof')} />
+      </div>
       {groups.map((g) => (
         <div key={g}>
           <p className="eyebrow">{g === 'Esterno' ? 'Esterno · terrazzi, balconi e giardino' : g}</p>
-          <div className="lib-grid" style={{ marginTop: 6 }}>
-            {FURNITURE.filter((f) => f.group === g).map((f) => (
-              <button key={f.type} aria-pressed={tool === 'place' && placeType === f.type} onClick={() => setTool('place', f.type)} data-testid={`lib-${f.type}`}>
-                <MiniPlan def={f} />
-                {f.label}
-              </button>
-            ))}
-          </div>
+          {(g === 'Esterno' ? [...OUTDOOR_SUBS] : [undefined]).map((sub) => (
+            <div key={sub ?? g}>
+              {sub && <p className="note lib-sub">{sub}</p>}
+              <div className="lib-grid" style={{ marginTop: 6 }}>
+                {FURNITURE.filter((f) => f.group === g && (!sub || f.sub === sub)).map((f) => (
+                  <button key={f.type} aria-pressed={tool === 'place' && placeType === f.type} onClick={() => setTool('place', f.type)} data-testid={`lib-${f.type}`}>
+                    <MiniPlan def={f} />
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       ))}
       <div>

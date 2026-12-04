@@ -64,15 +64,15 @@ export const FLOOR_ROUGH: Record<FloorKind, number> = {
   gravel: 0.95,
 };
 
-const PX = 1024;
+export const PX = 1024;
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
 /** rumore a macchie morbide (somma di cerchi sfumati): pietra, cemento, variazioni di tono */
-function mottle(g: CanvasRenderingContext2D, rnd: () => number, n: number, r0: number, r1: number, rgb: string, a: number, x0 = 0, y0 = 0, w = PX, h = PX) {
+export function mottle(g: CanvasRenderingContext2D, rnd: () => number, n: number, r0: number, r1: number, rgb: string, a: number, x0 = 0, y0 = 0, w = PX, h = PX) {
   for (let i = 0; i < n; i++) {
     const x = x0 + rnd() * w;
     const y = y0 + rnd() * h;
@@ -85,7 +85,7 @@ function mottle(g: CanvasRenderingContext2D, rnd: () => number, n: number, r0: n
   }
 }
 
-function canvases() {
+export function canvases() {
   const mk = () => {
     const c = document.createElement('canvas');
     c.width = c.height = PX;

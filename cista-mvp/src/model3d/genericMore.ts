@@ -1,5 +1,6 @@
 import type { Item } from '../model/types';
 import type { CustomPart, MaterialKey, ModelSpec } from './spec';
+import { gardenSpec } from './genericGarden';
 
 /**
  * Modelli 3D dei mobili generici aggiunti in furnitureMore.ts (interni e arredo da esterno).
@@ -411,6 +412,6 @@ export function moreSpec(it: Item): ModelSpec | null {
         'metallo-cromo',
       );
     default:
-      return null;
+      return gardenSpec(it);
   }
 }

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { materialFor } from '../model3d/three';
+import { roofGeometry } from '../model3d/roofGeom';
+import { roofMaps } from '../model3d/roofTex';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Fixture, Item, OpeningStyle, Project, WallFinish } from '../model/types';
+import type { Fixture, Item, OpeningStyle, Project, Roof, WallFinish } from '../model/types';
 import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomAt, roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
@@ -494,42 +497,99 @@ function DoorLeaf({ len, h, style }: { len: number; h: number; style: OpeningSty
 const railMetal = new THREE.MeshStandardMaterial({ color: '#3c4044', roughness: 0.45, metalness: 0.4 });
 const railPlaster = new THREE.MeshStandardMaterial({ color: '#ece8e0', roughness: 0.9 });
 const railStone = new THREE.MeshStandardMaterial({ color: '#d9d4ca', roughness: 0.6 });
+const railWood = materialFor('teak');
+const railLeaf = materialFor('foglie');
+const railNet = new THREE.MeshStandardMaterial({ color: '#4d6b45', roughness: 0.7, metalness: 0.2, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+
 function Railing({ p, wallId }: { p: Project; wallId: string }) {
   const w = p.walls.find((x) => x.id === wallId)!;
   const g = wallGeom(p, w);
   const ang = -Math.atan2(g.dir.y, g.dir.x);
   const H = w.height;
+  const ops = p.openings.filter((o) => o.wallId === w.id);
+  const opKey = ops.map((o) => `${o.kind}:${o.offset}:${o.width}:${o.height}`).join('|');
   const parts = useMemo(() => {
-    const metal: THREE.BufferGeometry[] = [];
-    const glass: THREE.BufferGeometry[] = [];
-    const wall: THREE.BufferGeometry[] = [];
-    const stone: THREE.BufferGeometry[] = [];
+    const L: Record<'metal' | 'glass' | 'wall' | 'stone' | 'wood' | 'leaf' | 'net', THREE.BufferGeometry[]> = { metal: [], glass: [], wall: [], stone: [], wood: [], leaf: [], net: [] };
     // box lungo il muro: s da a verso b, z da terra, t spessore
-    const box = (list: THREE.BufferGeometry[], s0: number, s1: number, z0: number, z1: number, t: number) => {
+    const box = (list: THREE.BufferGeometry[], s0: number, s1: number, z0: number, z1: number, t: number, y = 0) => {
+      if (s1 - s0 < 0.1 || z1 - z0 < 0.1) return;
       const geo = new THREE.BoxGeometry((s1 - s0) * M, (z1 - z0) * M, t * M);
-      geo.translate(((s0 + s1) / 2 - g.length / 2) * M, ((z0 + z1) / 2) * M, 0);
+      geo.translate(((s0 + s1) / 2 - g.length / 2) * M, ((z0 + z1) / 2) * M, y * M);
       list.push(geo);
     };
-    const L = g.length;
-    if (w.rail === 'parapet') {
-      box(wall, 0, L, 0, H - 5, w.thickness);
-      box(stone, -2, L + 2, H - 5, H, w.thickness + 4);
-    } else {
-      const posts = Math.max(1, Math.ceil(L / (w.rail === 'glass' ? 150 : 120)));
-      for (let k = 0; k <= posts; k++) {
-        const s = Math.min(L - 2, Math.max(2, (L * k) / posts));
-        box(metal, s - 2, s + 2, 0, H - 4, 4);
+    // tratti pieni tra le aperture (i cancelli stanno nei buchi)
+    const cuts = ops.map((o) => [o.offset - o.width / 2, o.offset + o.width / 2] as [number, number]).sort((x, y) => x[0] - y[0]);
+    const segs: [number, number][] = [];
+    let cur = 0;
+    for (const [c0, c1] of cuts) {
+      if (c0 > cur) segs.push([cur, c0]);
+      cur = Math.max(cur, c1);
+    }
+    if (cur < g.length) segs.push([cur, g.length]);
+    for (const [a, b] of segs) {
+      const len = b - a;
+      if (w.rail === 'parapet') {
+        box(L.wall, a, b, 0, H - 5, w.thickness);
+        box(L.stone, a - 2, b + 2, H - 5, H, w.thickness + 4);
+      } else if (w.rail === 'hedge') {
+        // siepe: base piena e bordo superiore mosso
+        box(L.leaf, a + 4, b - 4, 0, H - 12, w.thickness);
+        const n = Math.max(1, Math.round(len / 45));
+        for (let k = 0; k < n; k++) {
+          const s0 = a + 4 + ((len - 8) * k) / n;
+          const s1 = a + 4 + ((len - 8) * (k + 1)) / n;
+          box(L.leaf, s0, s1, H - 14, H - 4 + ((k * 7) % 3) * 4, w.thickness - 6 + (k % 2) * 4);
+        }
+      } else if (w.rail === 'wood' || w.rail === 'net') {
+        const step = w.rail === 'wood' ? 180 : 250;
+        const n = Math.max(1, Math.ceil(len / step));
+        for (let k = 0; k <= n; k++) {
+          const s = Math.min(b - 4.5, Math.max(a + 4.5, a + (len * k) / n));
+          box(L.metal, s - (w.rail === 'wood' ? 4.5 : 2.5), s + (w.rail === 'wood' ? 4.5 : 2.5), 0, H, w.rail === 'wood' ? 9 : 5);
+        }
+        if (w.rail === 'wood') {
+          for (let z = 4; z < H - 6; z += 15) box(L.wood, a, b, z, z + 12.5, 2.2, 1.5);
+          box(L.wood, a, b, H - 4, H, 6);
+        } else {
+          box(L.net, a, b, 4, H - 4, 0.6);
+          box(L.metal, a, b, H - 4, H - 2, 1.2);
+          box(L.metal, a, b, 4, 6, 1.2);
+        }
+      } else {
+        const posts = Math.max(1, Math.ceil(len / (w.rail === 'glass' ? 150 : 120)));
+        for (let k = 0; k <= posts; k++) {
+          const s = Math.min(b - 2, Math.max(a + 2, a + (len * k) / posts));
+          box(L.metal, s - 2, s + 2, 0, H - 4, 4);
+        }
+        box(L.metal, a, b, H - 4, H, 6);
+        if (w.rail === 'glass') box(L.glass, a + 2, b - 2, 6, H - 6, 1.2);
+        else {
+          box(L.metal, a, b, 8, 11, 3);
+          for (let s = a + 8; s < b - 4; s += 11) box(L.metal, s - 0.6, s + 0.6, 11, H - 4, 1.2);
+        }
       }
-      box(metal, 0, L, H - 4, H, 6);
-      if (w.rail === 'glass') box(glass, 2, L - 2, 6, H - 6, 1.2);
-      else {
-        box(metal, 0, L, 8, 11, 3);
-        for (let s = 8; s < L - 4; s += 11) box(metal, s - 0.6, s + 0.6, 11, H - 4, 1.2);
+    }
+    // cancelli: porta = cancello pedonale, scorrevole = cancello carrabile; il varco resta aperto
+    for (const o of ops) {
+      if (o.kind !== 'door' && o.kind !== 'sliding') continue;
+      const s0 = o.offset - o.width / 2;
+      const s1 = o.offset + o.width / 2;
+      const gh = Math.min(o.height, Math.max(120, H));
+      box(L.metal, s0 - 6, s0, 0, gh + 10, 8);
+      box(L.metal, s1, s1 + 6, 0, gh + 10, 8);
+      if (w.rail === 'wood') {
+        box(L.metal, s0 + 1, s1 - 1, 4, 7, 4);
+        box(L.metal, s0 + 1, s1 - 1, gh - 3, gh, 4);
+        for (let z = 9; z < gh - 6; z += 15) box(L.wood, s0 + 2, s1 - 2, z, z + 12.5, 2.2);
+      } else {
+        box(L.metal, s0 + 1, s1 - 1, 6, 10, 4);
+        box(L.metal, s0 + 1, s1 - 1, gh - 4, gh, 4);
+        for (let s = s0 + 7; s < s1 - 4; s += 12) box(L.metal, s - 0.8, s + 0.8, 10, gh - 4, 1.6);
       }
     }
     const merge = (l: THREE.BufferGeometry[]) => (l.length ? mergeGeometries(l) : null);
-    return { metal: merge(metal), glass: merge(glass), wall: merge(wall), stone: merge(stone) };
-  }, [w.rail, w.thickness, H, g.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    return Object.fromEntries(Object.entries(L).map(([k, v]) => [k, merge(v)])) as Record<keyof typeof L, THREE.BufferGeometry | null>;
+  }, [w.rail, w.thickness, H, g.length, opKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
   const pick = (e: { stopPropagation: () => void; delta: number }) => {
     if (e.delta > 6) return;
@@ -542,6 +602,9 @@ function Railing({ p, wallId }: { p: Project; wallId: string }) {
       {parts.stone && <mesh geometry={parts.stone} material={railStone} castShadow receiveShadow />}
       {parts.metal && <mesh geometry={parts.metal} material={railMetal} castShadow />}
       {parts.glass && <mesh geometry={parts.glass} material={glassMat} />}
+      {parts.wood && <mesh geometry={parts.wood} material={railWood} castShadow receiveShadow />}
+      {parts.leaf && <mesh geometry={parts.leaf} material={railLeaf} castShadow receiveShadow />}
+      {parts.net && <mesh geometry={parts.net} material={railNet} />}
     </group>
   );
 }
@@ -768,6 +831,56 @@ function Floors({ p }: { p: Project }) {
           </mesh>
         );
       })}
+    </group>
+  );
+}
+
+const roofUnder = new THREE.MeshStandardMaterial({ color: '#8f6c4c', roughness: 0.8 });
+const roofFlatUnder = new THREE.MeshStandardMaterial({ color: '#e7e2d9', roughness: 0.9 });
+const roofGutter = new THREE.MeshStandardMaterial({ color: '#4a4f54', roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide });
+const roofCoping = new THREE.MeshStandardMaterial({ color: '#d9d4ca', roughness: 0.7 });
+const coverMats = new Map<string, THREE.MeshStandardMaterial>();
+const gableMats = new Map<string, THREE.MeshStandardMaterial>();
+
+/** tetti: si vedono quando non c'è un piano sopra quello attivo che passi sotto la loro gronda; con le pareti basse si tolgono */
+function Roofs({ p }: { p: Project }) {
+  const all = allLevels(p);
+  const cur = all.find((l) => l.active)!;
+  const above = all.filter((l) => l.level.elev > cur.level.elev);
+  const shown = (p.roofs ?? []).filter((r) => above.every((l) => l.level.elev >= r.z - 1));
+  return (
+    <group position={[0, -cur.level.elev * M, 0]}>
+      {shown.map((r) => (
+        <RoofMesh key={r.id} r={r} />
+      ))}
+    </group>
+  );
+}
+
+function RoofMesh({ r }: { r: Roof }) {
+  const geo = useMemo(() => roofGeometry(r), [r]);
+  useEffect(() => () => Object.values(geo).forEach((g) => g?.dispose()), [geo]);
+  let cover = coverMats.get(r.cover);
+  if (!cover) {
+    const maps = roofMaps(r.cover);
+    cover = new THREE.MeshStandardMaterial({ map: maps.map, roughnessMap: maps.roughnessMap, roughness: r.cover === 'lamiera' ? 0.5 : 0.9, metalness: r.cover === 'lamiera' ? 0.35 : 0 });
+    coverMats.set(r.cover, cover);
+  }
+  const gc = r.gableColor ?? DEFAULT_WALL;
+  let gable = gableMats.get(gc);
+  if (!gable) gableMats.set(gc, (gable = new THREE.MeshStandardMaterial({ color: gc, roughness: 0.9 })));
+  const pick = (e: { stopPropagation: () => void; delta: number }) => {
+    if (e.delta > 6) return;
+    e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('cista-roof', { detail: r.id }));
+  };
+  return (
+    <group onClick={pick}>
+      {geo.top && <mesh geometry={geo.top} material={cover} castShadow receiveShadow />}
+      {geo.under && <mesh geometry={geo.under} material={r.kind === 'flat' ? roofFlatUnder : roofUnder} castShadow receiveShadow />}
+      {geo.gables && <mesh geometry={geo.gables} material={gable} castShadow receiveShadow />}
+      {geo.gutter && <mesh geometry={geo.gutter} material={roofGutter} castShadow />}
+      {geo.parapet && <mesh geometry={geo.parapet} material={roofCoping} castShadow receiveShadow />}
     </group>
   );
 }
@@ -1211,6 +1324,7 @@ export default function View3D() {
           <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} bad={bad.has(it.id)} />
         ))}
         <OtherLevels p={project} />
+        {!low && cam !== 'walk' && <Roofs p={project} />}
         <group position={[0, -groundY, 0]}>
           <Lawn center={center} span={span} />
         </group>

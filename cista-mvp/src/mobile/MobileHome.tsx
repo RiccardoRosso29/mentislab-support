@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { loadSaved, useStore } from '../model/store';
 import { emptyProject, roomArea } from '../model/project';
 import Logo from '../brand/Logo';
@@ -8,13 +8,19 @@ import { ProductShot } from '../brand/ProductShot';
 import { TEMPLATES } from '../data/templates';
 import { PRODUCT_MODELS } from '../data/productModels';
 import { productById, eur } from '../model/catalog';
-import { demoProject } from '../data/demo-project';
+import { DEMOS } from '../data/demos';
+import { allItems, allLevels } from '../model/levels';
 import { loadRenders, renderUrl, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
 import heroImg from '../assets/hero.jpg';
 import type { Project } from '../model/types';
 
 const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const roomsOf = (p: Project) => allLevels(p).reduce((s, l) => s + l.data.rooms.filter((r) => !r.outdoor).length, 0);
+const sqmAll = (p: Project) =>
+  allLevels(p)
+    .reduce((s, l) => s + l.data.rooms.reduce((a, r) => a + (r.outdoor ? 0 : roomArea({ ...p, ...l.data }, r)), 0), 0)
+    .toLocaleString('it-IT', { maximumFractionDigits: 0 });
 const sqm = (p: Project) => p.rooms.reduce((s, r) => s + (r.outdoor ? 0 : roomArea(p, r)), 0).toLocaleString('it-IT', { maximumFractionDigits: 0 });
 
 function open(p: Project) {
@@ -36,7 +42,7 @@ export default function MobileHome() {
   const hasSaved = !!saved && (saved.walls.length > 0 || saved.items.length > 0);
   const savedAt = useStore((s) => s.savedAt);
   const renders = useRenders((s) => s.list);
-  const demo = demoProject();
+  const demos = useMemo(() => DEMOS.map((d) => ({ d, p: d.make() })), []);
   useEffect(() => {
     loadRenders();
   }, []);
@@ -91,18 +97,20 @@ export default function MobileHome() {
               </span>
             </a>
           )}
-          <a className="h-proj" href="#demo">
-            <span className="h-proj-img">
-              <ProjectThumb p={demo} />
-            </span>
-            <span>
-              <b>Trilocale di esempio</b>
-              <span>
-                {n(demo.rooms.length, 'stanza', 'stanze')} · {sqm(demo)} m² · {n(demo.items.length, 'mobile', 'mobili')}
+          {demos.map(({ d, p }) => (
+            <a key={d.id} className="h-proj" href={`#${d.route}`} data-testid={`m-demo-${d.route}`}>
+              <span className="h-proj-img">
+                <ProjectThumb p={p} />
               </span>
-              <em>Da guardare e modificare</em>
-            </span>
-          </a>
+              <span>
+                <b>{d.title}</b>
+                <span>
+                  {n(roomsOf(p), 'stanza', 'stanze')} · {sqmAll(p)} m² · {n(allItems(p).length, 'mobile', 'mobili')}
+                </span>
+                <em>{d.hint}</em>
+              </span>
+            </a>
+          ))}
           {!hasSaved && (
             <button className="h-new" style={{ marginTop: 10 }} onClick={() => open(emptyProject('La mia casa'))}>
               <Scene name="start" className="h-new-ill" />

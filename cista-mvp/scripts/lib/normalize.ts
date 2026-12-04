@@ -3,6 +3,21 @@ import type { Product } from '../../src/model/types';
 
 /** categoria del catalogo dal titolo e dalla categoria del negozio (italiano e spagnolo) */
 const RULES: [RegExp, string][] = [
+  // esterno prima dei mobili di casa: «tavolo da giardino» non è un tavolo da pranzo
+  [/idromassaggio|jacuzzi|spa gonfiabile|hidromasaje/i, 'hot-tub'],
+  [/piscina|piscine|pileta/i, 'pool'],
+  [/tenda da sole|toldo|tenda a bracci/i, 'awning'],
+  [/gazebo|pergola|p[eé]rgola|cenador/i, 'gazebo'],
+  [/casett[ae] (da|in legno per il|per attrezzi)|ripostiglio da giardino|caseta de jard[ií]n|cobertizo/i, 'garden-shed'],
+  [/ombrellone|sombrilla|parasol/i, 'parasol'],
+  [/lettino (prendisole|da (giardino|esterno|spiaggia|piscina))|sdraio|tumbona|chaise de jard[ií]n/i, 'sunbed'],
+  [/barbecue|barbacoa|\bbbq\b|griglia a (gas|carbone)/i, 'bbq'],
+  [/fioriera|vaso da esterno|jardinera|macetero/i, 'planter'],
+  [/(lampione|lampada|faretto|applique|luce|paletto)[^|]*(esterno|giardino)|farola|baliza|l[aá]mpara de exterior/i, 'garden-light'],
+  [/panchina|banco de jard[ií]n/i, 'garden-bench'],
+  [/(set|salotto|divano|poltrona|sof[aá]|conjunto)[^|]*(giardino|esterno|jard[ií]n|exterior|terrazz)/i, 'garden-sofa'],
+  [/(tavolo|mesa)[^|]*(giardino|esterno|jard[ií]n|exterior|terrazz)/i, 'garden-table'],
+  [/(sedia|silla)[^|]*(giardino|esterno|jard[ií]n|exterior|terrazz)/i, 'garden-chair'],
   [/sof[aá] ?cama|divano ?letto|clic[- ]?clac/i, 'sofa-bed'],
   [/chaise ?longue|chaiselongue/i, 'sofa-chaise'],
   [/tendeder|stendin|stendibianch/i, 'drying-rack'],

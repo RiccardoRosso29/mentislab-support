@@ -41,6 +41,15 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'tessuto-esterno': { label: 'Tessuto da esterno', color: '#e3ddd0', rough: 1, tex: 'fabric' },
   'metallo-antracite': { label: 'Alluminio antracite', color: '#3c4044', rough: 0.45, metal: 0.4 },
   cemento: { label: 'Cemento', color: '#b9b5ae', rough: 0.9, tex: 'noise' },
+  acqua: { label: 'Acqua', color: '#3a9fc0', rough: 0.04, metal: 0.1, opacity: 0.82 },
+  pietra: { label: 'Pietra', color: '#c4bcae', rough: 0.85, tex: 'noise' },
+  ghiaia: { label: 'Ghiaia', color: '#b9b1a3', rough: 1, tex: 'fabric' },
+  fiori: { label: 'Fiori', color: '#d0607a', rough: 0.8, tex: 'noise' },
+  'fiori-lavanda': { label: 'Lavanda', color: '#8f7bbd', rough: 0.85, tex: 'fabric' },
+  frutti: { label: 'Frutti', color: '#e58a2a', rough: 0.5 },
+  'plastica-colorata': { label: 'Plastica colorata', color: '#e2b23a', rough: 0.4 },
+  'legno-grigio': { label: 'Legno invecchiato', color: '#8b8479', rough: 0.8, tex: 'wood' },
+  brace: { label: 'Fuoco', color: '#ff8a2a', rough: 0.9 },
 };
 
 /** ripetizione della texture in cm */
@@ -133,6 +142,10 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
     // rilievo dalla stessa trama: la trama del tessuto e le venature catturano la luce radente
     m.bumpMap = map;
     m.bumpScale = fabric ? 2.2 : look.tex === 'wood' ? 0.8 : 0.25;
+  }
+  if (key === 'brace') {
+    m.emissive = new THREE.Color('#ff6a1a');
+    m.emissiveIntensity = 1.6;
   }
   matCache.set(ck, m);
   return m;

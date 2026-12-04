@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FLOORS } from '../model/finishes';
-import { addTerrace } from '../model/outdoor';
+import { addGarden, addTerrace, RAIL } from '../model/outdoor';
+import { addRoof, roofFaces } from '../model/roof';
 import { allLevels } from '../model/levels';
 import { setAnchor } from '../model/anchor';
 import { parseLength } from '../model/units';
@@ -43,6 +44,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const sel = useStore((s) => s.sel);
   const lift = useStore((s) => s.lift);
   const tool = useStore((s) => s.tool);
+  const isChain = tool === 'wall' || tool === 'fence';
+  const fenceKind = useStore((s) => s.fenceKind);
   const placeType = useStore((s) => s.placeType);
   const showZones = useStore((s) => s.showZones);
   const wallKind = useStore((s) => s.wallKind);
@@ -136,6 +139,20 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     if (dist(last, p) < 1) return;
     const firstNode = chain.first ? project.nodes.find((n) => n.id === chain.first) : undefined;
     const closes = firstNode && chain.pts.length >= 3 && dist(firstNode, p) < 1;
+    if (tool === 'fence') {
+      // recinzione: muri-ringhiera, senza stanza quando il giro si chiude
+      apply((pr) => {
+        const r = addWall(pr, last, p, { thickness: RAIL[fenceKind].thickness, kind: 'ext', height: RAIL[fenceKind].height });
+        return { ...r.p, walls: r.p.walls.map((w) => (w.id === r.wall.id ? { ...w, rail: fenceKind } : w)) };
+      });
+      if (closes) {
+        finishChain();
+        return;
+      }
+      setChain({ ...chain, pts: [...chain.pts, p] });
+      setTyped('');
+      return;
+    }
     apply((pr) => addWall(pr, last, p, { thickness: wallThickness, kind: wallKind }).p);
     track('wall_drawn');
     if (closes) {
@@ -171,12 +188,12 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, t };
       return;
     }
-    if (tool === 'wall') {
+    if (isChain) {
       const from = chain?.pts[chain.pts.length - 1];
       addChainPoint(snapPt(w, from, e.shiftKey).p);
       return;
     }
-    if (tool === 'room' || tool === 'terrace') {
+    if (tool === 'room' || tool === 'terrace' || tool === 'garden' || tool === 'roof') {
       const p = snapPt(w).p;
       drag.current = { mode: 'room-rect', start: p, cur: p };
       return;
@@ -287,10 +304,10 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       setT({ s, tx: now.x - r.left - ((mx - dr.t.tx) / dr.t.s) * s, ty: now.y - r.top - ((my - dr.t.ty) / dr.t.s) * s });
       return;
     }
-    const from = tool === 'wall' ? chain?.pts[chain.pts.length - 1] : undefined;
+    const from = isChain ? chain?.pts[chain.pts.length - 1] : undefined;
     const sp = snapPt(w, from, e.shiftKey);
-    setCursor(tool === 'wall' || tool === 'room' || tool === 'terrace' || tool === 'measure' ? sp.p : w);
-    setGuides(tool === 'wall' || tool === 'room' || tool === 'terrace' || dr?.mode === 'node' ? sp.g : {});
+    setCursor(isChain || tool === 'room' || tool === 'terrace' || tool === 'garden' || tool === 'roof' || tool === 'measure' ? sp.p : w);
+    setGuides(isChain || tool === 'room' || tool === 'terrace' || tool === 'garden' || tool === 'roof' || dr?.mode === 'node' ? sp.g : {});
     if (!dr) return;
     if (dr.mode === 'pan') {
       setT({ ...dr.t, tx: dr.t.tx + e.clientX - dr.sx, ty: dr.t.ty + e.clientY - dr.sy });
@@ -355,7 +372,21 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     if (dr?.mode === 'room-rect') {
       const a = dr.start;
       const b = dr.cur;
-      if (tool === 'terrace' && Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
+      if (tool === 'roof' && Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
+        apply((pr) => addRoof(pr, a, b, 'gable').p);
+        useStore.getState().set({ lowWalls: false });
+        setTool('select');
+        window.dispatchEvent(new CustomEvent('cista-roof', { detail: (useStore.getState().project.roofs ?? []).slice(-1)[0]?.id }));
+      } else if (tool === 'garden' && Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
+        let rid = '';
+        apply((pr) => {
+          const r = addGarden(pr, a, b);
+          rid = r.roomId;
+          return r.p;
+        });
+        if (rid) select({ kind: 'room', id: rid });
+        setTool('select');
+      } else if (tool === 'terrace' && Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
         let rid = '';
         apply((pr) => {
           const r = addTerrace(pr, a, b, 'metal');
@@ -393,7 +424,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (tool === 'wall' && chain) {
+      if (isChain && chain) {
         // cifre, virgola e, dopo un numero, le unità «m»/«mm» (es. 2,4m o 2400mm)
         if (/^[0-9]$/.test(e.key) || e.key === ',' || e.key === '.' || (typed && e.key === 'm')) {
           e.stopImmediatePropagation();
@@ -542,6 +573,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
           )}
           {lift && <SnapTargets p={project} ids={lift.snapTo} />}
           <Walls p={project} sel={sel} fs={fs} tool={tool} />
+          <RoofOutlines p={project} fs={fs} />
           <RoomLabels p={project} fs={fs} />
           {project.dims.map((d) => (
             <DimLine key={d.id} d={d} fs={fs} selected={sel?.kind === 'dim' && sel.id === d.id} />
@@ -555,7 +587,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
           {/* anteprime degli strumenti */}
           {guides.x != null && <line x1={guides.x} y1={-5000} x2={guides.x} y2={5000} stroke="var(--accent)" strokeWidth={0.6} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />}
           {guides.y != null && <line x1={-5000} y1={guides.y} x2={5000} y2={guides.y} stroke="var(--accent)" strokeWidth={0.6} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />}
-          {tool === 'wall' && lastChain && previewEnd && (
+          {isChain && lastChain && previewEnd && (
             <g pointerEvents="none">
               <line x1={lastChain.x} y1={lastChain.y} x2={previewEnd.x} y2={previewEnd.y} stroke="var(--accent)" strokeWidth={wallThickness} strokeOpacity={0.35} />
               <line x1={lastChain.x} y1={lastChain.y} x2={previewEnd.x} y2={previewEnd.y} stroke="var(--accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
@@ -741,6 +773,41 @@ function Rooms({ p, sel, fs }: { p: Project; sel: ReturnType<typeof useStore.get
   );
 }
 
+/** tetti visti dall'alto: gronda tratteggiata, colmi e displuvi a linea sottile */
+function RoofOutlines({ p, fs }: { p: Project; fs: (n: number) => number }) {
+  const roofs = p.roofs ?? [];
+  if (!roofs.length) return null;
+  return (
+    <g pointerEvents="none" data-k="roofs">
+      {roofs.map((r) => {
+        const { faces } = roofFaces(r);
+        return (
+          <g key={r.id} data-roof={r.id}>
+            {faces.map((f, i) =>
+              f.pts.map((a, k) => {
+                const b = f.pts[(k + 1) % f.pts.length];
+                return (
+                  <line
+                    key={`${i}-${k}`}
+                    x1={a[0]}
+                    y1={a[1]}
+                    x2={b[0]}
+                    y2={b[1]}
+                    stroke="var(--pic-clay, #b5643c)"
+                    strokeWidth={fs(f.edge[k] ? 1.6 : 1.1)}
+                    strokeDasharray={f.edge[k] ? `${fs(7)} ${fs(5)}` : undefined}
+                    opacity={0.85}
+                  />
+                );
+              }),
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 function RoomLabels({ p, fs }: { p: Project; fs: (n: number) => number }) {
   return (
     <g pointerEvents="none">
@@ -769,7 +836,7 @@ function RoomLabels({ p, fs }: { p: Project; fs: (n: number) => number }) {
 }
 
 /** bordi dei terrazzi: chiari e sottili, si distinguono dai muri pieni */
-const RAIL_FILL = { parapet: '#a9acb2', metal: 'var(--panel)', glass: '#dbe9ef' } as const;
+const RAIL_FILL = { parapet: '#a9acb2', metal: 'var(--panel)', glass: '#dbe9ef', wood: '#c69c6d', hedge: '#7f9f5a', net: '#dde8d6' } as const;
 
 function Walls({ p, sel, fs, tool }: { p: Project; sel: ReturnType<typeof useStore.getState>['sel']; fs: (n: number) => number; tool: Tool }) {
   return (
@@ -814,7 +881,7 @@ function Walls({ p, sel, fs, tool }: { p: Project; sel: ReturnType<typeof useSto
           </g>
         );
       })}
-      {(tool === 'select' || tool === 'wall') &&
+      {(tool === 'select' || tool === 'wall' || tool === 'fence') &&
         p.nodes.map((n) => {
           const used = p.walls.some((w) => w.a === n.id || w.b === n.id);
           if (!used) return null;

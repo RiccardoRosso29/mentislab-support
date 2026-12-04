@@ -699,10 +699,358 @@ const PICS: Record<string, ReactNode> = {
       <rect x="10" y="38" width="28" height="3" rx="1" fill={W} />
     </>
   ),
+  pool: (
+    <>
+      <rect x="3" y="16" width="42" height="20" rx="2" fill={L} />
+      <rect x="7" y="20" width="34" height="12" rx="1" fill="var(--pic-glass)" />
+      <path d="M10 25c3-2 5 2 8 0s5 2 8 0 5 2 8 0 4 2 5 0" stroke="var(--pic-glass-ink)" />
+      <path d="M33 10v13M38 10v13M33 13h5M33 17h5" strokeWidth="1.8" />
+      {ground}
+    </>
+  ),
+  'hot-tub': (
+    <>
+      <path d="M6 22h36v19H6z" fill={W} />
+      <path d="M12 22v19M18 22v19M24 22v19M30 22v19M36 22v19" opacity=".4" />
+      <rect x="4" y="18" width="40" height="5" rx="1.5" fill={L} />
+      <path d="M10 18c2-2 4 0 6-2s4 0 6-2M26 18c2-2 4 0 6-2s4 0 6-2" stroke="var(--pic-glass-ink)" />
+      <circle cx="16" cy="11" r="1.4" /><circle cx="22" cy="8" r="1.2" /><circle cx="30" cy="10" r="1.4" />
+    </>
+  ),
+  hammock: (
+    <>
+      <path d="M5 41l3-30M43 41l-3-30" strokeWidth="2.6" />
+      <path d="M3 41h42" strokeWidth="2.4" />
+      <path d="M8 13l6 12M40 13l-6 12" />
+      <path d="M13 24c5 9 17 9 22 0z" fill={F} />
+    </>
+  ),
+  swing: (
+    <>
+      <path d="M4 8h40" strokeWidth="3" stroke={W} />
+      <path d="M6 41 10 8M42 41 38 8" strokeWidth="2.6" />
+      <path d="M17 9v22M27 9v22M23 9v18M33 9v18" />
+      <rect x="15" y="30" width="14" height="3" rx="1" fill="#e2b23a" />
+      <rect x="21" y="26" width="14" height="3" rx="1" fill="#e2b23a" opacity=".7" />
+      {ground}
+    </>
+  ),
+  'play-house': (
+    <>
+      <path d="M5 14 13 5l8 9z" fill="var(--pic-leaf)" />
+      <path d="M6 14v27M20 14v27" strokeWidth="2.2" />
+      <path d="M6 24h14" strokeWidth="2.4" stroke={W} />
+      <path d="M20 24c8 0 10 6 14 12 2 3 5 5 10 5" stroke="#e2b23a" strokeWidth="3.4" fill="none" />
+      <path d="M9 28v13M15 28v13M9 32h6M9 37h6" />
+      {ground}
+    </>
+  ),
+  trampoline: (
+    <>
+      <ellipse cx="24" cy="22" rx="20" ry="5" fill={D} />
+      <ellipse cx="24" cy="22" rx="15" ry="3.2" fill={L} />
+      <path d="M8 26v15M40 26v15M18 27v14M30 27v14" />
+      {ground}
+    </>
+  ),
+  sandbox: (
+    <>
+      <path d="M4 30h40v11H4z" fill={W} />
+      <path d="M8 30c4-5 10-6 16-3s12-1 16 3z" fill="#e7d3a6" />
+      <path d="M30 18l-4 12M26 18h8" strokeWidth="1.8" />
+      {ground}
+    </>
+  ),
+  gazebo: (
+    <>
+      <path d="M3 17 24 6l21 11z" fill={F} />
+      <path d="M24 2v4" />
+      <path d="M6 17v24M42 17v24M18 17v24M30 17v24" strokeWidth="2" />
+      <path d="M6 17c3 6 9 6 12 0M30 17c3 6 9 6 12 0" fill={F} opacity=".6" />
+      {ground}
+    </>
+  ),
+  'garden-shed': (
+    <>
+      <path d="M4 17 24 6l20 11" fill={D} strokeWidth="2.2" />
+      <path d="M8 16h32v25H8z" fill={W} />
+      <path d="M8 22h32M8 28h32M8 34h32" opacity=".35" />
+      <rect x="13" y="22" width="11" height="19" fill={L} />
+      <rect x="29" y="22" width="7" height="7" fill={G} />
+      {ground}
+    </>
+  ),
+  carport: (
+    <>
+      <path d="M3 10h42v4H3z" fill={D} />
+      <path d="M6 14v27M42 14v27" strokeWidth="2.6" />
+      <path d="M11 34c0-6 3-9 8-9h10c5 0 8 3 8 9v3H11z" fill={L} />
+      <path d="M15 25l3-5h12l3 5" fill={G} />
+      <circle cx="16" cy="37" r="3" fill={D} /><circle cx="32" cy="37" r="3" fill={D} />
+      {ground}
+    </>
+  ),
+  awning: (
+    <>
+      <path d="M4 4v37" strokeWidth="2.6" />
+      <rect x="4" y="8" width="8" height="5" rx="1" fill={L} />
+      <path d="M10 10l32 9v5H38l-28-9z" fill={F} />
+      <path d="M18 13l-2 5M26 15l-2 5M34 17l-2 5" stroke="#fff" strokeWidth="2" />
+      <path d="M38 24h4v4h-4z" fill={F} />
+      {ground}
+    </>
+  ),
+  greenhouse: (
+    <>
+      <path d="M6 18 24 7l18 11v23H6z" fill={G} />
+      <path d="M6 18h36M24 7v34M15 13v28M33 13v28" opacity=".6" />
+      <circle cx="13" cy="35" r="3.5" fill={V} /><circle cx="35" cy="35" r="3.5" fill={V} />
+      {ground}
+    </>
+  ),
+  'garden-steps': (
+    <>
+      <path d="M6 41V33h12v-8h12v-8h12v24z" fill={L} />
+      <path d="M6 33h12M18 25h12M30 17h12" strokeWidth="2.2" />
+      {ground}
+    </>
+  ),
+  deck: (
+    <>
+      <path d="M3 32h42v6H3z" fill={W} />
+      <path d="M10 32v6M18 32v6M26 32v6M34 32v6M42 32v6" opacity=".45" />
+      <path d="M6 38v3M42 38v3" />
+      {ground}
+    </>
+  ),
+  'garden-path': (
+    <>
+      <path d="M10 41 18 8h12l8 33z" fill="#e7e1d3" />
+      <path d="M16 16h16M14 24h20M12 32h24" />
+    </>
+  ),
+  'stepping-stones': (
+    <>
+      <ellipse cx="18" cy="37" rx="9" ry="3.5" fill={L} />
+      <ellipse cx="30" cy="28" rx="8" ry="3" fill={L} />
+      <ellipse cx="19" cy="20" rx="7" ry="2.6" fill={L} />
+      <ellipse cx="29" cy="13" rx="6" ry="2.2" fill={L} />
+      <path d="M6 41c2-2 3-2 5 0M38 33c2-2 3-2 5 0" stroke={V} />
+    </>
+  ),
+  gravel: (
+    <>
+      <path d="M3 30h42v11H3z" fill="#ddd6c8" />
+      {[[8, 34], [14, 37], [20, 33], [26, 36], [32, 34], [38, 37], [11, 39], [23, 39], [35, 39], [41, 32]].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" fill={D} />
+      ))}
+    </>
+  ),
+  'flower-bed': (
+    <>
+      <path d="M3 34h42v7H3z" fill={L} />
+      <path d="M8 34c0-8 4-10 6-10s4 4 4 10M20 34c0-10 3-12 5-12s5 3 5 12M31 34c0-7 3-9 5-9s4 3 4 9" fill={V} />
+      <circle cx="14" cy="22" r="2.4" fill="#d0607a" /><circle cx="25" cy="19" r="2.4" fill="#e2b23a" /><circle cx="36" cy="23" r="2.4" fill="#d0607a" />
+    </>
+  ),
+  'garden-wall': (
+    <>
+      <path d="M3 22h42v19H3z" fill={L} />
+      <path d="M2 19h44v4H2z" fill={D} />
+      <path d="M3 29h42M3 35h42M14 23v6M30 23v6M22 29v6M38 29v6M10 35v6M26 35v6" opacity=".5" />
+    </>
+  ),
+  'gate-pillar': (
+    <>
+      <rect x="15" y="17" width="18" height="24" fill={L} />
+      <path d="M13 14h22v3H13z" fill={D} />
+      <path d="M19 14V7h10v7z" fill={G} />
+      <path d="M18 7h12l-6-4z" fill={D} />
+      <circle cx="24" cy="10.5" r="1.8" fill="#f2c14e" />
+      <path d="M15 24h18M15 31h18" opacity=".4" />
+    </>
+  ),
+  'low-hedge': (
+    <>
+      <path d="M4 41V26c0-4 4-6 7-4 1-4 7-5 9-1 2-3 7-3 9 0 2-3 8-2 9 2 3-1 6 1 6 4v14z" fill={V} />
+      <path d="M12 30c2 2 4 2 6 0M26 32c2 2 4 2 6 0" opacity=".5" />
+    </>
+  ),
+  trellis: (
+    <>
+      <rect x="10" y="33" width="28" height="8" fill="var(--pic-clay)" />
+      <path d="M12 33V6h24v27M18 6v27M24 6v27M30 6v27M12 13h24M12 20h24M12 27h24" stroke={W} />
+      <circle cx="17" cy="24" r="4" fill={V} /><circle cx="28" cy="17" r="4.5" fill={V} /><circle cx="21" cy="11" r="3.4" fill={V} />
+      <circle cx="29" cy="16" r="1.4" fill="#d0607a" /><circle cx="20" cy="10" r="1.2" fill="#d0607a" />
+    </>
+  ),
+  letterbox: (
+    <>
+      <path d="M22 26h4v15h-4z" fill={D} />
+      <path d="M12 26V16c0-5 4-8 8-8h8c5 0 8 3 8 8v10z" fill={D} />
+      <path d="M17 14h14" stroke="#fff" strokeWidth="2" />
+      <path d="M36 12v-6h6v4h-6" fill="#d0607a" />
+      {ground}
+    </>
+  ),
+  'bike-rack': (
+    <>
+      <path d="M6 41V24a5 5 0 0 1 10 0v17M19 41V24a5 5 0 0 1 10 0v17M32 41V24a5 5 0 0 1 10 0v17" strokeWidth="2" />
+      <circle cx="16" cy="32" r="8" fill="none" opacity=".45" />
+      {ground}
+    </>
+  ),
+  tree: (
+    <>
+      <path d="M22 41V24h4v17z" fill={W} />
+      <path d="M24 26l-6-5M24 28l6-6" />
+      <path d="M24 3c-9 0-15 6-14 13-4 2-5 8-1 11 3 3 9 2 15 0 6 2 12 3 15 0 4-3 3-9-1-11 1-7-5-13-14-13z" fill={V} />
+      {ground}
+    </>
+  ),
+  'fruit-tree': (
+    <>
+      <path d="M22 41V26h4v15z" fill={W} />
+      <circle cx="24" cy="17" r="13" fill={V} />
+      <circle cx="17" cy="15" r="2" fill="#e58a2a" /><circle cx="28" cy="11" r="2" fill="#e58a2a" /><circle cx="30" cy="21" r="2" fill="#e58a2a" /><circle cx="20" cy="23" r="2" fill="#e58a2a" />
+      {ground}
+    </>
+  ),
+  cypress: (
+    <>
+      <path d="M23 41v-5h2v5z" fill={W} />
+      <path d="M24 2c-5 8-8 18-7 27 1 5 4 7 7 7s6-2 7-7c1-9-2-19-7-27z" fill="#5a7a46" />
+      <path d="M22 12c2 3 2 6 0 9M26 18c-2 3-2 6 0 9" opacity=".45" />
+      {ground}
+    </>
+  ),
+  palm: (
+    <>
+      <path d="M22 41c1-10 1-20 2-28h3c0 8 0 18-1 28z" fill={W} />
+      <path d="M25 13c-6-5-14-5-20 0 6-1 12 0 20 0zM25 13c6-5 14-5 20 0-6-1-12 0-20 0zM25 13c-3-6-9-9-15-8 5 1 10 4 15 8zM25 13c3-6 9-9 15-8-5 1-10 4-15 8zM25 13c-5 2-9 7-10 12 3-5 6-8 10-12zM25 13c5 2 9 7 10 12-3-5-6-8-10-12z" fill={V} />
+      {ground}
+    </>
+  ),
+  shrub: (
+    <>
+      <path d="M8 41c-4 0-5-6-2-9-1-5 4-9 8-7 2-5 10-6 13-2 4-3 11 0 11 5 4 1 5 7 2 9-2 2-5 4-8 4z" fill={V} />
+      <path d="M16 32c2 2 5 2 7 0M28 30c2 2 4 2 6 0" opacity=".5" />
+    </>
+  ),
+  lavender: (
+    <>
+      <path d="M4 41c0-6 4-9 8-9s6 3 8 0 8-3 10 0 4-1 8 0 6 4 6 9z" fill={V} />
+      {[9, 15, 21, 27, 33, 39].map((x, k) => (
+        <g key={x}>
+          <path d={`M${x} 33V${20 + (k % 2) * 3}`} stroke={V} />
+          <ellipse cx={x} cy={19 + (k % 2) * 3} rx="1.8" ry="4" fill="#8f7bbd" />
+        </g>
+      ))}
+    </>
+  ),
+  'lamp-post': (
+    <>
+      <path d="M24 16v23" strokeWidth="2.6" />
+      <path d="M18 39h12v2H18z" fill={D} />
+      <path d="M19 9h10l-1 8h-8z" fill="#f6e3a6" />
+      <path d="M17 9h14l-7-5z" fill={D} />
+      <path d="M12 12l-3-2M36 12l3-2M12 16H8M36 16h4" stroke="#e2b23a" />
+    </>
+  ),
+  bollard: (
+    <>
+      <rect x="19" y="14" width="10" height="27" rx="1" fill={D} />
+      <rect x="19" y="17" width="10" height="5" fill="#f6e3a6" />
+      <path d="M14 20h-3M34 20h3M15 15l-2-2M33 15l2-2" stroke="#e2b23a" />
+      {ground}
+    </>
+  ),
+  'ground-spot': (
+    <>
+      <path d="M18 41v-4h12v4z" fill={D} />
+      <path d="M20 37l-6-26h20l-6 26z" fill="#f6e3a6" opacity=".6" />
+      <path d="M20 37h8" stroke="#e2b23a" strokeWidth="2" />
+      {ground}
+    </>
+  ),
+  'garden-bench': (
+    <>
+      <path d="M6 16h36v4H6zM6 22h36v3H6z" fill={W} />
+      <path d="M5 28h38v4H5z" fill={W} />
+      <path d="M7 14v27M41 14v27M11 32v9M37 32v9" strokeWidth="2.4" />
+      {ground}
+    </>
+  ),
+  daybed: (
+    <>
+      <path d="M4 7h40v3H4z" fill={L} />
+      <path d="M6 10v31M42 10v31" strokeWidth="2.2" />
+      <path d="M6 10c2 10 2 20 0 28M42 10c-2 10-2 20 0 28" fill={F} opacity=".6" />
+      <rect x="8" y="28" width="32" height="7" rx="2" fill={F} />
+      <rect x="10" y="22" width="12" height="6" rx="3" fill={L} />
+      <rect x="8" y="35" width="32" height="4" fill={W} />
+      {ground}
+    </>
+  ),
+  'outdoor-kitchen': (
+    <>
+      <rect x="3" y="20" width="42" height="21" fill={L} />
+      <path d="M2 18h44v3H2z" fill={D} />
+      <path d="M8 24h10v14H8zM20 24h10v14H20zM32 24h10v14H32z" fill={W} />
+      <path d="M8 15h12v3H8z" fill={D} />
+      <path d="M36 18V8h5v3" />
+      <path d="M11 12c0-2 2-2 2-4M16 12c0-2 2-2 2-4" opacity=".5" />
+    </>
+  ),
+  'pizza-oven': (
+    <>
+      <rect x="6" y="26" width="36" height="15" fill={L} />
+      <path d="M14 33h20v8H14z" fill={W} />
+      <path d="M4 24h40v3H4z" fill={D} />
+      <path d="M9 24c0-9 7-14 15-14s15 5 15 14z" fill="var(--pic-clay)" />
+      <path d="M19 24v-5a5 5 0 0 1 10 0v5z" fill={D} />
+      <path d="M22 24c0-2 1-3 2-4 1 1 2 2 2 4z" fill="#f2a43a" />
+      <path d="M30 12V4h5v9" fill={D} />
+    </>
+  ),
+  'fire-pit': (
+    <>
+      <path d="M6 30h36l-3 11H9z" fill={L} />
+      <path d="M6 30h36" strokeWidth="2.4" />
+      <path d="M24 29c-6-3-5-9-1-13 0 3 2 5 4 5 1-3 0-6-2-9 6 3 8 9 6 13-1 2-3 4-7 4z" fill="#f2a43a" />
+      <path d="M24 29c-2-2-1-5 1-7 1 2 2 3 2 5" fill="#f6d36b" />
+      <path d="M15 30l18-3M15 27l18 3" stroke={W} strokeWidth="2.4" />
+    </>
+  ),
 };
 
 /** strumenti di costruzione: pittogrammi in pianta o in prospetto, stesso tratto */
 const TOOLS: Record<string, ReactNode> = {
+  roof: (
+    <>
+      <path d="M4 24 24 8l20 16" fill="var(--pic-clay)" strokeWidth="2.4" />
+      <path d="M10 22v18h28V22L24 11z" fill="var(--pic-lac)" />
+      <rect x="20" y="29" width="8" height="11" fill="var(--pic-wood)" />
+      <path d="M32 14v-5h4v8" fill="var(--pic-lac)" />
+    </>
+  ),
+  fence: (
+    <>
+      <path d="M7 14l3-4 3 4v26H7zM21 14l3-4 3 4v26h-6zM35 14l3-4 3 4v26h-6z" fill="var(--pic-wood)" />
+      <path d="M4 20h40v5H4zM4 31h40v5H4z" fill="var(--pic-wood)" />
+      <path d="M2 42h44" />
+    </>
+  ),
+  garden: (
+    <>
+      <rect x="4" y="30" width="40" height="12" rx="2" fill="var(--pic-leaf)" />
+      <circle cx="15" cy="17" r="9" fill="var(--pic-leaf)" />
+      <path d="M15 26v6" strokeWidth="2.4" />
+      <path d="M32 30c0-5 3-9 3-9s3 4 3 9" fill="var(--pic-leaf)" />
+      <circle cx="28" cy="36" r="1.6" fill="var(--pic-clay)" />
+      <circle cx="37" cy="38" r="1.6" fill="var(--pic-clay)" />
+    </>
+  ),
   terrace: (
     <>
       <path d="M6 14h36v8H6z" fill="var(--pic-lac)" />
@@ -818,8 +1166,11 @@ export const GROUP_PIC: Record<string, string> = {
   'Tavoli e sedie': 'out-table',
   Relax: 'out-sofa',
   'Ombra e luce': 'umbrella',
-  'Piante e fioriere': 'olive-tree',
-  'Barbecue e accessori': 'bbq',
+  'Piante e alberi': 'tree',
+  'Barbecue e cucina': 'bbq',
+  'Acqua e gioco': 'pool',
+  Strutture: 'gazebo',
+  'Vialetti e confini': 'garden-path',
 };
 
 export function FurniturePic({ type, size = 48, tool }: { type: string; size?: number; tool?: boolean }) {

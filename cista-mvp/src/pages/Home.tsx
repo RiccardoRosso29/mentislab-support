@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { demoProject } from '../data/demo-project';
+import { DEMOS } from '../data/demos';
 import { evaluateFit } from '../model/compat';
 import { productById } from '../model/catalog';
 import { ProductCard } from '../editor/ProductPanel';
@@ -43,6 +44,17 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <section aria-label="Case di esempio" style={{ display: 'grid', gap: 10 }}>
+        <span className="eyebrow">Case di esempio da aprire e modificare</span>
+        <div className="steps demos">
+          {DEMOS.map((d) => (
+            <a key={d.id} className="step demo-card" href={`#${d.route}`} data-testid={`cta-${d.route}`}>
+              <h3>{d.title}</h3>
+              <p className="note">{d.hint}</p>
+            </a>
+          ))}
+        </div>
+      </section>
       <section className="steps" aria-label="Come funziona">
         <div className="step">
           <span className="n">1</span>
@@ -52,7 +64,7 @@ export default function Home() {
         <div className="step">
           <span className="n">2</span>
           <h3>Metti i mobili e guarda in 3D</h3>
-          <p className="note">32 mobili parametrici che si agganciano ai muri. Vista dall’alto, panoramica o camminando dentro casa.</p>
+          <p className="note">Oltre 120 mobili ed elementi da esterno parametrici che si agganciano ai muri. Vista dall’alto, panoramica o camminando dentro casa.</p>
         </div>
         <div className="step">
           <span className="n">3</span>

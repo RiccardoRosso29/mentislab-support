@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore, loadSaved } from './model/store';
-import { demoProject } from './data/demo-project';
+import { demoByRoute } from './data/demos';
 import { decodeProject } from './model/share';
 import { emptyProject } from './model/project';
 import EditorPage from './editor/EditorPage';
@@ -37,8 +37,9 @@ export default function App() {
 
   useEffect(() => {
     const st = useStore.getState();
-    if (r === 'demo') {
-      if (st.project.id !== 'demo-trilocale') st.load(demoProject());
+    const demo = demoByRoute(r);
+    if (demo) {
+      if (st.project.id !== demo.id) st.load(demo.make());
     } else if (r === 'editor') {
       const saved = loadSaved();
       if (saved && st.project.id !== saved.id) st.load(saved);
@@ -58,7 +59,7 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [r]);
 
-  const isEditor = r === 'demo' || r === 'editor' || r.startsWith('progetto-');
+  const isEditor = !!demoByRoute(r) || r === 'editor' || r.startsWith('progetto-');
   const seo = SEO_PAGES.find((p) => p.id === r);
   const nav: [string, string][] = [
     ['demo', 'Demo'],
@@ -66,7 +67,7 @@ export default function App() {
     ['lista', 'Lista'],
     ['come-funziona', 'Come funziona'],
   ];
-  const current = isEditor ? (r === 'demo' ? 'demo' : 'editor') : r.startsWith('lista-') ? 'lista' : r;
+  const current = isEditor ? (demoByRoute(r) ? 'demo' : 'editor') : r.startsWith('lista-') ? 'lista' : r;
 
   // sul telefono: app a tutto schermo, con i progetti come schermata iniziale
   if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;

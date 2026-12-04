@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { readVersions, useStore } from '../model/store';
+import { isDemo } from '../data/demos';
 
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 const when = (t: number) =>
@@ -10,7 +11,7 @@ export function SaveStatus({ readOnly, onVersions }: { readOnly: boolean; onVers
   const project = useStore((s) => s.project);
   const savedAt = useStore((s) => s.savedAt);
   const error = useStore((s) => s.saveError);
-  if (project.id === 'demo-trilocale') {
+  if (isDemo(project.id)) {
     return (
       <span className="save" data-state="demo" title="La demo torna com'era a ogni apertura: per salvare, apri «La mia casa».">
         Demo · non si salva
