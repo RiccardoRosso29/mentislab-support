@@ -36,6 +36,11 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   cuoio: { label: 'Cuoio', color: '#8a5133', rough: 0.5 },
   ottone: { label: 'Ottone', color: '#c9a45c', rough: 0.3, metal: 1 },
   'velluto-blu': { label: 'Velluto blu', color: '#2f4462', rough: 0.9, tex: 'fabric' },
+  teak: { label: 'Teak', color: '#a4754a', rough: 0.7, tex: 'wood' },
+  rattan: { label: 'Rattan intrecciato', color: '#b99467', rough: 0.85, tex: 'fabric' },
+  'tessuto-esterno': { label: 'Tessuto da esterno', color: '#e3ddd0', rough: 1, tex: 'fabric' },
+  'metallo-antracite': { label: 'Alluminio antracite', color: '#3c4044', rough: 0.45, metal: 0.4 },
+  cemento: { label: 'Cemento', color: '#b9b5ae', rough: 0.9, tex: 'noise' },
 };
 
 /** ripetizione della texture in cm */

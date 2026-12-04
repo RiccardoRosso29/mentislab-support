@@ -1,3 +1,5 @@
+import RailPicker from './RailPicker';
+import { OUTDOOR_LABEL, RAIL } from '../model/outdoor';
 import { carryGuests } from '../model/hosts';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
@@ -300,6 +302,21 @@ export default function Inspector() {
     if (!w) return null;
     const g = wallGeom(project, w);
     const up = (patch: Partial<Wall>) => apply((p: Project) => ({ ...p, walls: p.walls.map((i) => (i.id === w.id ? { ...i, ...patch } : i)) }));
+    if (w.rail)
+      return (
+        <>
+          <div>
+            <p className="eyebrow">Terrazzo</p>
+            <h3>{RAIL[w.rail].label}</h3>
+            <p className="note">Lunghezza {fmtCm(g.length)} cm. Il tipo vale per tutto il bordo del terrazzo.</p>
+          </div>
+          <RailPicker wallId={w.id} />
+          <div className="fields">
+            <Num label="Altezza (cm)" value={w.height} onCommit={(n) => up({ height: n })} />
+          </div>
+          {actions}
+        </>
+      );
     return (
       <>
         <div>
@@ -332,7 +349,7 @@ export default function Inspector() {
     return (
       <>
         <div>
-          <p className="eyebrow">Stanza · {roomArea(project, r).toFixed(1).replace('.', ',')} m²</p>
+          <p className="eyebrow">{r.outdoor ? OUTDOOR_LABEL[r.outdoor] : 'Stanza'} · {roomArea(project, r).toFixed(1).replace('.', ',')} m²</p>
           <h3>{r.name}</h3>
           <p className="note">Le quote blu lungo i lati sono le misure interne, a filo dei muri finiti.{r.nodeIds ? ' Toccane una per scrivere la misura esatta.' : ''}</p>
         </div>
@@ -351,18 +368,45 @@ export default function Inspector() {
         )}
         <div className="fields">
           <Txt label="Nome" value={r.name} onCommit={(s) => up({ name: s })} />
+          <label className="field">
+            Ambiente
+            <select
+              value={r.outdoor ?? ''}
+              data-testid="room-outdoor"
+              onChange={(e) => {
+                const o = (e.target.value || undefined) as Room['outdoor'];
+                const outFloor = !!FLOORS.find((f) => f.id === r.floor)?.outdoor;
+                up({ outdoor: o, floor: !!o === outFloor ? r.floor : o ? (o === 'garden' ? 'grass' : 'decking') : 'parquet' });
+              }}
+            >
+              <option value="">Interno</option>
+              <option value="terrace">Terrazzo</option>
+              <option value="balcony">Balcone</option>
+              <option value="garden">Giardino</option>
+            </select>
+          </label>
           <label className="field full">
             Pavimento
             <select value={r.floor} onChange={(e) => up({ floor: e.target.value as Room['floor'] })} data-testid="room-floor">
-              {FLOORS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label} · {f.hint}
-                </option>
+              {(r.outdoor ? [true, false] : [false, true]).map((out) => (
+                <optgroup key={String(out)} label={out ? 'Da esterno' : 'Da interno'}>
+                  {FLOORS.filter((f) => !!f.outdoor === out).map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label} · {f.hint}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>
-          <p className="note full">Per il colore delle pareti tocca il muro che vuoi dipingere.</p>
+          {!r.outdoor && <p className="note full">Per il colore delle pareti tocca il muro che vuoi dipingere.</p>}
         </div>
+        {r.outdoor && (
+          <>
+            <p className="eyebrow">Ringhiera</p>
+            <RailPicker roomId={r.id} />
+          </>
+        )}
         {actions}
       </>
     );

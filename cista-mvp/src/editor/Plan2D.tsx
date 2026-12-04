@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FLOORS } from '../model/finishes';
+import { addTerrace } from '../model/outdoor';
 import { allLevels } from '../model/levels';
 import { setAnchor } from '../model/anchor';
 import { parseLength } from '../model/units';
@@ -175,7 +176,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       addChainPoint(snapPt(w, from, e.shiftKey).p);
       return;
     }
-    if (tool === 'room') {
+    if (tool === 'room' || tool === 'terrace') {
       const p = snapPt(w).p;
       drag.current = { mode: 'room-rect', start: p, cur: p };
       return;
@@ -288,8 +289,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     }
     const from = tool === 'wall' ? chain?.pts[chain.pts.length - 1] : undefined;
     const sp = snapPt(w, from, e.shiftKey);
-    setCursor(tool === 'wall' || tool === 'room' || tool === 'measure' ? sp.p : w);
-    setGuides(tool === 'wall' || tool === 'room' || dr?.mode === 'node' ? sp.g : {});
+    setCursor(tool === 'wall' || tool === 'room' || tool === 'terrace' || tool === 'measure' ? sp.p : w);
+    setGuides(tool === 'wall' || tool === 'room' || tool === 'terrace' || dr?.mode === 'node' ? sp.g : {});
     if (!dr) return;
     if (dr.mode === 'pan') {
       setT({ ...dr.t, tx: dr.t.tx + e.clientX - dr.sx, ty: dr.t.ty + e.clientY - dr.sy });
@@ -354,7 +355,17 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     if (dr?.mode === 'room-rect') {
       const a = dr.start;
       const b = dr.cur;
-      if (Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
+      if (tool === 'terrace' && Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
+        let rid = '';
+        apply((pr) => {
+          const r = addTerrace(pr, a, b, 'metal');
+          rid = r.roomId;
+          return r.p;
+        });
+        if (rid) select({ kind: 'room', id: rid });
+        track('room_closed');
+        setTool('select');
+      } else if (Math.abs(a.x - b.x) > 40 && Math.abs(a.y - b.y) > 40) {
         const corners = [a, v(b.x, a.y), b, v(a.x, b.y)];
         apply((pr) => {
           let p = pr;
@@ -672,7 +683,7 @@ function Label({ at, text, fs, color = 'var(--ink)', boxed, size = 12, weight = 
 }
 
 /** in pianta il pavimento è una velatura del suo colore: si capisce a colpo d'occhio dove c'è legno o pietra */
-const FLOOR: Record<string, string> = Object.fromEntries(FLOORS.map((f) => [f.id, `color-mix(in srgb, ${f.swatch} 26%, var(--floor-parquet))`]));
+const FLOOR: Record<string, string> = Object.fromEntries(FLOORS.map((f) => [f.id, `color-mix(in srgb, ${f.swatch} ${f.outdoor ? 48 : 26}%, var(--floor-parquet))`]));
 
 /** il piano di sotto, a tratto leggero: aiuta a mettere i muri e la scala nello stesso punto */
 function LevelBelow({ p }: { p: Project }) {
@@ -757,6 +768,9 @@ function RoomLabels({ p, fs }: { p: Project; fs: (n: number) => number }) {
   );
 }
 
+/** bordi dei terrazzi: chiari e sottili, si distinguono dai muri pieni */
+const RAIL_FILL = { parapet: '#a9acb2', metal: 'var(--panel)', glass: '#dbe9ef' } as const;
+
 function Walls({ p, sel, fs, tool }: { p: Project; sel: ReturnType<typeof useStore.getState>['sel']; fs: (n: number) => number; tool: Tool }) {
   return (
     <g>
@@ -778,7 +792,11 @@ function Walls({ p, sel, fs, tool }: { p: Project; sel: ReturnType<typeof useSto
                   width={s.s1 - s.s0}
                   height={w.thickness}
                   transform={`translate(${c.x} ${c.y}) rotate(${ang})`}
-                  fill={selected ? 'var(--accent)' : 'var(--wall)'}
+                  fill={selected ? 'var(--accent)' : w.rail ? RAIL_FILL[w.rail] : 'var(--wall)'}
+                  stroke={w.rail && !selected ? 'var(--wall)' : undefined}
+                  strokeWidth={w.rail ? 1.4 : undefined}
+                  vectorEffect={w.rail ? 'non-scaling-stroke' : undefined}
+                  strokeDasharray={w.rail === 'metal' ? '5 3' : undefined}
                 />
               );
             })}
@@ -987,6 +1005,10 @@ function ItemShape({ it, selected, bad, showZone, fs }: { it: Item; selected: bo
         void color;
         const fill = selected ? 'var(--brand)' : pt.mat === 'cushion' ? 'var(--concrete)' : pt.mat === 'main' ? 'var(--bg)' : MAT_2D[pt.mat];
         const op = selected && pt.mat === 'cushion' ? 0.55 : 1;
+        if (pt.ghost) {
+          const g = { fill: selected ? 'var(--brand)' : 'none', fillOpacity: 0.18, stroke, strokeWidth: 0.9, strokeDasharray: '6 4', vectorEffect: 'non-scaling-stroke' as const, pointerEvents: 'none' as const };
+          return pt.shape === 'cyl' ? <ellipse key={i} cx={pt.x} cy={pt.y} rx={pt.w / 2} ry={pt.d / 2} {...g} /> : <rect key={i} x={pt.x - pt.w / 2} y={pt.y - pt.d / 2} width={pt.w} height={pt.d} {...g} />;
+        }
         if (pt.shape === 'cyl')
           return <ellipse key={i} cx={pt.x} cy={pt.y} rx={pt.w / 2} ry={pt.d / 2} fill={fill} fillOpacity={op} stroke={stroke} strokeWidth={0.9} vectorEffect="non-scaling-stroke" />;
         return (

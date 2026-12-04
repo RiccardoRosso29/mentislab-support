@@ -2,6 +2,7 @@ import type { Item } from '../model/types';
 import type { CustomPart, MaterialKey, ModelSpec } from './spec';
 import type { Dims } from './build';
 import { applyStyle } from './styles';
+import { moreSpec } from './genericMore';
 
 /**
  * Mobili generici (quelli senza un prodotto vero) costruiti con le stesse famiglie dei prodotti reali:
@@ -350,7 +351,8 @@ export function genericSpec(it: Item): ModelSpec | null {
         source: src,
       };
     }
-    case 'bed': {
+    case 'bed':
+    case 'bed-single': {
       const mw = Math.max(70, w - 12);
       const ml = Math.max(150, d - 16);
       return {
@@ -418,7 +420,7 @@ export function genericSpec(it: Item): ModelSpec | null {
     case 'stool':
       return { family: 'custom', parts: stool(it), mats: { body: 'rovere-chiaro', detail: 'metallo-nero' }, source: src };
     default:
-      return null;
+      return moreSpec(it);
   }
 }
 

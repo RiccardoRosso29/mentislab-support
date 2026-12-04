@@ -15,7 +15,7 @@ import heroImg from '../assets/hero.jpg';
 import type { Project } from '../model/types';
 
 const when = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const sqm = (p: Project) => p.rooms.reduce((s, r) => s + roomArea(p, r), 0).toLocaleString('it-IT', { maximumFractionDigits: 0 });
+const sqm = (p: Project) => p.rooms.reduce((s, r) => s + (r.outdoor ? 0 : roomArea(p, r)), 0).toLocaleString('it-IT', { maximumFractionDigits: 0 });
 
 function open(p: Project) {
   useStore.getState().load(p);

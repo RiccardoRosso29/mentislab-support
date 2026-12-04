@@ -26,6 +26,15 @@ export const FLOOR_REPEAT_M: Record<FloorKind, number> = {
   'tiles-light': 0.8,
   concrete: 2,
   carpet: 1,
+  'oak-grey': 1.6,
+  'tiles-black': 1.2,
+  travertine: 1.2,
+  'tiles-green': 0.4,
+  decking: 1.4,
+  'outdoor-tiles': 1.2,
+  porphyry: 0.8,
+  grass: 1.5,
+  gravel: 1,
 };
 /** ruvidità media: moltiplicata per la mappa */
 export const FLOOR_ROUGH: Record<FloorKind, number> = {
@@ -44,6 +53,15 @@ export const FLOOR_ROUGH: Record<FloorKind, number> = {
   'tiles-light': 0.3,
   concrete: 0.7,
   carpet: 0.62,
+  'oak-grey': 0.6,
+  'tiles-black': 0.55,
+  travertine: 0.5,
+  'tiles-green': 0.18,
+  decking: 0.75,
+  'outdoor-tiles': 0.8,
+  porphyry: 0.85,
+  grass: 0.95,
+  gravel: 0.95,
 };
 
 const PX = 1024;
@@ -461,13 +479,155 @@ function hexagon() {
   return { col, rough };
 }
 
+/** doghe da esterno: tutte uguali, con la fuga scura tra una e l'altra e le teste sfalsate */
+function decking() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(31);
+  const cm = PX / 140;
+  const bw = 14 * cm;
+  const gap = 0.8 * cm;
+  g.fillStyle = '#3b2c22';
+  g.fillRect(0, 0, PX, PX);
+  r.fillStyle = '#f0f0f0';
+  r.fillRect(0, 0, PX, PX);
+  for (let row = 0; row < PX / bw; row++) {
+    const y = row * bw;
+    const off = (row % 2) * 70 * cm;
+    for (const x0 of [-off, 140 * cm - off]) {
+      const l = 38 + rnd() * 8;
+      g.fillStyle = `hsl(${26 + rnd() * 5} ${36 + rnd() * 8}% ${l}%)`;
+      g.fillRect(x0 + gap / 2, y + gap / 2, 140 * cm - gap, bw - gap);
+      g.save();
+      g.beginPath();
+      g.rect(x0, y, 140 * cm, bw);
+      g.clip();
+      // righe di fresatura antiscivolo lungo la doga
+      for (let k = 1; k < 6; k++) {
+        g.strokeStyle = 'rgba(0,0,0,.12)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x0, y + (bw * k) / 6);
+        g.lineTo(x0 + 140 * cm, y + (bw * k) / 6);
+        g.stroke();
+      }
+      mottle(g, rnd, 12, 20, 80, '0,0,0', 0.05, x0, y, 140 * cm, bw);
+      g.restore();
+      const v = 120 + Math.round(rnd() * 20);
+      r.fillStyle = `rgb(${v},${v},${v})`;
+      r.fillRect(x0 + gap / 2, y + gap / 2, 140 * cm - gap, bw - gap);
+    }
+  }
+  return { col, rough };
+}
+
+/** cubetti di porfido 10 × 10 in file sfalsate, toni dal rosso al grigio */
+function porphyry() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(41);
+  const cm = PX / 80;
+  const t = 10 * cm;
+  g.fillStyle = '#5e5a55';
+  g.fillRect(0, 0, PX, PX);
+  r.fillStyle = '#f2f2f2';
+  r.fillRect(0, 0, PX, PX);
+  for (let iy = 0; iy < PX / t; iy++)
+    for (let ix = -1; ix < PX / t; ix++) {
+      const x = ix * t + (iy % 2) * t * 0.5 + rnd() * 3;
+      const y = iy * t + rnd() * 3;
+      const w = t - 4 - rnd() * 6;
+      const h = t - 4 - rnd() * 6;
+      const hue = rnd() < 0.6 ? 8 + rnd() * 12 : 30 + rnd() * 20;
+      g.fillStyle = `hsl(${hue} ${12 + rnd() * 16}% ${30 + rnd() * 16}%)`;
+      g.beginPath();
+      g.roundRect(x + 2, y + 2, w, h, 3 * cm * 0.3);
+      g.fill();
+      for (const ox of [-PX, PX]) {
+        g.beginPath();
+        g.roundRect(x + 2 + ox, y + 2, w, h, 1);
+        g.fill();
+      }
+      r.fillStyle = `rgb(${190 + Math.round(rnd() * 30)},${190},${190})`;
+      r.fillRect(x + 2, y + 2, w, h);
+    }
+  mottle(g, rnd, 80, 4, 20, '0,0,0', 0.12);
+  return { col, rough };
+}
+
+/** prato: base verde a chiazze e tanti fili d'erba corti */
+function grass() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(51);
+  g.fillStyle = '#5f8a3f';
+  g.fillRect(0, 0, PX, PX);
+  mottle(g, rnd, 160, 30, 120, '40,70,20', 0.18);
+  mottle(g, rnd, 120, 30, 100, '160,190,90', 0.12);
+  for (let k = 0; k < 26000; k++) {
+    const x = rnd() * PX;
+    const y = rnd() * PX;
+    const l = 30 + rnd() * 26;
+    g.strokeStyle = `hsl(${85 + rnd() * 25} ${40 + rnd() * 20}% ${l}%)`;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rnd() - 0.5) * 5, y - 4 - rnd() * 7);
+    g.stroke();
+  }
+  r.fillStyle = '#fafafa';
+  r.fillRect(0, 0, PX, PX);
+  return { col, rough };
+}
+
+/** ghiaietto chiaro: tanti sassolini ovali con un'ombra sotto */
+function gravel() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(61);
+  g.fillStyle = '#9f978a';
+  g.fillRect(0, 0, PX, PX);
+  r.fillStyle = '#f4f4f4';
+  r.fillRect(0, 0, PX, PX);
+  for (let k = 0; k < 9000; k++) {
+    const x = rnd() * PX;
+    const y = rnd() * PX;
+    const rx = 3 + rnd() * 6;
+    const ry = rx * (0.6 + rnd() * 0.4);
+    const a = rnd() * Math.PI;
+    g.fillStyle = 'rgba(60,55,50,.35)';
+    g.beginPath();
+    g.ellipse(x + 1.5, y + 1.5, rx, ry, a, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = `hsl(${30 + rnd() * 15} ${6 + rnd() * 12}% ${62 + rnd() * 26}%)`;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  return { col, rough };
+}
+
 const cache = new Map<FloorKind, { map: THREE.Texture; roughnessMap: THREE.Texture }>();
 
 export function floorMaps(kind: FloorKind) {
   const hit = cache.get(kind);
   if (hit) return hit;
   const c =
-    kind === 'oak-light'
+    kind === 'oak-grey'
+      ? parquet({ h: 32, s: 8, l: 58 }, 37)
+      : kind === 'tiles-black'
+      ? tiles({ tileCm: 60, spanCm: 120, hue: 220, sat: 4, light: 20, vary: 3, grout: '#2b2c2e', stone: true, seed: 13 })
+      : kind === 'travertine'
+      ? tiles({ tileCm: 60, spanCm: 120, hue: 36, sat: 30, light: 78, vary: 6, grout: '#cdbfa8', stone: true, seed: 14 })
+      : kind === 'tiles-green'
+      ? tiles({ tileCm: 10, spanCm: 40, hue: 155, sat: 22, light: 44, vary: 10, grout: '#dcd8cf', stone: false, seed: 15 })
+      : kind === 'outdoor-tiles'
+      ? tiles({ tileCm: 60, spanCm: 120, hue: 34, sat: 10, light: 70, vary: 6, grout: '#9c968c', stone: true, seed: 16 })
+      : kind === 'decking'
+      ? decking()
+      : kind === 'porphyry'
+      ? porphyry()
+      : kind === 'grass'
+      ? grass()
+      : kind === 'gravel'
+      ? gravel()
+      : kind === 'oak-light'
       ? parquet({ h: 36, s: 22, l: 70 }, 23)
       : kind === 'wood-tiles'
       ? parquet({ h: 30, s: 12, l: 52 }, 29)

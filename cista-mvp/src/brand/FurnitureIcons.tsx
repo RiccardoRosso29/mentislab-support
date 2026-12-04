@@ -350,10 +350,368 @@ const PICS: Record<string, ReactNode> = {
       <path d="M19 18l-2 4M29 18l2 4M24 18v5" stroke="var(--pic-glow)" />
     </>
   ),
+  'bed-single': (
+    <>
+      <rect x="10" y="12" width="7" height="27" rx="2" fill={F} />
+      <rect x="15" y="27" width="25" height="9" rx="2" fill={W} />
+      <rect x="16" y="21" width="24" height="7" rx="2.5" fill={L} />
+      <rect x="18" y="17" width="9" height="5" rx="2.5" fill={L} />
+      {legs([19, 37], 36)}
+    </>
+  ),
+  crib: (
+    <>
+      <rect x="8" y="14" width="32" height="22" rx="2" fill={L} />
+      <path d="M8 14v27M40 14v27M8 18h32M8 32h32" strokeWidth="2" />
+      <path d="M13 18v14M18 18v14M23 18v14M28 18v14M33 18v14" />
+      <rect x="10" y="27" width="28" height="4" rx="2" fill={F} />
+    </>
+  ),
+  'vanity-table': (
+    <>
+      <ellipse cx="24" cy="12" rx="9" ry="8" fill={G} />
+      <path d="M24 20v3" />
+      <rect x="6" y="23" width="36" height="7" rx="1" fill={L} />
+      <path d="M20 26.5h8" />
+      <path d="M9 30l-1 11M39 30l1 11" strokeWidth="2" />
+      {ground}
+    </>
+  ),
+  mirror: (
+    <>
+      <rect x="15" y="4" width="18" height="37" rx="9" fill={W} />
+      <rect x="18" y="7" width="12" height="31" rx="6" fill={G} />
+      <path d="M21 13l5-4M21 18l7-6" opacity=".6" />
+      {ground}
+    </>
+  ),
+  pouf: (
+    <>
+      <ellipse cx="24" cy="22" rx="14" ry="4" fill={F} />
+      <path d="M10 22v13c0 2.5 6 4 14 4s14-1.5 14-4V22" fill={F} />
+      <path d="M17 25.5v12M31 25.5v12" opacity=".5" />
+      {ground}
+    </>
+  ),
+  'side-table': (
+    <>
+      <ellipse cx="24" cy="19" rx="12" ry="3" fill={W} />
+      <path d="M24 22v17" strokeWidth="2.2" />
+      <ellipse cx="24" cy="40" rx="7" ry="1.5" fill={D} />
+      <path d="M20 16v-6h8v6" fill={L} />
+    </>
+  ),
+  'dining-round': (
+    <>
+      <ellipse cx="24" cy="18" rx="19" ry="4" fill={W} />
+      <path d="M22 22h4l1 16h-6z" fill={W} />
+      <ellipse cx="24" cy="39.5" rx="9" ry="1.8" fill={W} />
+    </>
+  ),
+  piano: (
+    <>
+      <rect x="6" y="7" width="36" height="34" rx="1.5" fill={D} />
+      <rect x="4" y="22" width="40" height="5" rx="1" fill={L} />
+      <path d="M9 22v3M13 22v3M19 22v3M23 22v3M27 22v3M33 22v3M37 22v3" stroke="var(--ink)" strokeWidth="2" />
+      <rect x="16" y="11" width="16" height="7" rx="1" fill={L} />
+      <path d="M22 41v-3h4v3" />
+    </>
+  ),
+  console: (
+    <>
+      <rect x="5" y="17" width="38" height="3.5" rx="1" fill={W} />
+      <path d="M8 20.5V41M40 20.5V41M8 34h32" strokeWidth="1.8" />
+      <rect x="13" y="9" width="7" height="8" rx="3" fill={V} />
+      <path d="M30 17v-8h6v8" fill={L} />
+      {ground}
+    </>
+  ),
+  bench: (
+    <>
+      <rect x="4" y="22" width="40" height="5" rx="2" fill={F} />
+      <rect x="5" y="27" width="38" height="3" rx="1" fill={W} />
+      <path d="M8 30v11M40 30v11M8 36h32" strokeWidth="1.8" />
+      {ground}
+    </>
+  ),
+  'dining-bench': (
+    <>
+      <rect x="4" y="24" width="40" height="4" rx="1.5" fill={W} />
+      <path d="M9 28v13M39 28v13M9 34h30" strokeWidth="2" />
+      {ground}
+    </>
+  ),
+  'coat-rack': (
+    <>
+      <path d="M24 7v32" strokeWidth="2.4" />
+      <path d="M24 10l-7-3M24 10l7-3M24 15l-8 1M24 15l8 1" />
+      <path d="M14 15c-3 4-3 11 1 15h6V16" fill={F} />
+      <ellipse cx="24" cy="40" rx="8" ry="1.6" fill={D} />
+      <circle cx="24" cy="6" r="1.6" fill={W} />
+    </>
+  ),
+  dryer: (
+    <>
+      <rect x="9" y="5" width="30" height="36" rx="2" fill={L} />
+      <path d="M9 12h30" />
+      <circle cx="33" cy="8.5" r="1.4" />
+      <rect x="13" y="7" width="12" height="3" rx="1" fill={D} />
+      <circle cx="24" cy="26" r="9" fill={L} strokeWidth="2.2" />
+      <circle cx="24" cy="26" r="6" fill={G} />
+      <path d="M20 26c2-2 6-2 8 0" opacity=".6" />
+    </>
+  ),
+  'kitchen-island': (
+    <>
+      <rect x="3" y="18" width="42" height="4" rx="1" fill={L} />
+      <rect x="6" y="22" width="30" height="16" fill={L} />
+      <path d="M16 22v16M26 22v16M13 30v-3M19 30v-3M29 30v-3" />
+      <path d="M40 22v19M37 31h6" />
+      <path d="M12 18v-6h4" />
+      <rect x="6" y="38" width="30" height="3" fill={D} />
+    </>
+  ),
+  'oven-column': (
+    <>
+      <rect x="13" y="3" width="22" height="38" rx="1" fill={L} />
+      <rect x="15" y="17" width="18" height="12" rx="1" fill={D} />
+      <rect x="17" y="20" width="14" height="6" rx="1" fill={G} />
+      <path d="M13 15h22M13 31h22M17 18.5h14" />
+      <path d="M31 8v4M31 34v4" />
+    </>
+  ),
+  'drawer-unit': (
+    <>
+      <rect x="14" y="10" width="20" height="28" rx="1.5" fill={L} />
+      <path d="M14 19.5h20M14 29h20M21 14.5h6M21 24h6M21 33.5h6" />
+      <circle cx="17" cy="40" r="1.4" fill="var(--ink)" />
+      <circle cx="31" cy="40" r="1.4" fill="var(--ink)" />
+    </>
+  ),
+  'filing-cabinet': (
+    <>
+      <rect x="9" y="7" width="30" height="31" rx="1" fill={L} />
+      <path d="M24 7v31M21 20v5M27 20v5" />
+      <rect x="9" y="38" width="30" height="3" fill={D} />
+    </>
+  ),
+  'wall-art': (
+    <>
+      <rect x="8" y="9" width="32" height="25" rx="1" fill={D} />
+      <rect x="11" y="12" width="26" height="19" fill={L} />
+      <path d="M11 28l8-8 6 6 4-3 8 6" fill={V} />
+      <circle cx="31" cy="17" r="2.5" fill={W} />
+    </>
+  ),
+  curtain: (
+    <>
+      <path d="M5 6h38" strokeWidth="2.2" />
+      <path d="M8 6c-1 12 2 24 0 35h10c-3-10-4-24-2-35zM40 6c1 12-2 24 0 35H30c3-10 4-24 2-35z" fill={L} />
+      <path d="M11 9v30M37 9v30" opacity=".5" />
+      <path d="M18 10h12v25H18z" fill={G} opacity=".6" />
+    </>
+  ),
+  basket: (
+    <>
+      <path d="M11 20h26l-3 21H14z" fill={W} />
+      <path d="M12 25h24M13 30h22M13.5 35h21" opacity=".6" />
+      <path d="M16 20c0-5 16-5 16 0" />
+      <path d="M17 20c1-6 6-9 9-8" fill={L} />
+    </>
+  ),
+  'out-table': (
+    <>
+      <rect x="4" y="18" width="40" height="4" rx="1" fill={W} />
+      <path d="M14 18v4M24 18v4M34 18v4" opacity=".5" />
+      <path d="M8 22v19M40 22v19M8 31h32" strokeWidth="2.2" />
+      {ground}
+    </>
+  ),
+  'bistro-table': (
+    <>
+      <ellipse cx="24" cy="17" rx="13" ry="3" fill={D} />
+      <path d="M24 20v19" strokeWidth="2" />
+      <path d="M17 41l7-4 7 4" />
+      <path d="M21 14v-5h6v5" fill={V} />
+    </>
+  ),
+  'out-chair': (
+    <>
+      <path d="M16 23V8h16v15" fill={W} />
+      <path d="M16 12h16M16 16h16M16 20h16" />
+      <rect x="12" y="23" width="24" height="4" rx="1" fill={W} />
+      <path d="M11 19h4M33 19h4" strokeWidth="2.2" />
+      <path d="M14 27v14M34 27v14M14 34h20" strokeWidth="1.8" />
+      {ground}
+    </>
+  ),
+  'out-sofa': (
+    <>
+      <rect x="6" y="14" width="36" height="15" rx="2" fill={W} />
+      <path d="M6 18h36M6 22h36M6 26h36" opacity=".45" />
+      <rect x="10" y="17" width="13" height="9" rx="3" fill={L} />
+      <rect x="25" y="17" width="13" height="9" rx="3" fill={L} />
+      <rect x="8" y="26" width="32" height="7" rx="2.5" fill={L} />
+      <rect x="4" y="22" width="6" height="13" rx="2" fill={W} />
+      <rect x="38" y="22" width="6" height="13" rx="2" fill={W} />
+      {legs([8, 40], 35, 39)}
+    </>
+  ),
+  'out-armchair': (
+    <>
+      <rect x="12" y="13" width="24" height="16" rx="2" fill={W} />
+      <path d="M12 17h24M12 21h24M12 25h24" opacity=".45" />
+      <rect x="16" y="16" width="16" height="10" rx="3" fill={L} />
+      <rect x="14" y="26" width="20" height="7" rx="2.5" fill={L} />
+      <rect x="9" y="21" width="6" height="14" rx="2" fill={W} />
+      <rect x="33" y="21" width="6" height="14" rx="2" fill={W} />
+      {legs([13, 35], 35, 39)}
+    </>
+  ),
+  sunbed: (
+    <>
+      <path d="M5 30h30l8-14" strokeWidth="2.2" />
+      <path d="M6 27h28l7-12 3 2-8 13H6z" fill={L} />
+      <path d="M8 31v8M33 31v8" strokeWidth="2" />
+      <circle cx="40" cy="38" r="2.4" fill={D} />
+      {ground}
+    </>
+  ),
+  'hanging-chair': (
+    <>
+      <path d="M9 41V6h18v5" strokeWidth="2.2" />
+      <path d="M5 41h10" strokeWidth="2.2" />
+      <path d="M27 11v4" />
+      <path d="M27 15c-9 0-11 9-11 14 0 6 5 9 11 9s11-3 11-9c0-5-2-14-11-14z" fill={W} />
+      <path d="M18 24c3 2 15 2 18 0M17 30c4 2 16 2 20 0" opacity=".5" />
+      <rect x="20" y="26" width="14" height="6" rx="3" fill={L} />
+    </>
+  ),
+  umbrella: (
+    <>
+      <path d="M4 18C8 8 16 5 24 5s16 3 20 13z" fill={F} />
+      <path d="M14 18c1-6 5-11 10-13 5 2 9 7 10 13" opacity=".5" />
+      <path d="M24 3v35" strokeWidth="2" />
+      <rect x="17" y="37" width="14" height="4" rx="1" fill={D} />
+    </>
+  ),
+  pergola: (
+    <>
+      <path d="M4 10h40v4H4z" fill={D} />
+      <path d="M8 10V7M14 10V7M20 10V7M26 10V7M32 10V7M38 10V7" />
+      <path d="M7 14v27M41 14v27" strokeWidth="2.6" />
+      <path d="M13 41c0-6 4-8 8-8" fill="none" />
+      <path d="M10 14c4 3 8 3 12 0M26 14c4 3 8 3 12 0" stroke="var(--pic-leaf)" strokeWidth="2.4" />
+      {ground}
+    </>
+  ),
+  lantern: (
+    <>
+      <path d="M24 4v3M19 7h10" />
+      <path d="M16 13l8-6 8 6z" fill={D} />
+      <rect x="17" y="13" width="14" height="22" rx="1" fill={G} />
+      <rect x="21" y="23" width="6" height="10" rx="1" fill={L} />
+      <path d="M24 23c-1.5-2 0-4 0-5 1 1 1.5 3 0 5z" fill="#f2c14e" />
+      <rect x="15" y="35" width="18" height="4" rx="1" fill={D} />
+    </>
+  ),
+  'string-lights': (
+    <>
+      <path d="M3 10c7 8 14 9 21 5s14-3 21 4" fill="none" />
+      {[8, 16, 24, 32, 40].map((x, k) => (
+        <g key={x}>
+          <path d={`M${x} ${[15, 18, 15, 16, 19][k]}v3`} />
+          <ellipse cx={x} cy={[21, 24, 21, 22, 25][k]} rx="2.2" ry="3" fill="#f2d377" />
+        </g>
+      ))}
+    </>
+  ),
+  planter: (
+    <>
+      <path d="M8 26c0-8 6-12 9-12 1 5-2 10-9 12zM18 25c-1-9 3-15 7-16 1 7-1 13-7 16zM27 25c0-8 5-13 9-13 0 6-3 11-9 13zM34 26c2-6 5-8 8-8-1 5-3 7-8 8z" fill={V} />
+      <rect x="5" y="25" width="38" height="14" rx="1" fill={D} />
+      <path d="M5 29h38" opacity=".5" />
+      {ground}
+    </>
+  ),
+  'pot-plant': (
+    <>
+      <circle cx="24" cy="15" r="10" fill={V} />
+      <circle cx="17" cy="20" r="6" fill={V} />
+      <circle cx="31" cy="20" r="6" fill={V} />
+      <path d="M16 26h16l-2.5 15h-11z" fill="var(--pic-clay)" />
+      <path d="M15 26h18" strokeWidth="2" />
+    </>
+  ),
+  'olive-tree': (
+    <>
+      <ellipse cx="24" cy="12" rx="15" ry="8" fill={V} />
+      <ellipse cx="15" cy="16" rx="7" ry="4" fill={V} />
+      <ellipse cx="33" cy="15" rx="7" ry="4" fill={V} />
+      <path d="M24 19c-1 4 1 7-1 11M24 22c2-2 4-2 6-4" strokeWidth="2.2" />
+      <path d="M17 30h14l-2 11H19z" fill="var(--pic-clay)" />
+    </>
+  ),
+  'vertical-garden': (
+    <>
+      <rect x="9" y="5" width="30" height="34" rx="1" fill={W} />
+      {[9, 19, 29].map((y) => (
+        <g key={y}>
+          <rect x="11" y={y + 4} width="26" height="5" rx="1.5" fill={D} />
+          <path d={`M13 ${y + 4}c1-4 4-5 6-4M21 ${y + 4}c0-4 3-5 5-4M29 ${y + 4}c1-4 4-5 6-3`} fill={V} />
+        </g>
+      ))}
+      {ground}
+    </>
+  ),
+  bbq: (
+    <>
+      <path d="M13 22a11 9 0 0 1 22 0z" fill={D} />
+      <path d="M21 13h6" strokeWidth="2.2" />
+      <rect x="12" y="22" width="24" height="6" rx="2" fill={D} />
+      <path d="M4 23h8M36 23h8" strokeWidth="2.4" stroke="var(--pic-wood)" />
+      <path d="M15 28l-2 13M33 28l2 13M14 35h20" />
+      <circle cx="35" cy="40" r="2" fill={D} />
+      <path d="M20 9c0-2 2-2 1-5M26 9c0-2 2-2 1-5" opacity=".5" />
+    </>
+  ),
+  'out-rug': (
+    <>
+      <path d="M10 26h28l6 9H4z" fill="#7f9a8c" />
+      <path d="M9 29h30M7 32h34" stroke="var(--pic-lac)" strokeWidth="1.6" />
+    </>
+  ),
+  'storage-box': (
+    <>
+      <rect x="5" y="16" width="38" height="5" rx="1.5" fill={D} />
+      <rect x="6" y="21" width="36" height="18" rx="1.5" fill={W} />
+      <path d="M6 26h36M6 31h36M6 35h36" opacity=".5" />
+      <path d="M21 18.5h6" strokeWidth="2" />
+      {ground}
+    </>
+  ),
+  'out-shower': (
+    <>
+      <path d="M20 41V6h12" strokeWidth="2.6" stroke="var(--pic-wood)" />
+      <ellipse cx="32" cy="8" rx="5" ry="1.6" fill={D} />
+      <path d="M30 12l-1 6M32 12v7M34 12l1 6" stroke="var(--pic-glass)" strokeWidth="1.8" />
+      <rect x="22" y="22" width="4" height="3" rx="1" fill={D} />
+      <rect x="10" y="38" width="28" height="3" rx="1" fill={W} />
+    </>
+  ),
 };
 
 /** strumenti di costruzione: pittogrammi in pianta o in prospetto, stesso tratto */
 const TOOLS: Record<string, ReactNode> = {
+  terrace: (
+    <>
+      <path d="M6 14h36v8H6z" fill="var(--pic-lac)" />
+      <rect x="6" y="22" width="36" height="18" fill="var(--pic-wood)" />
+      <path d="M6 28h36M6 34h36" opacity=".5" />
+      <path d="M6 40V22M42 40V22M6 26h36" strokeWidth="2.2" />
+      <path d="M12 26v14M18 26v14M24 26v14M30 26v14M36 26v14" />
+    </>
+  ),
   room: (
     <>
       <rect x="8" y="10" width="32" height="26" fill="var(--pic-floor)" strokeWidth="3" />
@@ -456,6 +814,12 @@ export const GROUP_PIC: Record<string, string> = {
   'Ingresso e servizio': 'washing-machine',
   Illuminazione: 'pendant',
   Decorazione: 'plant',
+  Esterno: 'umbrella',
+  'Tavoli e sedie': 'out-table',
+  Relax: 'out-sofa',
+  'Ombra e luce': 'umbrella',
+  'Piante e fioriere': 'olive-tree',
+  'Barbecue e accessori': 'bbq',
 };
 
 export function FurniturePic({ type, size = 48, tool }: { type: string; size?: number; tool?: boolean }) {

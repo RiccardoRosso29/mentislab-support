@@ -32,6 +32,11 @@ export const MATERIAL_KEYS = [
   'cuoio',
   'ottone',
   'velluto-blu',
+  'teak',
+  'rattan',
+  'tessuto-esterno',
+  'metallo-antracite',
+  'cemento',
 ] as const;
 export type MaterialKey = (typeof MATERIAL_KEYS)[number];
 

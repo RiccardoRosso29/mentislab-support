@@ -69,7 +69,7 @@ export default function Library() {
       </div>
       {groups.map((g) => (
         <div key={g}>
-          <p className="eyebrow">{g}</p>
+          <p className="eyebrow">{g === 'Esterno' ? 'Esterno · terrazzi, balconi e giardino' : g}</p>
           <div className="lib-grid" style={{ marginTop: 6 }}>
             {FURNITURE.filter((f) => f.group === g).map((f) => (
               <button key={f.type} aria-pressed={tool === 'place' && placeType === f.type} onClick={() => setTool('place', f.type)} data-testid={`lib-${f.type}`}>

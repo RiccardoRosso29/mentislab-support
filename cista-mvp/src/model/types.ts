@@ -12,9 +12,13 @@ export type Wall = {
   thickness: number;
   height: number;
   kind: 'ext' | 'int';
+  /** bordo di un terrazzo o balcone: parapetto in muratura, ringhiera in metallo o in vetro (alto circa 1 m) */
+  rail?: RailKind;
   /** pittura o rivestimento di una sola parete: l = lato verso la normale sinistra (a→b), r = l'altro; vince sulla stanza */
   faces?: { l?: WallFace; r?: WallFace };
 };
+
+export type RailKind = 'parapet' | 'metal' | 'glass';
 
 export type WallFace = { color?: string; finish?: WallFinish };
 
@@ -142,7 +146,16 @@ export type FloorMaterial =
   | 'tiles-warm'
   | 'tiles-light'
   | 'concrete'
-  | 'carpet';
+  | 'carpet'
+  | 'oak-grey'
+  | 'tiles-black'
+  | 'travertine'
+  | 'tiles-green'
+  | 'decking'
+  | 'outdoor-tiles'
+  | 'porphyry'
+  | 'grass'
+  | 'gravel';
 
 /** rivestimento delle pareti oltre alla pittura */
 export type WallFinish = 'paint' | 'wallpaper-stripes' | 'wallpaper-leaves' | 'brick' | 'subway' | 'boiserie' | 'concrete' | 'stone' | 'wood-slats';
@@ -151,6 +164,8 @@ export type Room = {
   id: string;
   name: string;
   floor: FloorMaterial;
+  /** spazio all'aperto: niente soffitto, pavimenti e mobili da esterno */
+  outdoor?: 'terrace' | 'balcony' | 'garden';
   /** pittura delle pareti viste da dentro la stanza (colore esadecimale); senza, bianco caldo */
   wallColor?: string;
   /** rivestimento delle pareti (carta da parati, mattoni, piastrelle…): senza, solo pittura */

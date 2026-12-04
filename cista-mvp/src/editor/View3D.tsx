@@ -17,6 +17,8 @@ import { DEFAULT_WALL, DOOR_STYLES, WINDOW_STYLES } from '../model/finishes';
 import { finishMaterial, FINISH_REP } from '../model3d/walls';
 import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
 import { genericModel } from '../model3d/generic';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { isOutdoor } from '../model/outdoor';
 import { setAnchor } from '../model/anchor';
 import { validateSpec } from '../model3d/validate';
 
@@ -132,7 +134,7 @@ function Ceilings({ p, walk }: { p: Project; walk: boolean }) {
     <group>
       {p.rooms.map((r) => {
         const poly = roomPolygon(p, r);
-        if (poly.length < 3) return null;
+        if (poly.length < 3 || isOutdoor(r)) return null;
         const geo = new THREE.ShapeGeometry(new THREE.Shape(grow(poly, 6).map((q) => new THREE.Vector2(q.x * M, q.y * M))));
         return <mesh key={r.id} geometry={geo} material={mat} rotation={[Math.PI / 2, 0, 0]} position={[0, (p.ceiling - 0.5) * M, 0]} castShadow={walk} receiveShadow userData={{ ceiling: true }} />;
       })}
@@ -153,6 +155,7 @@ function Lamps({ p, on, high }: { p: Project; on: boolean; high: boolean }) {
       {p.rooms.map((r) => {
         const poly = roomPolygon(p, r);
         if (poly.length < 3) return null;
+        if (isOutdoor(r)) return null;
         const c = labelPoint(poly);
         const y = p.ceiling * M;
         // la stanza ha già il suo lampadario o la sua plafoniera: niente luce di serie
@@ -484,6 +487,65 @@ function DoorLeaf({ len, h, style }: { len: number; h: number; style: OpeningSty
   return <>{parts}</>;
 }
 
+/**
+ * Bordo di un terrazzo: parapetto in muratura con copertina, ringhiera in metallo (montanti, corrimano, bacchette)
+ * o parapetto in vetro. I pezzi ripetuti sono uniti in una sola geometria: tante bacchette, una sola mesh.
+ */
+const railMetal = new THREE.MeshStandardMaterial({ color: '#3c4044', roughness: 0.45, metalness: 0.4 });
+const railPlaster = new THREE.MeshStandardMaterial({ color: '#ece8e0', roughness: 0.9 });
+const railStone = new THREE.MeshStandardMaterial({ color: '#d9d4ca', roughness: 0.6 });
+function Railing({ p, wallId }: { p: Project; wallId: string }) {
+  const w = p.walls.find((x) => x.id === wallId)!;
+  const g = wallGeom(p, w);
+  const ang = -Math.atan2(g.dir.y, g.dir.x);
+  const H = w.height;
+  const parts = useMemo(() => {
+    const metal: THREE.BufferGeometry[] = [];
+    const glass: THREE.BufferGeometry[] = [];
+    const wall: THREE.BufferGeometry[] = [];
+    const stone: THREE.BufferGeometry[] = [];
+    // box lungo il muro: s da a verso b, z da terra, t spessore
+    const box = (list: THREE.BufferGeometry[], s0: number, s1: number, z0: number, z1: number, t: number) => {
+      const geo = new THREE.BoxGeometry((s1 - s0) * M, (z1 - z0) * M, t * M);
+      geo.translate(((s0 + s1) / 2 - g.length / 2) * M, ((z0 + z1) / 2) * M, 0);
+      list.push(geo);
+    };
+    const L = g.length;
+    if (w.rail === 'parapet') {
+      box(wall, 0, L, 0, H - 5, w.thickness);
+      box(stone, -2, L + 2, H - 5, H, w.thickness + 4);
+    } else {
+      const posts = Math.max(1, Math.ceil(L / (w.rail === 'glass' ? 150 : 120)));
+      for (let k = 0; k <= posts; k++) {
+        const s = Math.min(L - 2, Math.max(2, (L * k) / posts));
+        box(metal, s - 2, s + 2, 0, H - 4, 4);
+      }
+      box(metal, 0, L, H - 4, H, 6);
+      if (w.rail === 'glass') box(glass, 2, L - 2, 6, H - 6, 1.2);
+      else {
+        box(metal, 0, L, 8, 11, 3);
+        for (let s = 8; s < L - 4; s += 11) box(metal, s - 0.6, s + 0.6, 11, H - 4, 1.2);
+      }
+    }
+    const merge = (l: THREE.BufferGeometry[]) => (l.length ? mergeGeometries(l) : null);
+    return { metal: merge(metal), glass: merge(glass), wall: merge(wall), stone: merge(stone) };
+  }, [w.rail, w.thickness, H, g.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const c = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
+  const pick = (e: { stopPropagation: () => void; delta: number }) => {
+    if (e.delta > 6) return;
+    e.stopPropagation();
+    useStore.getState().select({ kind: 'wall', id: w.id });
+  };
+  return (
+    <group position={[c.x * M, 0, c.y * M]} rotation={[0, ang, 0]} onClick={pick}>
+      {parts.wall && <mesh geometry={parts.wall} material={railPlaster} castShadow receiveShadow />}
+      {parts.stone && <mesh geometry={parts.stone} material={railStone} castShadow receiveShadow />}
+      {parts.metal && <mesh geometry={parts.metal} material={railMetal} castShadow />}
+      {parts.glass && <mesh geometry={parts.glass} material={glassMat} />}
+    </group>
+  );
+}
+
 function Walls({ p, low }: { p: Project; low: boolean }) {
   const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ color: DEFAULT_WALL, roughness: 0.9 }), []);
   const paintCache = useMemo(() => new Map<string, THREE.MeshStandardMaterial>(), []);
@@ -504,6 +566,7 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
   return (
     <group>
       {p.walls.map((w) => {
+        if (w.rail) return <Railing key={w.id} p={p} wallId={w.id} />;
         const g = wallGeom(p, w);
         const ang = -Math.atan2(g.dir.y, g.dir.x);
         // le facce +z / -z del box sono i due lati del muro: ogni tratto ha la finitura della stanza su cui dà,

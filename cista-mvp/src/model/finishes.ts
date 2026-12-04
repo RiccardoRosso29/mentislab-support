@@ -1,7 +1,7 @@
 import type { FloorMaterial, OpeningStyle, WallFinish } from './types';
 
 /** pavimenti disponibili, con un campione di colore per i bottoni */
-export const FLOORS: { id: FloorMaterial; label: string; swatch: string; hint: string }[] = [
+export const FLOORS: { id: FloorMaterial; label: string; swatch: string; hint: string; outdoor?: boolean }[] = [
   { id: 'parquet', label: 'Rovere', swatch: '#c9a477', hint: 'Parquet a doghe' },
   { id: 'oak-light', label: 'Rovere sbiancato', swatch: '#d9c8ae', hint: 'Parquet chiaro, nordico' },
   { id: 'parquet-dark', label: 'Noce', swatch: '#7a5236', hint: 'Parquet scuro' },
@@ -17,6 +17,16 @@ export const FLOORS: { id: FloorMaterial; label: string; swatch: string; hint: s
   { id: 'tiles-light', label: 'Ceramica', swatch: '#ebe8e2', hint: 'Piastrelle 20 × 20' },
   { id: 'concrete', label: 'Resina', swatch: '#b4b0a8', hint: 'Microcemento' },
   { id: 'carpet', label: 'Moquette', swatch: '#9a9590', hint: 'Morbida, grigia' },
+  { id: 'oak-grey', label: 'Rovere grigio', swatch: '#a59d92', hint: 'Parquet spazzolato grigio' },
+  { id: 'travertine', label: 'Travertino', swatch: '#dccbb0', hint: 'Lastre 60 × 60, beige' },
+  { id: 'tiles-black', label: 'Gres nero', swatch: '#34363a', hint: 'Lastre 60 × 60 opache' },
+  { id: 'tiles-green', label: 'Ceramica verde', swatch: '#5f8a76', hint: 'Piastrelle 10 × 10 lucide' },
+  // da esterno: terrazzi, balconi, giardini
+  { id: 'decking', label: 'Doghe da esterno', swatch: '#9b7450', hint: 'Legno o WPC, con fughe', outdoor: true },
+  { id: 'outdoor-tiles', label: 'Gres da esterno', swatch: '#c2baae', hint: 'Antiscivolo 60 × 60', outdoor: true },
+  { id: 'porphyry', label: 'Porfido', swatch: '#7d6a62', hint: 'Cubetti di pietra', outdoor: true },
+  { id: 'grass', label: 'Prato', swatch: '#6f9a4e', hint: 'Erba vera o sintetica', outdoor: true },
+  { id: 'gravel', label: 'Ghiaia', swatch: '#cfc6b7', hint: 'Ghiaietto chiaro', outdoor: true },
 ];
 
 /** tinte per le pareti: bianchi, neutri caldi e qualche colore pieno, come una mazzetta di colori */
@@ -37,6 +47,27 @@ export const PAINTS: { hex: string; name: string }[] = [
   { hex: '#3f5872', name: 'Blu notte' },
   { hex: '#b6a6c2', name: 'Lavanda' },
   { hex: '#2f3238', name: 'Antracite' },
+  // seconda mazzetta: più toni per ogni famiglia
+  { hex: '#f1ece1', name: 'Panna' },
+  { hex: '#e6ddd0', name: 'Avorio antico' },
+  { hex: '#d8d4cc', name: 'Grigio nuvola' },
+  { hex: '#bfb7ab', name: 'Greige' },
+  { hex: '#8d8577', name: 'Fango' },
+  { hex: '#5a534c', name: 'Caffè' },
+  { hex: '#f0d9c4', name: 'Pesca' },
+  { hex: '#c98f76', name: 'Rosa antico' },
+  { hex: '#a4553d', name: 'Mattone' },
+  { hex: '#d7b46a', name: 'Senape' },
+  { hex: '#efe3b8', name: 'Vaniglia' },
+  { hex: '#d9e0c8', name: 'Verde tè' },
+  { hex: '#8fa38a', name: 'Eucalipto' },
+  { hex: '#3e5446', name: 'Verde inglese' },
+  { hex: '#7fa6a3', name: 'Acqua' },
+  { hex: '#d6e2e6', name: 'Cielo' },
+  { hex: '#6f8fae', name: 'Azzurro Gubbio' },
+  { hex: '#283b55', name: 'Blu marina' },
+  { hex: '#d7cad8', name: 'Glicine' },
+  { hex: '#7a5a6e', name: 'Prugna' },
 ];
 export const DEFAULT_WALL = '#f3f2ef';
 

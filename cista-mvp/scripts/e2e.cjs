@@ -112,6 +112,28 @@ const check = (name, ok, detail = '') => {
     const spans = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].map((n) => Math.round(n - 10));
     check('Cambiando la quota il muro si sposta e la stanza resta rettangolare', spans.includes(350), `interno ${spans.join(' × ')} cm`);
 
+    // 6b. terrazzo trascinato dalla facciata: lato casa aperto, tre ringhiere, pavimento da esterno
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(500);
+    const fy = Math.max(0, ...(await page.evaluate(() => (JSON.parse(localStorage.getItem('cista:project') || 'null')?.nodes ?? []).map((n) => n.y))));
+    await page.mouse.move(box.x + 230, box.y + 306);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 390, box.y + 400, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+    const tr = await page.evaluate(() => JSON.parse(localStorage.getItem('cista:project') || '{"rooms":[],"walls":[]}'));
+    const terr = tr.rooms.find((r) => r.outdoor);
+    const rails = tr.walls.filter((w) => w.rail);
+    check('Terrazzo: stanza all’aperto con 3 ringhiere e pavimento da esterno', !!terr && rails.length === 3 && ['decking', 'outdoor-tiles'].includes(terr.floor) && rails.every((w) => w.height === 105), terr ? `${terr.outdoor}, ${rails.length} ringhiere, ${terr.floor}, facciata y ${fy}` : 'nessun terrazzo');
+    await page.click('[data-testid=rail-glass]');
+    await page.waitForTimeout(900);
+    const tr2 = await page.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
+    check('Terrazzo: la ringhiera diventa di vetro su tutto il bordo', tr2.walls.filter((w) => w.rail === 'glass').length === 3, tr2.walls.filter((w) => w.rail).map((w) => w.rail).join(','));
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(400);
+
     // 7. esportazione della planimetria quotata
     await page.getByText('Esporta ▾').click();
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Planimetria SVG' }).click()]);
@@ -417,10 +439,20 @@ const check = (name, ok, detail = '') => {
     await n.reload();
     await n.waitForTimeout(1000);
     await n.click('[data-testid=m-add]');
-    await n.click('text=Mobili generici');
+    await n.click('[data-testid=m-tab-generic]');
     await n.click('text=Illuminazione');
     const lamps = await n.locator('text=Lampadario a sospensione').count() + await n.locator('text=Applique').count() + await n.locator('text=Plafoniera').count();
     check('Telefono: categoria Illuminazione con lampadario, applique e plafoniera', lamps >= 3, `${lamps}`);
+    await n.click('[data-testid=m-cat-back]');
+    await n.click('[data-testid=m-tab-outdoor]');
+    const outCats = await n.locator('.m-cats .m-cat, .m-cats button').count();
+    await n.click('text=Ombra e luce');
+    const umb = await n.locator('[data-testid=m-generic-umbrella]').count();
+    await n.click('[data-testid=m-cat-back]');
+    await n.click('[data-testid=m-tab-generic]');
+    await n.click('[data-testid=m-group-0]');
+    const noOut = await n.locator('[data-testid=m-generic-umbrella], [data-testid=m-generic-out-sofa]').count();
+    check('Telefono: arredo da esterno in una sezione a parte (Esterno), non tra i generici', outCats === 5 && umb === 1 && noOut === 0, `${outCats} sottogruppi, ombrellone ${umb}, nei generici ${noOut}`);
     // stanza a L
     await n.goto(BASE + '#app');
     await n.evaluate(() => localStorage.clear());

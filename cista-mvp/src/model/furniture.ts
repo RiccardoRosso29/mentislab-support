@@ -1,4 +1,5 @@
 import type { Item } from './types';
+import { MORE_INDOOR, MORE_OUTDOOR } from './furnitureMore';
 
 /** parte di un mobile, in coordinate locali: x lungo la larghezza (centro 0), y verso il fronte (centro 0), z da terra */
 export type Part = {
@@ -10,6 +11,8 @@ export type Part = {
   h: number;
   mat: Mat;
   shape?: 'box' | 'round' | 'cyl';
+  /** in pianta solo il contorno tratteggiato: sta in alto e ci si passa sotto (tela dell'ombrellone, copertura della pergola) */
+  ghost?: boolean;
 };
 export type Mat =
   | 'main'
@@ -33,7 +36,9 @@ export type Zone = LRect & { kind: 'door' | 'drawer' | 'open' | 'seat' | 'access
 export type FurnitureDef = {
   type: string;
   label: string;
-  group: 'Soggiorno' | 'Camera' | 'Studio' | 'Cucina' | 'Bagno' | 'Ingresso e servizio' | 'Illuminazione' | 'Decorazione';
+  group: 'Soggiorno' | 'Camera' | 'Studio' | 'Cucina' | 'Bagno' | 'Ingresso e servizio' | 'Illuminazione' | 'Decorazione' | 'Esterno';
+  /** sottogruppo (solo per l'arredo da esterno) */
+  sub?: string;
   /** appeso al soffitto: la quota si calcola dall'altezza del soffitto */
   ceiling?: boolean;
   /** fa luce: la sera si accende davvero nel 3D e nel render */
@@ -700,6 +705,7 @@ export const FURNITURE: FurnitureDef[] = [
     parts: (i) => [p(0, -i.d / 2 + 1, 4, 10, 2, 16, 'dark'), p(0, 1, 0, i.w, i.d - 2, i.h, 'main', 'cyl')],
   },
 ];
+FURNITURE.push(...MORE_INDOOR, ...MORE_OUTDOOR);
 
 export const DEF: Record<string, FurnitureDef> = Object.fromEntries(FURNITURE.map((f) => [f.type, f]));
 

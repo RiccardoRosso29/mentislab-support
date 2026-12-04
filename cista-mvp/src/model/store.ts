@@ -8,6 +8,7 @@ export type Tool =
   | 'select'
   | 'wall'
   | 'room'
+  | 'terrace'
   | 'door'
   | 'sliding'
   | 'gap'

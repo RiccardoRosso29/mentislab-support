@@ -23,6 +23,8 @@ import { autoHost } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { FLOORS } from '../model/finishes';
+import { OUTDOOR_SUBS } from '../model/furnitureMore';
+import RailPicker from '../editor/RailPicker';
 import WallPaint from '../editor/WallPaint';
 import { bestRoom, roomShot } from '../model/shots';
 import { activeLevel, addLevel, levelsOf, removeLevel, switchLevel } from '../model/levels';
@@ -35,7 +37,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'wallpaint' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
+type SheetId = 'wallpaint' | 'rail' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -258,8 +260,9 @@ function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; on
  */
 function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
   const rdef = replace ? defOf(replace.type) : undefined;
-  const [tab, setTab] = useState<'real' | 'generic'>(replace && !rdef?.catalog ? 'generic' : 'real');
-  const [cat, setCat] = useState<string>(replace ? (rdef?.catalog ?? rdef?.group ?? '') : '');
+  const selRoom = useStore((s) => (s.sel?.kind === 'room' ? s.project.rooms.find((r) => r.id === s.sel?.id) : undefined));
+  const [tab, setTab] = useState<'real' | 'generic' | 'outdoor'>(rdef?.group === 'Esterno' || (!replace && selRoom?.outdoor) ? 'outdoor' : replace && !rdef?.catalog ? 'generic' : 'real');
+  const [cat, setCat] = useState<string>(replace ? (rdef?.group === 'Esterno' ? (rdef.sub ?? '') : (rdef?.catalog ?? rdef?.group ?? '')) : '');
   const pickProduct = (p: Product) => {
     if (replace) replaceWithProduct(replace.id, p);
     else addProduct(p);
@@ -279,15 +282,15 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
     for (const p of products) if (CATALOG_LABEL[p.category]) n.set(p.category, (n.get(p.category) ?? 0) + 1);
     return [...n.entries()].sort((a, b) => b[1] - a[1]);
   }, [products]);
-  const groups = [...new Set(FURNITURE.map((f) => f.group))];
+  const groups = [...new Set(FURNITURE.filter((f) => f.group !== 'Esterno').map((f) => f.group))];
   const ql = q.trim().toLowerCase();
   const byModel = (a: Product, b: Product) => Number(withModel.has(b.id)) - Number(withModel.has(a.id));
   const realShown = products
     .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === '3d' ? withModel.has(p.id) : cat === 'all' || p.category === cat))
     .sort(byModel)
     .slice(0, 60);
-  const genShown = FURNITURE.filter((f) => (ql ? `${f.label} ${f.group}`.toLowerCase().includes(ql) : f.group === cat));
-  const switchTab = (t: 'real' | 'generic') => {
+  const genShown = FURNITURE.filter((f) => (tab === 'outdoor') === (f.group === 'Esterno') && (ql ? `${f.label} ${f.group} ${f.sub ?? ''}`.toLowerCase().includes(ql) : tab === 'outdoor' ? f.sub === cat : f.group === cat));
+  const switchTab = (t: 'real' | 'generic' | 'outdoor') => {
     setTab(t);
     setCat('');
   };
@@ -307,12 +310,15 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
           Prodotti veri
         </button>
         <button role="tab" aria-pressed={tab === 'generic'} onClick={() => switchTab('generic')} data-testid="m-tab-generic">
-          Mobili generici
+          Generici
+        </button>
+        <button role="tab" aria-pressed={tab === 'outdoor'} onClick={() => switchTab('outdoor')} data-testid="m-tab-outdoor">
+          Esterno
         </button>
       </div>
       <label className="m-searchbox">
         <Icon name="search" size={20} />
-        <input type="search" placeholder={tab === 'real' ? 'Cerca: Billy, divano letto, scrivania…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder={tab === 'real' ? 'Cerca: Billy, divano letto, scrivania…' : tab === 'outdoor' ? 'Cerca: ombrellone, fioriera, lettino…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {!ql && cat && (
         <div className="m-cathead">
@@ -348,7 +354,7 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
         )
       ) : !ql && !cat ? (
         <div className="m-cats">
-          {groups.map((g, i) => (
+          {(tab === 'outdoor' ? [...OUTDOOR_SUBS] : groups).map((g, i) => (
             <CatTile key={g} pic={GROUP_PIC[g] ?? 'sideboard'} label={g} onClick={() => setCat(g)} testId={`m-group-${i}`} tone={(i % 5) + 1} />
           ))}
         </div>
@@ -546,27 +552,39 @@ function FloorSheet({ roomId }: { roomId: string }) {
   const { apply } = useStore.getState();
   const room = project.rooms.find((r) => r.id === roomId);
   if (!room) return null;
-  const setFloor = (floor: FloorMaterial, all = false) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (all || r.id === roomId ? { ...r, floor } : r)) }));
+  const setFloor = (floor: FloorMaterial) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (r.id === roomId ? { ...r, floor } : r)) }));
   return (
     <>
       <div className="m-banner">
         <Scene name="floors" />
         <p>
-          Pavimento di <b>{room.name}</b>. Lo vedi subito nel 3D e nel render, con le misure vere di doghe e piastrelle.
+          {room.outdoor ? 'Pavimento e ringhiera' : 'Pavimento'} di <b>{room.name}</b>. Lo vedi subito nel 3D e nel render, con le misure vere di doghe e piastrelle.
         </p>
       </div>
-      <div className="m-swatches">
-        {FLOORS.map((f) => (
-          <button key={f.id} className="m-swatch" aria-pressed={room.floor === f.id} onClick={() => setFloor(f.id)} data-testid={`m-floor-${f.id}`}>
-            <FloorSwatch id={f.id} />
-            <b>{f.label}</b>
-            <span>{f.hint}</span>
-          </button>
-        ))}
-      </div>
-      <button className="btn m-wide" onClick={() => setFloor(room.floor, true)} data-testid="m-floor-all">
-        Usa questo pavimento in tutte le stanze
-      </button>
+      {(room.outdoor ? [true, false] : [false, true]).map((out) => (
+        <div key={String(out)}>
+          <p className="m-sec-t">{out ? 'Da esterno' : 'Da interno'}</p>
+          <div className="m-swatches">
+            {FLOORS.filter((f) => !!f.outdoor === out).map((f) => (
+              <button key={f.id} className="m-swatch" aria-pressed={room.floor === f.id} onClick={() => setFloor(f.id)} data-testid={`m-floor-${f.id}`}>
+                <FloorSwatch id={f.id} />
+                <b>{f.label}</b>
+                <span>{f.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {room.outdoor ? (
+        <>
+          <p className="m-sec-t">Ringhiera</p>
+          <RailPicker roomId={room.id} />
+        </>
+      ) : (
+        <button className="btn m-wide" onClick={() => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (r.outdoor ? r : { ...r, floor: room.floor })) }))} data-testid="m-floor-all">
+          Usa questo pavimento in tutte le stanze
+        </button>
+      )}
     </>
   );
 }
@@ -709,6 +727,7 @@ const insidePoly = (pt: Vec, poly: Vec[]) => {
 
 const BUILD: [Tool, string, string][] = [
   ['room', 'Stanza', 'Trascina da un angolo all’altro'],
+  ['terrace', 'Terrazzo', 'Trascina dalla facciata verso fuori'],
   ['wall', 'Muri', 'Tocca ogni angolo, poi Fine'],
   ['door', 'Porta', 'Tocca un muro'],
   ['sliding', 'Scorrevole', 'Tocca un muro'],
@@ -777,6 +796,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   const item = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
   const room = sel?.kind === 'room' ? project.rooms.find((r) => r.id === sel.id) : undefined;
   const opening = sel?.kind === 'opening' ? project.openings.find((o) => o.id === sel.id) : undefined;
+  const selWall = sel?.kind === 'wall' ? project.walls.find((w) => w.id === sel.id) : undefined;
   const overlap = item ? collisions(project).has(item.id) : false;
   const issues = useIssues();
   const itemIssue = item ? issues.find((i) => i.itemId === item.id) : undefined;
@@ -996,7 +1016,21 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       {(sel?.kind === 'wall' || sel?.kind === 'opening') && tool === 'select' && !sheet && (
         <ItemRing
           actions={
-            sel.kind === 'wall'
+            sel.kind === 'wall' && selWall?.rail
+              ? [
+                  { id: 'm-rail', icon: 'sliders' as const, label: 'Tipo di ringhiera', run: () => setSheet('rail'), tone: 'brand' as const },
+                  {
+                    id: 'm-delete',
+                    icon: 'trash' as const,
+                    label: 'Elimina la ringhiera',
+                    tone: 'danger' as const,
+                    run: () => {
+                      apply((p) => deleteSel(p, sel));
+                      select(null);
+                    },
+                  },
+                ]
+              : sel.kind === 'wall'
               ? [
                   { id: 'm-wall-paint', icon: 'paint' as const, label: 'Colore della parete', run: () => setSheet('wallpaint'), tone: 'brand' as const },
                   { id: 'm-edit', icon: 'sliders' as const, label: 'Spessore e altezza', run: () => setSheet('edit') },
@@ -1173,6 +1207,11 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       {sheet === 'render' && (
         <Sheet title="Che foto facciamo?" onClose={() => setSheet(null)} testId="m-sheet-render">
           <RenderChooser onRoom={(id) => doRender(id)} onView={() => doRender()} level={renderLevel} setLevel={chooseLevel} />
+        </Sheet>
+      )}
+      {sheet === 'rail' && sel?.kind === 'wall' && (
+        <Sheet title="Ringhiera del terrazzo" onClose={() => setSheet(null)} testId="m-sheet-rail">
+          <RailPicker wallId={sel.id} />
         </Sheet>
       )}
       {sheet === 'wallpaint' && sel?.kind === 'wall' && (

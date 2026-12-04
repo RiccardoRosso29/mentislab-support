@@ -2,6 +2,7 @@ import { orientOpening } from './edit';
 import type { Opening, Project, Vec } from './types';
 import { emptyProject } from './project';
 import { uid } from './geometry';
+import { addTerrace } from './outdoor';
 
 /**
  * Riconoscimento dei muri da una planimetria, tutto nel browser: niente server, niente costi, l'immagine non
@@ -26,6 +27,8 @@ export type PlanWall = { a: Vec; b: Vec; t: number; ext: boolean; gaps: Gap[] };
 export type PlanGuess = {
   walls: PlanWall[];
   rooms: { poly: Vec[]; area: number }[];
+  /** terrazzi e balconi: spazi fuori dai muri, chiusi da una ringhiera disegnata a tratto sottile e appoggiati alla facciata */
+  outdoor?: { poly: Vec[]; area: number }[];
   /** cm per pixel stimati */
   cmPerPx: number;
   /** ingombro dei muri trovati, in pixel */
@@ -470,6 +473,8 @@ function recognizeWith(img: Raster, opt: { close?: number; light?: boolean }): P
     id++;
   }
 
+  const outdoor = outdoorPockets(grid, GW, GH, g, ink, W, H, cmPerPx);
+
   // muro esterno: da un lato c'è il fuori
   const isOut = (p: Vec) => {
     const gx = Math.floor(p.x / g) + 1;
@@ -485,7 +490,108 @@ function recognizeWith(img: Raster, opt: { close?: number; light?: boolean }): P
   });
   const xs = out.flatMap((w) => [w.a.x, w.b.x]);
   const ys = out.flatMap((w) => [w.a.y, w.b.y]);
-  return { walls: out, rooms, cmPerPx, T, box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } };
+  return { walls: out, rooms, outdoor, cmPerPx, T, box: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } };
+}
+
+/**
+ * Terrazzi e balconi. Nelle piante il balcone sta fuori dai muri ed è chiuso da una linea sottile (la ringhiera o il
+ * parapetto), che il riconoscimento dei muri scarta. Qui si rifà il «fuori» bloccando anche le linee sottili:
+ * le zone che restano chiuse, appoggiate alla facciata per almeno 80 cm, abbastanza rettangolari e grandi
+ * tra 1,2 e 80 m², sono terrazzi o balconi. Le scritte e le quote raramente chiudono zone così.
+ */
+function outdoorPockets(grid: Int32Array, GW: number, GH: number, g: number, ink: Uint8Array, W: number, H: number, cmPerPx: number): { poly: Vec[]; area: number }[] {
+  const N = GW * GH;
+  // celle con inchiostro (anche un solo pixel), poi dilatate di una cella: chiude i piccoli buchi delle ringhiere disegnate
+  const inked = new Uint8Array(N);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) if (ink[y * W + x]) inked[(Math.floor(y / g) + 1) * GW + Math.floor(x / g) + 1] = 1;
+  const blocked = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (grid[i] !== -2) {
+      blocked[i] = 1;
+      continue;
+    }
+    const x = i % GW;
+    const y = (i - x) / GW;
+    for (let dy = -1; dy <= 1 && !blocked[i]; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < GW && yy < GH && inked[yy * GW + xx]) {
+          blocked[i] = 1;
+          break;
+        }
+      }
+  }
+  // il vero fuori: dal bordo dell'immagine
+  const seen = new Uint8Array(N);
+  const flood = (start: number, keep?: number[]) => {
+    const st = [start];
+    seen[start] = 1;
+    while (st.length) {
+      const i = st.pop()!;
+      keep?.push(i);
+      const x = i % GW;
+      for (const j of [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, i - GW, i + GW]) {
+        if (j >= 0 && j < N && !seen[j] && !blocked[j]) {
+          seen[j] = 1;
+          st.push(j);
+        }
+      }
+    }
+  };
+  for (let x = 0; x < GW; x++)
+    for (const y of [0, GH - 1]) if (!blocked[y * GW + x] && !seen[y * GW + x]) flood(y * GW + x);
+  for (let y = 0; y < GH; y++)
+    for (const x of [0, GW - 1]) if (!blocked[y * GW + x] && !seen[y * GW + x]) flood(y * GW + x);
+  const cell = g * cmPerPx;
+  const out: { poly: Vec[]; area: number }[] = [];
+  for (let i = 0; i < N; i++) {
+    if (seen[i] || blocked[i]) continue;
+    const cells: number[] = [];
+    flood(i, cells);
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    let touch = 0;
+    for (const c of cells) {
+      const x = c % GW;
+      const y = (c - x) / GW;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+      // vicino a un muro (entro la cella di inchiostro e quella della dilatazione)
+      let near = false;
+      for (let dy = -3; dy <= 3 && !near; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < GW && yy < GH && grid[yy * GW + xx] === -1) {
+            near = true;
+            break;
+          }
+        }
+      if (near) touch++;
+    }
+    // tolta la dilatazione, la zona si allarga di una cella per lato
+    const bw = (x1 - x0 + 3) * cell;
+    const bh = (y1 - y0 + 3) * cell;
+    const area = (bw * bh) / 10000;
+    const fillRatio = cells.length / ((x1 - x0 + 1) * (y1 - y0 + 1));
+    // lungo la facciata: le celle vicine ai muri formano almeno una striscia di 80 cm
+    if (area < 1.2 || area > 80 || Math.min(bw, bh) < 80 || fillRatio < 0.75 || touch * cell < 80) continue;
+    const px = (gx: number) => (gx - 1) * g;
+    const poly = [
+      { x: px(x0 - 1), y: px(y0 - 1) },
+      { x: px(x1 + 2), y: px(y0 - 1) },
+      { x: px(x1 + 2), y: px(y1 + 2) },
+      { x: px(x0 - 1), y: px(y1 + 2) },
+    ];
+    out.push({ poly, area });
+  }
+  return out;
 }
 
 /** contorno esterno di una zona della griglia, come poligono di vertici della griglia (solo angoli) */
@@ -618,6 +724,12 @@ export function guessToProject(gs: PlanGuess, cmPerPx: number, opts: { name?: st
     count.set(base, c);
     return { id: uid('r'), name: c > 1 ? `${base} ${c}` : base, floor: base === 'Bagno' ? ('tiles-light' as const) : ('parquet' as const), poly: r.poly.map(P) };
   });
+  // terrazzi e balconi: si attaccano alla facciata, con la ringhiera sugli altri lati (poi si cambia il tipo)
+  for (const o of gs.outdoor ?? []) {
+    const xs = o.poly.map((q) => q.x);
+    const ys = o.poly.map((q) => q.y);
+    p = addTerrace(p, P({ x: Math.min(...xs), y: Math.min(...ys) }), P({ x: Math.max(...xs), y: Math.max(...ys) }), 'metal').p;
+  }
   if (opts.src && opts.natural) {
     const f = opts.factor ?? 1; // pixel dell'immagine analizzata per pixel dell'originale
     p = { ...p, background: { src: opts.src, x: Math.round(-ox * k), y: Math.round(-oy * k), scale: k * f, opacity: 0.35, visible: true, naturalW: opts.natural.w, naturalH: opts.natural.h } };
