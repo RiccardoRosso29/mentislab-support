@@ -168,73 +168,94 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
 
   return (
     <div className={embedded ? 'page-in l-embedded' : 'page-in'}>
-      <div style={{ display: 'grid', gap: 8 }}>
-        {!embedded && <span className="eyebrow">{project.name}</span>}
-        <h1>Lista</h1>
-        <p className="lead">
-          {shared
-            ? 'Lista condivisa: tutti i mobili della casa stanza per stanza, con quello che resta da comprare.'
-            : 'Tutti i mobili della casa stanza per stanza. Segna cosa hai già acquistato e cosa c’è già in casa: sotto restano solo i prodotti da comprare, con negozio e prezzo.'}
-        </p>
-        {shared && (
-          <p className="l-shared" data-testid="list-shared">
-            Sola lettura: è una copia della lista di chi te l’ha mandata. Per modificarla serve il progetto.
-          </p>
+      <div className="l-top">
+        <div className="l-top-t">
+          {!embedded && <span className="eyebrow">{project.name}</span>}
+          <h1>Lista</h1>
+          <p className="lead">{shared ? 'Lista condivisa: i mobili della casa e quello che resta da comprare.' : 'I mobili della casa stanza per stanza, e quello che resta da comprare.'}</p>
+        </div>
+        {nItems > 0 && (
+          <div className="l-top-actions">
+            {!shared && (
+              <button className="btn primary small" onClick={share} data-testid="list-share">
+                Condividi
+              </button>
+            )}
+            <button className="btn small" onClick={copy} data-testid="list-copy">
+              Copia testo
+            </button>
+          </div>
         )}
       </div>
+      {shared && (
+        <p className="l-shared" data-testid="list-shared">
+          Sola lettura: è una copia della lista di chi te l’ha mandata. Per modificarla serve il progetto.
+        </p>
+      )}
+      {(copied || link) && (
+        <div className="l-copied">
+          {copied && (
+            <span className="note" role="status">
+              {copied}
+            </span>
+          )}
+          {link && (
+            <label className="field">
+              Copia questo link e mandalo a chi vive con te
+              <input readOnly value={link} onFocus={(e) => e.target.select()} data-testid="list-link" />
+            </label>
+          )}
+        </div>
+      )}
       {nItems === 0 ? (
         <EmptyState scene="list" title="Non ci sono ancora mobili">
-          {embedded ? 'Tocca «Aggiungi» e metti i mobili nella casa: qui trovi il riepilogo di tutto quello che c’è nel modello.' : <>Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.</>}
+          {embedded ? 'Tocca «Arreda» e metti i mobili nella casa: qui trovi il riepilogo di tutto quello che c’è nel modello.' : <>Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.</>}
         </EmptyState>
       ) : (
         <>
-          <div className="l-stats">
-            <div>
-              <b data-testid="list-count">{nItems}</b>
-              <span>{nItems === 1 ? 'mobile' : 'mobili'} nel progetto</span>
-            </div>
-            <div className="todo">
-              <b data-testid="list-n-todo">{count.todo}</b>
-              <span>da comprare</span>
-            </div>
-            <div className="bought">
-              <b data-testid="list-n-bought">{count.bought}</b>
-              <span>{count.bought === 1 ? 'acquistato' : 'acquistati'}</span>
-            </div>
-            <div className="have">
-              <b data-testid="list-n-have">{count.have}</b>
-              <span>già in casa</span>
-            </div>
-          </div>
-
-          <div className="l-budget" data-testid="list-budget">
-            <div className="l-budget-top">
-              <h2 className="l-h">Budget</h2>
-              {shared ? (
-                <b>{budget ? eur(budget) : 'non indicato'}</b>
-              ) : (
-                <MoneyInput value={budget} onCommit={(n) => setBudget(null, n)} label="Budget della casa" testId="list-budget-total" placeholder="es. 5000" />
-              )}
+          <section className="l-sum" data-testid="list-budget" aria-label="Riepilogo della spesa">
+            <div className="l-sum-top">
+              <div className="l-sum-main">
+                <span className="l-sum-k">Da spendere</span>
+                <b className="l-sum-v" data-testid="list-total">
+                  {total > 0 ? eur(Math.round(total)) : list.length + ownList.length ? 'da verificare' : eur(0)}
+                </b>
+              </div>
+              <div className="l-sum-budget">
+                <span className="l-sum-k">Budget</span>
+                {shared ? <b>{budget ? eur(budget) : '—'}</b> : <MoneyInput value={budget} onCommit={(n) => setBudget(null, n)} label="Budget della casa" testId="list-budget-total" placeholder="—" small />}
+              </div>
             </div>
             <BudgetBar spent={spent} todo={total} budget={budget} />
-            <p className="note">
-              Speso <b>{eur(Math.round(spent))}</b> · da spendere <b>{total > 0 ? eur(Math.round(total)) : '—'}</b>
+            <div className="l-sum-legend">
+              <span>
+                <i className="l-dot spent" />
+                Speso <b>{eur(Math.round(spent))}</b>
+              </span>
+              <span>
+                <i className="l-dot todo" />
+                Da spendere <b>{total > 0 ? eur(Math.round(total)) : '—'}</b>
+              </span>
               {budget ? (
-                <>
-                  {' '}
-                  · {budget - spent - total >= 0 ? 'restano' : 'sfori di'} <b data-testid="list-budget-left">{eur(Math.abs(Math.round(budget - spent - total)))}</b>
-                </>
+                <span className={budget - spent - total >= 0 ? 'l-left' : 'l-left over'}>
+                  {budget - spent - total >= 0 ? 'Restano' : 'Sfori di'} <b data-testid="list-budget-left">{eur(Math.abs(Math.round(budget - spent - total)))}</b>
+                </span>
               ) : null}
-              {missing > 0 && `. ${missing} ${missing > 1 ? 'voci' : 'voce'} senza prezzo`}
-            </p>
-          </div>
+            </div>
+            {missing > 0 && (
+              <p className="note l-sum-note">
+                {missing} {missing > 1 ? 'voci' : 'voce'} senza prezzo: il totale è indicativo.
+              </p>
+            )}
+          </section>
 
           <div className="l-head">
-            <h2 className="l-h">Tutti i mobili</h2>
+            <h2 className="l-h">Mobili</h2>
             <div className="m-chips l-filter" role="group" aria-label="Mostra">
               {([['all', 'Tutti', nItems], ...BUY.map(([b, t]) => [b, t, count[b]])] as [Buy | 'all', string, number][]).map(([b, t, n]) => (
                 <button key={b} className="chip" aria-pressed={filter === b} onClick={() => setFilter(b)} data-testid={`list-filter-${b}`}>
-                  {t} <span>{n}</span>
+                  {b !== 'all' && <BuyIcon b={b} />}
+                  {t} <span data-testid={b === 'all' ? 'list-count' : `list-n-${b}`}>{n}</span>
                 </button>
               ))}
             </div>
@@ -248,19 +269,20 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                   {g.level && <span className="l-level">{g.level}</span>}
                   <span className="note">
                     {g.n} {g.n === 1 ? 'mobile' : 'mobili'}
+                    {g.spent + g.todo > 0 ? ` · ${eur(Math.round(g.spent + g.todo))}` : ''}
                   </span>
                 </header>
-                {g.rid && (shared ? project.budget?.rooms?.[g.rid] || g.spent + g.todo > 0 : true) && (
+                {g.rid && (project.budget?.rooms?.[g.rid] || g.spent + g.todo > 0) && (
                   <div className="l-room-budget">
                     {shared ? (
                       <span className="note">Budget {project.budget?.rooms?.[g.rid] ? eur(project.budget.rooms[g.rid]) : '—'}</span>
                     ) : (
-                      <MoneyInput value={project.budget?.rooms?.[g.rid]} onCommit={(n) => setBudget(g.rid!, n)} label={`Budget ${g.room}`} small testId="list-budget-room" placeholder="budget" />
+                      <label className="l-room-b">
+                        Budget
+                        <MoneyInput value={project.budget?.rooms?.[g.rid]} onCommit={(n) => setBudget(g.rid!, n)} label={`Budget ${g.room}`} small testId="list-budget-room" placeholder="—" />
+                      </label>
                     )}
                     <BudgetBar spent={g.spent} todo={g.todo} budget={project.budget?.rooms?.[g.rid]} />
-                    <span className="note">
-                      {g.spent + g.todo > 0 ? `${eur(Math.round(g.spent + g.todo))} in tutto` : 'nessun prezzo'}
-                    </span>
                   </div>
                 )}
                 <ul>
@@ -290,16 +312,17 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                             )}
                           </span>
                         )}
-                        <span className="note">
-                          {cm(l.it)} ·{' '}
-                          {l.p ? (
-                            <span className={l.it.chosen ? 'l-prod' : ''}>
-                              {l.it.chosen ? '' : 'in prova: '}
-                              {l.p.retailer} {l.p.title}
-                              {l.p.price != null && l.it.chosen ? ` ${eur(l.p.price)}` : ''}
-                            </span>
-                          ) : (
-                            'generico'
+                        <span className="note l-dims">
+                          {cm(l.it)}
+                          {l.p && (
+                            <>
+                              {' · '}
+                              <span className={l.it.chosen ? 'l-prod' : ''}>
+                                {l.it.chosen ? '' : 'in prova: '}
+                                {l.p.retailer} {l.p.title}
+                                {l.p.price != null && l.it.chosen ? ` ${eur(l.p.price)}` : ''}
+                              </span>
+                            </>
                           )}
                         </span>
                       </div>
@@ -325,8 +348,18 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                           </button>
                         ))}
                       </div>
-                      <button className="l-edit" aria-expanded={editing === l.ids[0]} onClick={() => setEditing(editing === l.ids[0] ? '' : l.ids[0])} data-testid="list-edit">
-                        {l.it.note || l.it.url || l.it.price != null ? 'Modifica' : l.p && l.it.chosen ? '+ nota' : '+ prezzo, link, nota'}
+                      <button
+                        className={`l-edit${l.it.note || l.it.url || l.it.price != null ? ' has' : ''}`}
+                        aria-expanded={editing === l.ids[0]}
+                        aria-label={l.p && l.it.chosen ? 'Aggiungi una nota' : 'Prezzo, link e nota'}
+                        title={l.p && l.it.chosen ? 'Nota' : 'Prezzo, link, nota'}
+                        onClick={() => setEditing(editing === l.ids[0] ? '' : l.ids[0])}
+                        data-testid="list-edit"
+                      >
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M4 20h4L19 9l-4-4L4 16z" />
+                          <path d="M13.5 6.5l4 4" />
+                        </svg>
                       </button>
                       </div>
                       )}
@@ -368,125 +401,92 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                 : 'Nessun prodotto scelto ancora: seleziona un mobile, tocca «Ci sta?» e scegli un prodotto reale. Lo ritrovi qui con negozio e prezzo.'}
             </p>
           ) : (
-            <>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Stanza</th>
-                    <th>Mobile</th>
-                    <th>Prodotto</th>
-                    <th>Misure</th>
-                    <th className="num">Qtà</th>
-                    <th className="num">Prezzo</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((r) => (
-                    <tr key={r.p.id} data-testid="list-row">
-                      <td>{[...r.rooms].join(', ')}</td>
-                      <td>{r.label}</td>
-                      <td>
-                        <span className="retailer">{r.p.retailer}</span>
-                        <br />
-                        {r.p.title}
-                      </td>
-                      <td>{dimsText(r.p)}</td>
-                      <td className="num">{r.p.pack ? `${units(r)} conf. da ${r.p.pack}` : r.qty}</td>
-                      <td className="num">
-                        {eur(r.p.price != null ? r.p.price * units(r) : null)}
-                        <br />
-                        <small className="note">{fmtDate(r.p.fetchedAt)}</small>
-                      </td>
-                      <td>
-                        <a
-                          className="btn small"
-                          href={affiliateUrl(r.p)}
-                          target="_blank"
-                          rel={`noopener ${isAffiliate(r.p) ? 'sponsored nofollow' : ''}`.trim()}
-                          onClick={() => track('outbound_click', { retailer: r.p.retailer, category: r.p.category, status: 'chosen', price: r.p.price, product: r.p.id })}
-                        >
-                          {r.p.retailer} ↗
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                  {ownList.map((r, i) => (
-                    <tr key={`own-${i}`} data-testid="list-row-own">
-                      <td>{[...r.rooms].join(', ')}</td>
-                      <td>{r.label}</td>
-                      <td>
-                        <span className="retailer">{r.it.url ? hostOf(r.it.url) : 'Scelto da te'}</span>
-                        {r.it.note && (
-                          <>
-                            <br />
-                            {r.it.note}
-                          </>
-                        )}
-                      </td>
-                      <td>{cm(r.it)}</td>
-                      <td className="num">{r.qty}</td>
-                      <td className="num">{eur(r.it.price != null ? r.it.price * r.qty : null)}</td>
-                      <td>
-                        {r.it.url && (
-                          <a className="btn small" href={safeUrl(r.it.url)} target="_blank" rel="noopener noreferrer">
-                            Apri ↗
-                          </a>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="totals">
+            <div className="l-shop">
               {stores.map((x) => (
-                <div key={x.st} className="total-store">
-                  <span className="retailer">{x.st}</span>
-                  <b>{x.sum > 0 ? eur(x.sum) : 'da verificare'}</b>
-                  <span className="note">
-                    {x.n} {x.n > 1 ? 'prodotti' : 'prodotto'}
-                  </span>
-                </div>
+                <section key={x.st} className="l-store">
+                  <header>
+                    <b>{x.st}</b>
+                    <span className="note">
+                      {x.n} {x.n > 1 ? 'prodotti' : 'prodotto'} · <b>{x.sum > 0 ? eur(Math.round(x.sum)) : 'da verificare'}</b>
+                    </span>
+                  </header>
+                  <ul>
+                    {list
+                      .filter((r) => r.p.retailer === x.st)
+                      .map((r) => (
+                        <li key={r.p.id} className="l-line" data-testid="list-row">
+                          <div className="l-line-what">
+                            <b>
+                              {r.qty > 1 && <span className="l-qty">{r.p.pack ? `${units(r)} conf.` : `${r.qty} ×`}</span>}
+                              {r.p.title}
+                            </b>
+                            <span className="note">
+                              {r.label} · {[...r.rooms].join(', ')} · {dimsText(r.p)}
+                            </span>
+                          </div>
+                          <div className="l-line-end">
+                            <b>{eur(r.p.price != null ? r.p.price * units(r) : null)}</b>
+                            <small className="note">{fmtDate(r.p.fetchedAt)}</small>
+                          </div>
+                          <a
+                            className="l-go"
+                            href={affiliateUrl(r.p)}
+                            target="_blank"
+                            rel={`noopener ${isAffiliate(r.p) ? 'sponsored nofollow' : ''}`.trim()}
+                            aria-label={`Apri ${r.p.title} su ${r.p.retailer}`}
+                            onClick={() => track('outbound_click', { retailer: r.p.retailer, category: r.p.category, status: 'chosen', price: r.p.price, product: r.p.id })}
+                          >
+                            ↗
+                          </a>
+                        </li>
+                      ))}
+                  </ul>
+                </section>
               ))}
-              <div className="total-store all">
-                <span className="retailer">Ancora da spendere</span>
-                <b data-testid="list-total">{total > 0 ? eur(total) : 'da verificare'}</b>
-                {missing > 0 && (
-                  <span className="note">
-                    {total > 0 ? '+ ' : ''}
-                    {missing} {missing > 1 ? 'prodotti' : 'prodotto'} senza prezzo nei nostri dati: guardalo sul sito del negozio
-                  </span>
-                )}
-              </div>
+              {ownList.length > 0 && (
+                <section className="l-store">
+                  <header>
+                    <b>Scelti da te</b>
+                    <span className="note">
+                      {ownList.length} {ownList.length > 1 ? 'voci' : 'voce'}
+                    </span>
+                  </header>
+                  <ul>
+                    {ownList.map((r, i) => (
+                      <li key={`own-${i}`} className="l-line" data-testid="list-row-own">
+                        <div className="l-line-what">
+                          <b>
+                            {r.qty > 1 && <span className="l-qty">{r.qty} ×</span>}
+                            {r.label}
+                          </b>
+                          <span className="note">
+                            {[...r.rooms].join(', ')} · {cm(r.it)}
+                            {r.it.note ? ` · ${r.it.note}` : ''}
+                          </span>
+                        </div>
+                        <div className="l-line-end">
+                          <b>{eur(r.it.price != null ? r.it.price * r.qty : null)}</b>
+                          {r.it.url && <small className="note">{hostOf(r.it.url)}</small>}
+                        </div>
+                        {r.it.url ? (
+                          <a className="l-go" href={safeUrl(r.it.url)} target="_blank" rel="noopener noreferrer" aria-label={`Apri il link di ${r.label}`}>
+                            ↗
+                          </a>
+                        ) : (
+                          <span />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
-            </>
           )}
           {nBought > 0 && (
             <p className="note l-spent" data-testid="list-spent">
               Già acquistati: {nBought} {nBought === 1 ? 'prodotto' : 'prodotti'}
               {spent > 0 ? `, circa ${eur(Math.round(spent))}` : ''}.
             </p>
-          )}
-          <div className="row">
-            {!shared && (
-              <button className="btn primary" onClick={share} data-testid="list-share">
-                Condividi la lista
-              </button>
-            )}
-            <button className="btn" onClick={copy}>
-              Copia come testo
-            </button>
-            <span className="note" role="status">
-              {copied}
-            </span>
-          </div>
-          {link && (
-            <label className="field">
-              Copia questo link e mandalo a chi vive con te
-              <input readOnly value={link} onFocus={(e) => e.target.select()} data-testid="list-link" />
-            </label>
           )}
         </>
       )}

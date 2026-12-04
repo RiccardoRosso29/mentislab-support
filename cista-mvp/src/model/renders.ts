@@ -1,9 +1,9 @@
 import type { Shot } from './shots';
 import { create } from 'zustand';
-import { requestRender, type RenderQuality } from '../model3d/renderRequest';
+import { requestRender, type RenderLevel, type RenderQuality } from '../model3d/renderRequest';
 
 /** un render salvato nella galleria «I miei render» */
-export type RenderMeta = { id: string; projectId: string; projectName: string; createdAt: number; quality: RenderQuality };
+export type RenderMeta = { id: string; projectId: string; projectName: string; createdAt: number; quality: RenderQuality; level?: RenderLevel };
 type Row = RenderMeta & { blob: Blob };
 
 // le immagini sono grandi: stanno in IndexedDB (localStorage regge pochi MB)
@@ -26,7 +26,7 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   });
 }
 
-type Job = { id: string; projectName: string; progress: number; startedAt: number };
+type Job = { id: string; projectName: string; progress: number; startedAt: number; level: RenderLevel };
 type State = {
   list: RenderMeta[];
   job: Job | null;
@@ -78,14 +78,16 @@ export async function deleteRender(id: string) {
  * Avvia un render in background: torna subito, l'app resta usabile.
  * A lavoro finito il render entra nella galleria e compare l'avviso «Render pronto».
  */
-export function startRender(project: { id: string; name: string }, opts: { shot?: Shot; onCaptured?: () => void } = {}): boolean {
+export function startRender(project: { id: string; name: string }, opts: { shot?: Shot; onCaptured?: () => void; level?: RenderLevel } = {}): boolean {
+  const level = opts.level ?? 'hd';
   if (useRenders.getState().job) return false;
   const id = `r-${Date.now().toString(36)}`;
-  useRenders.setState({ job: { id, projectName: project.name, progress: 0, startedAt: Date.now() }, error: null, ready: null });
+  useRenders.setState({ job: { id, projectName: project.name, progress: 0, startedAt: Date.now(), level }, error: null, ready: null });
   const ac = new AbortController();
   controller = ac;
   requestRender({
     signal: ac.signal,
+    level,
     shot: opts.shot,
     onCaptured: opts.onCaptured,
     onProgress: (f) => !ac.signal.aborted && useRenders.setState((s) => (s.job?.id === id ? { job: { ...s.job, progress: f } } : {})),
@@ -93,7 +95,7 @@ export function startRender(project: { id: string; name: string }, opts: { shot?
     async ({ blob, quality }) => {
       if (ac.signal.aborted) return;
       controller = null;
-      const meta: RenderMeta = { id, projectId: project.id, projectName: project.name, createdAt: Date.now(), quality };
+      const meta: RenderMeta = { id, projectId: project.id, projectName: project.name, createdAt: Date.now(), quality, level };
       urls.set(id, URL.createObjectURL(blob));
       await tx('readwrite', (s) => s.put({ ...meta, blob } satisfies Row)).catch(() => undefined);
       useRenders.setState((s) => ({ job: null, ready: meta, list: [meta, ...s.list] }));

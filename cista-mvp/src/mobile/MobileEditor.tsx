@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { RENDER_LEVELS, etaOf, type RenderLevel } from '../model3d/renderRequest';
 import { useStore, type Tool } from '../model/store';
 import Plan2D from '../editor/Plan2D';
 import Inspector, { openingTitle } from '../editor/Inspector';
@@ -455,28 +456,27 @@ function ViewControls({ is3d, onLevels }: { is3d: boolean; onLevels: () => void 
       </div>
       <div className="m-vtools" role="group" aria-label="Opzioni della vista">
         <button className="m-vbtn m-lvlbtn" onClick={onLevels} aria-label={`Piano: ${lv.name}. Tocca per cambiare o aggiungere piani`} title={lv.name} data-testid="m-levels">
-          <Icon name="levels" size={20} />
+          <Icon name="levels" size={22} />
           <span>{lvls.length > 1 || !is3d ? lv.name.replace('Piano terra', 'Terra').replace('Piano ', 'P') : ''}</span>
         </button>
         {is3d && (
           <>
           <span className="m-vsep" aria-hidden="true" />
           <button className="m-vbtn m-cambtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={`Inquadratura: ${cur.label}`} data-testid="m-cam">
-            <Icon name={cur.icon} size={20} />
+            <Icon name={cur.icon} size={24} />
             <span>{cur.label}</span>
             <Icon name="chevron" size={16} />
           </button>
           <span className="m-vsep" aria-hidden="true" />
           <button
             className="m-vbtn"
-            aria-pressed={!low}
             disabled={cam === 'walk'}
             onClick={() => set({ lowWalls: !low })}
             aria-label={low ? 'Pareti basse: tocca per alzarle' : 'Pareti alte: tocca per abbassarle'}
             title={low ? 'Pareti basse' : 'Pareti alte'}
             data-testid="m-walls"
           >
-            <Icon name="walls" size={20} />
+            <Icon name={low ? 'walls-low' : 'walls'} size={24} />
           </button>
           <button
             className="m-vbtn"
@@ -486,7 +486,7 @@ function ViewControls({ is3d, onLevels }: { is3d: boolean; onLevels: () => void 
             title={night ? 'Sera: luci accese' : 'Giorno'}
             data-testid="m-night"
           >
-            <Icon name={night ? 'moon' : 'sun'} size={20} />
+            <Icon name={night ? 'moon' : 'sun'} size={22} />
           </button>
           </>
         )}
@@ -692,13 +692,13 @@ function LevelsSheet({ onDone }: { onDone: () => void }) {
           Piano sotto
         </button>
       </div>
-      <p className="note">Per collegare i piani aggiungi una «Scala» da Aggiungi › Mobili generici › Ingresso e servizio.</p>
+      <p className="note">Per collegare i piani aggiungi una «Scala» da Arreda › Mobili generici › Ingresso e servizio.</p>
     </>
   );
 }
 
 /** scelta del render: la foto di una stanza ad altezza d'occhi (consigliata) o la casa com'è nella vista */
-function RenderChooser({ onRoom, onView }: { onRoom: (id: string) => void; onView: () => void }) {
+function RenderChooser({ onRoom, onView, level, setLevel }: { onRoom: (id: string) => void; onView: () => void; level: RenderLevel; setLevel: (l: RenderLevel) => void }) {
   const project = useStore((s) => s.project);
   const best = bestRoom(project);
   const rooms = [...project.rooms].sort((a, b) => (a.id === best?.id ? -1 : b.id === best?.id ? 1 : 0));
@@ -709,12 +709,21 @@ function RenderChooser({ onRoom, onView }: { onRoom: (id: string) => void; onVie
   };
   return (
     <>
-      <div className="m-banner">
-        <Scene name="renders" />
-        <p>
-          <b>Foto della stanza</b>: la fotocamera si mette in un angolo, a 1,45 m, e la luce entra dalle finestre come dal vero. Il render lavora in background: puoi continuare a progettare.
-        </p>
+      <p className="m-sec-t">Qualità</p>
+      <div className="m-rlevels" role="radiogroup" aria-label="Dettaglio del render">
+        {RENDER_LEVELS.map((l) => (
+          <button key={l.id} role="radio" aria-checked={level === l.id} className="m-rlevel" onClick={() => setLevel(l.id)} data-testid={`m-render-level-${l.id}`}>
+            <b>{l.label}</b>
+            <small>{l.hint}</small>
+            <span className="m-rlevel-eta">
+              <Icon name="clock" size={14} />
+              {etaOf(l.id)}
+            </span>
+          </button>
+        ))}
       </div>
+      <p className="m-sec-t">Cosa fotografare</p>
+      <p className="note m-sec-note">La fotocamera si mette in un angolo della stanza, ad altezza d’occhi. Mentre calcola puoi continuare a progettare.</p>
       <div className="m-shots">
         {rooms.map((r) => (
           <button key={r.id} className="m-shot" onClick={() => onRoom(r.id)} data-testid={`m-render-room-${r.id}`}>
@@ -848,6 +857,23 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   const real = item ? modelFor(item.productId) : undefined;
   const prod = item?.productId ? allProducts().find((p) => p.id === item.productId) : undefined;
 
+  // il livello di dettaglio scelto l'ultima volta (comodità di chi usa l'app: resta su questo dispositivo)
+  const [renderLevel, setRenderLevel] = useState<RenderLevel>(() => {
+    try {
+      const v = localStorage.getItem('cista:render-level');
+      return v === 'draft' || v === 'hd' || v === '4k' ? v : 'hd';
+    } catch {
+      return 'hd';
+    }
+  });
+  const chooseLevel = (l: RenderLevel) => {
+    setRenderLevel(l);
+    try {
+      localStorage.setItem('cista:render-level', l);
+    } catch {
+      /* navigazione privata: si ricorda solo finché l'app è aperta */
+    }
+  };
   const doRender = async (roomId?: string) => {
     if (busy) return;
     setSheet(null);
@@ -861,7 +887,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
     if (!is3d) set({ view: '3d' });
     // lascia montare la vista 3D prima di «fotografarla»; poi il render lavora in background
     await new Promise((r) => setTimeout(r, is3d ? (shot ? 400 : 80) : 1500));
-    if (startRender({ id: project.id, name: project.name }, { shot, onCaptured: shot ? () => set({ lowWalls: prevLow }) : undefined })) track('render_created', { items: project.items.length });
+    if (startRender({ id: project.id, name: project.name }, { shot, level: renderLevel, onCaptured: shot ? () => set({ lowWalls: prevLow }) : undefined })) track('render_created', { items: project.items.length, level: renderLevel });
   };
 
   return (
@@ -883,9 +909,8 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         {busy ? (
           <RenderPill />
         ) : (
-          <button className="btn primary m-render" onClick={() => (project.rooms.length ? setSheet('render') : doRender())} data-testid="m-render">
+          <button className="btn primary m-render" onClick={() => setSheet('render')} aria-label="Render: crea una foto realistica" title="Render" data-testid="m-render">
             <Icon name="render" />
-            Render
           </button>
         )}
       </header>
@@ -928,7 +953,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                   Scegli prodotti veri dei negozi: ti diciamo se ci stanno.
                 </span>
                 <button className="btn primary small" onClick={() => setSheet('add')} data-testid="m-next-add">
-                  Aggiungi
+                  Arreda
                 </button>
               </>
             )}
@@ -1125,13 +1150,13 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         />
       )}
       <nav className="m-tabs" aria-label="Sezioni del progetto">
-        <button onClick={() => toModel()} aria-current={pane === 'model' && !sheet ? 'page' : undefined} data-testid="m-tab-home">
+        <button onClick={() => toModel()} aria-current={pane === 'model' && (!sheet || (sheet !== 'add' && sheet !== 'build')) ? 'page' : undefined} data-testid="m-tab-home">
           <Icon name="house" />
           Casa
         </button>
-        <button className="m-tab-add" onClick={() => toModel('add')} data-testid="m-add">
-          <Icon name="add" />
-          Aggiungi
+        <button onClick={() => toModel('add')} aria-current={sheet === 'add' ? 'page' : undefined} data-testid="m-add">
+          <Icon name="sofa" />
+          Arreda
         </button>
         <button onClick={() => toModel('build')} aria-current={sheet === 'build' ? 'page' : undefined} data-testid="m-build">
           <Icon name="build" />
@@ -1157,7 +1182,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         </Sheet>
       )}
       {sheet === 'add' && (
-        <Sheet title="Aggiungi" onClose={() => setSheet(null)} testId="m-sheet-add">
+        <Sheet title="Arreda" onClose={() => setSheet(null)} testId="m-sheet-add">
           <AddSheet onDone={() => setSheet(null)} />
         </Sheet>
       )}
@@ -1221,7 +1246,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       )}
       {sheet === 'render' && (
         <Sheet title="Che foto facciamo?" onClose={() => setSheet(null)} testId="m-sheet-render">
-          <RenderChooser onRoom={(id) => doRender(id)} onView={() => doRender()} />
+          <RenderChooser onRoom={(id) => doRender(id)} onView={() => doRender()} level={renderLevel} setLevel={chooseLevel} />
         </Sheet>
       )}
       {sheet === 'wallpaint' && sel?.kind === 'wall' && (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { etaOf, levelOf } from '../model3d/renderRequest';
 import { EmptyState } from '../brand/Illustrations';
 import { cancelRender, deleteRender, loadRenders, renderUrl, useRenders, type RenderMeta } from '../model/renders';
 import { RenderDialog } from '../editor/RenderDialog';
@@ -41,8 +42,8 @@ export function RenderToasts() {
           <button className="g-toast-x" aria-label="Chiudi" data-testid="render-started-close" onClick={() => setStarted(false)}>
             ×
           </button>
-          <b>Render avviato</b>
-          <span>Continua pure a lavorare: ti avviso quando è pronto.</span>
+          <b>Render {levelOf(job.level).label} avviato</b>
+          <span>Ci vorrà {etaOf(job.level).replace('~', 'circa ')}. Continua pure a lavorare: ti avviso quando è pronto.</span>
           <div className="row">
             <button className="btn small" onClick={() => setStarted(false)}>
               Ok
@@ -111,7 +112,7 @@ function Thumb({ meta, onOpen }: { meta: RenderMeta; onOpen: (url: string) => vo
       <span className="g-shot-cap">
         <b>{meta.projectName}</b>
         <small>
-          {when(meta.createdAt)} · {meta.quality === 'photo' ? 'fotorealistico' : 'rapido'}
+          {when(meta.createdAt)} · {meta.level ? levelOf(meta.level).label : meta.quality === 'photo' ? 'fotorealistico' : 'rapido'}
         </small>
       </span>
     </button>

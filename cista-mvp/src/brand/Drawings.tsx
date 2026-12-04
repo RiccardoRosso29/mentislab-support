@@ -134,7 +134,7 @@ export function Elevation({ product, className }: { product: Product; className?
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
   | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
-  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side';
+  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side' | 'walls-low' | 'clock';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
@@ -216,8 +216,10 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     ),
     render: (
       <>
-        <path d="M4 7h4l2-2.5h4L16 7h4v12H4z" />
-        <circle cx="12" cy="13" r="3.5" />
+        {/* fotocamera */}
+        <path d="M3.5 8.5a2 2 0 0 1 2-2h2.2l1.6-2.2h5.4l1.6 2.2h2.2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+        <circle cx="12" cy="13" r="3.6" />
+        <path d="M17.2 9.4h.01" strokeWidth="2.4" />
       </>
     ),
     rotate: (
@@ -259,15 +261,20 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     ),
     orbit: (
       <>
-        <ellipse cx="12" cy="12" rx="9" ry="4" />
-        <path d="M12 5.5l3.5 2.5-3.5 2.5z" fill="currentColor" stroke="none" />
-        <path d="M9 12.5l3-2 3 2v3H9z" />
+        {/* panoramica: la casa vista da fuori, con la freccia che le gira attorno */}
+        <path d="M5.5 10.5 12 6l6.5 4.5" />
+        <path d="M7 9.6V16h10V9.6" />
+        <path d="M10.5 16v-3.5h3V16" />
+        <path d="M3.6 14.2C1.6 15.6 2.4 17.6 6 18.7c3.5 1 8.5 1 12 0 3.3-1 4.2-2.9 2.5-4.3" />
+        <path d="M18 12.9l2.6 1.4-1.3 2.6" />
       </>
     ),
     top: (
       <>
-        <rect x="4" y="4" width="16" height="16" rx="1.5" />
-        <path d="M4 12h8V4M12 16v4M16 12h4" />
+        {/* pianta: vista dall'alto con un muro interno e una porta */}
+        <rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
+        <path d="M3.5 12H10M14 12h6.5M12 3.5v4.5" />
+        <path d="M10 12a4 4 0 0 1 4-4" strokeDasharray="1.6 1.8" />
       </>
     ),
     walk: (
@@ -278,8 +285,23 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     ),
     walls: (
       <>
-        <path d="M3 20h18M5 20v-7h6v7M13 20V8h6v12" />
-        <path d="M5 13l6-3M13 8l6-3" strokeDasharray="1.5 2.5" />
+        {/* pareti alte: due pareti piene che salgono dall'angolo del pavimento */}
+        <path d="M2.5 16.5 12 21l9.5-4.5L12 12z" opacity=".5" />
+        <path d="M2.5 16.5V6L12 1.5V12zM12 12V1.5L21.5 6v10.5z" fill="currentColor" fillOpacity=".22" />
+      </>
+    ),
+    'walls-low': (
+      <>
+        {/* pareti basse: le stesse pareti tagliate a metà; il tratteggio è l'altezza vera */}
+        <path d="M2.5 16.5 12 21l9.5-4.5L12 12z" opacity=".5" />
+        <path d="M2.5 16.5v-4.5L12 7.5V12zM12 12V7.5l9.5 4.5v4.5z" fill="currentColor" fillOpacity=".22" />
+        <path d="M2.5 9V6L12 1.5 21.5 6v3M12 1.5v3" strokeDasharray="1.5 2" opacity=".6" />
+      </>
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 2" />
       </>
     ),
     sun: (

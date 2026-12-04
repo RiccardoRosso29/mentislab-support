@@ -35,7 +35,7 @@ export function ProductObject({ spec, dims, tint }: { spec: ModelSpec; dims: Dim
   return <primitive object={obj} />;
 }
 
-import { RENDER_EVENT, type RenderRequest } from './renderRequest';
+import { RENDER_EVENT, levelOf, type RenderRequest } from './renderRequest';
 export { requestRender } from './renderRequest';
 
 /**
@@ -49,6 +49,7 @@ export function RenderCapture() {
     const on = (e: Event) => {
       const req = (e as CustomEvent<RenderRequest>).detail;
       req.onStart();
+      const lv = levelOf(req.level);
       if (req.quality === 'photo') {
         const phone = Math.min(screen.width, screen.height) < 600;
         // la scena si «fotografa» adesso: poi si può continuare a lavorare mentre il render calcola
@@ -83,13 +84,13 @@ export function RenderCapture() {
         snap
           .then(({ m, src }) =>
             m.pathTrace(src, {
-              // telefono: ~1,1 milioni di pixel (es. 860×1290) bastano e non esauriscono la memoria grafica
-              maxPixels: phone ? 1.1e6 : 2.6e6,
+              // il livello scelto: Bozza 1280×720, HD 1920×1080, 4K 3840×2160 (stessi pixel, con le proporzioni della vista)
+              maxPixels: lv.w * lv.h,
               aspect: req.shot?.aspect ?? size.width / Math.max(1, size.height),
               photo: !!req.shot,
               // con il filtro guidato bastano meno campioni: il render arriva prima
-              samples: phone ? 160 : 320,
-              maxMs: phone ? 120000 : 150000,
+              samples: phone ? Math.round(lv.samples * 0.7) : lv.samples,
+              maxMs: lv.maxMs,
               onProgress: req.onProgress,
               signal: req.signal,
               // solo per le prove automatiche (GPU emulata): meno campioni
@@ -122,8 +123,8 @@ export function RenderCapture() {
       });
       hidden.forEach((o) => (o.visible = false));
       const phone = Math.min(screen.width, screen.height) < 600;
-      // stessi limiti di pixel del render fotografico
-      const maxPx = phone ? 1.4e6 : 3.5e6;
+      const lvl = levelOf(req.level);
+      const maxPx = lvl.w * lvl.h;
       const pr = Math.sqrt(maxPx / Math.max(1, size.width * size.height));
       const lights: THREE.DirectionalLight[] = [];
       scene.traverse((o) => {

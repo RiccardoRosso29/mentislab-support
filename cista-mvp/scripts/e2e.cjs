@@ -271,6 +271,8 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-render]');
     // si sceglie la foto: la prima stanza proposta (foto ad altezza d'occhi)
     check('Telefono: «Render» propone la foto della stanza', (await m.locator('[data-testid^=m-render-room-]').count()) >= 1);
+    await m.click('[data-testid=m-render-level-draft]');
+    check('Telefono: il render si può fare in Bozza, HD o 4K', (await m.locator('[data-testid^=m-render-level-]').count()) === 3 && (await m.getAttribute('[data-testid=m-render-level-draft]', 'aria-checked')) === 'true');
     await m.locator('[data-testid^=m-render-room-]').first().click();
     const pill = await m.waitForSelector('[data-testid=render-pill]', { timeout: 8000 }).then(() => true, () => false);
     check('Telefono: il render parte in background (pastiglia con avanzamento)', pill);
@@ -331,7 +333,7 @@ const check = (name, ok, detail = '') => {
     await n.click('[data-testid=m-tab-list]');
     await n.fill('[data-testid=list-budget-total]', '3000');
     await n.press('[data-testid=list-budget-total]', 'Enter');
-    await n.locator('[data-testid=list-item]').filter({ hasText: 'generico' }).first().locator('[data-testid=list-edit]').click();
+    await n.locator('[data-testid=list-item]').filter({ hasNot: n.locator('.l-prod') }).first().locator('[data-testid=list-edit]').click();
     await n.fill('[data-testid=list-price]', '500');
     await n.press('[data-testid=list-price]', 'Enter');
     await n.fill('[data-testid=list-note]', 'aspetto i saldi');
@@ -375,7 +377,7 @@ const check = (name, ok, detail = '') => {
     await n.goto(BASE + '#demo');
     await n.reload();
     await n.waitForTimeout(1000);
-    await n.click('text=Aggiungi');
+    await n.click('[data-testid=m-add]');
     await n.click('text=Mobili generici');
     await n.click('text=Illuminazione');
     const lamps = await n.locator('text=Lampadario a sospensione').count() + await n.locator('text=Applique').count() + await n.locator('text=Plafoniera').count();
