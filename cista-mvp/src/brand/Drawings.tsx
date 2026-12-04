@@ -134,7 +134,7 @@ export function Elevation({ product, className }: { product: Product; className?
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
   | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
-  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert';
+  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
@@ -302,6 +302,35 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
         <path d="M3 14 12 9l9 5-9 5z" />
         <path d="M7.5 11.5l9 5M12 9l-4.5 7.5" opacity=".55" />
         <path d="M3 14v2.5l9 5 9-5V14" />
+      </>
+    ),
+    hinge: (
+      <>
+        {/* cerniera dall'altra parte: anta con l'arco e una freccia orizzontale */}
+        <path d="M3 20h4M17 20h4" />
+        <path d="M7 20V8M7 8a12 12 0 0 1 10 12" strokeDasharray="2.5 2" />
+        <path d="M10 4h9M16 1.5 19 4l-3 2.5" />
+      </>
+    ),
+    swing: (
+      <>
+        {/* si apre dall'altro lato: anta sopra e sotto il muro */}
+        <path d="M3 12h18" />
+        <path d="M6 12V4M6 4a8 8 0 0 1 8 8" />
+        <path d="M18 12v8M18 20a8 8 0 0 1-8-8" strokeDasharray="2.5 2" />
+      </>
+    ),
+    door: (
+      <>
+        <rect x="6" y="3" width="12" height="18" rx="1" />
+        <path d="M3 21h18M15 12h.01" strokeWidth="2.4" />
+      </>
+    ),
+    side: (
+      <>
+        {/* l'altro lato della parete */}
+        <rect x="10.5" y="3" width="3" height="18" rx=".8" />
+        <path d="M7 9l-3 3 3 3M17 9l3 3-3 3" />
       </>
     ),
     paint: (

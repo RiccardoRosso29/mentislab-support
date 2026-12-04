@@ -4,7 +4,7 @@ import type { Sel } from './store';
 import { add, localExtent, mul, obbCorners, obbOverlap, toWorld, uid, v, type Frame } from './geometry';
 import { collectObstacles } from './obstacles';
 import { defOf, footprintOf } from './furniture';
-import { nearestWall, snapToWall, wallGeom, removeWall } from './project';
+import { nearestWall, roomArea, roomAt, snapToWall, wallGeom, removeWall } from './project';
 
 export const FIXTURE_DEFAULTS: Record<string, Omit<Fixture, 'id' | 'x' | 'y' | 'rot'>> = {
   pillar: { kind: 'pillar', label: 'Pilastro', w: 30, d: 30, z0: 0, z1: 260 },
@@ -37,8 +37,46 @@ export function addOpeningAt(p: Project, kind: string, pt: Vec): { p: Project; i
   const d = OPENING_DEFAULTS[kind];
   const width = Math.min(d.width, nw.g.length - 10);
   const offset = Math.min(Math.max(nw.s, width / 2 + 5), nw.g.length - width / 2 - 5);
-  const o: Opening = { id: uid('o'), wallId: nw.g.wall.id, ...d, width, offset, hinge: 'end', side: nw.side };
+  const o: Opening = orientOpening(p, { id: uid('o'), wallId: nw.g.wall.id, ...d, width, offset, hinge: 'end', side: nw.side });
   return { p: { ...p, openings: [...p.openings, o] }, id: o.id };
+}
+
+const PASSAGE = /disimpegno|corridoio|ingresso|passaggio|atrio/i;
+
+/**
+ * Verso e cerniera «da manuale» per una porta nuova:
+ * - si apre dentro la stanza, non verso il corridoio, l'esterno o il ripostiglio (lì l'anta ingombrerebbe);
+ *   fra due stanze normali si apre dentro la più piccola (bagno, camera, cucina dal soggiorno);
+ * - la cerniera sta dal lato più vicino all'angolo, così aperta l'anta si appoggia al muro;
+ * - la scorrevole corre verso la parte di muro più lunga, dove c'è posto.
+ * Si cambia sempre con «Cerniere dall'altra parte» e «Si apre dall'altro lato».
+ */
+export function orientOpening(p: Project, o: Opening): Opening {
+  if (o.kind !== 'door' && o.kind !== 'sliding') return o;
+  const w = p.walls.find((x) => x.id === o.wallId);
+  if (!w) return o;
+  const g = wallGeom(p, w);
+  const at = (side: 1 | -1) => {
+    for (const d of [30, 60]) {
+      const r = roomAt(p, add(add(g.a, mul(g.dir, o.offset)), mul(g.n, (g.half + d) * side)));
+      if (r) return r;
+    }
+    return undefined;
+  };
+  const rl = at(1);
+  const rr = at(-1);
+  const score = (r: ReturnType<typeof at>) => {
+    if (!r) return -1; // fuori casa: mai verso l'esterno
+    const a = roomArea(p, r);
+    if (a < 2.5 || PASSAGE.test(r.name)) return 0; // ripostigli e corridoi
+    return 1000 - a; // fra due stanze: la più piccola
+  };
+  const side: 1 | -1 = score(rl) >= score(rr) ? 1 : -1;
+  const s0 = o.offset - o.width / 2;
+  const s1 = o.offset + o.width / 2;
+  const nearStart = s0 <= g.length - s1;
+  if (o.kind === 'sliding') return { ...o, side, hinge: nearStart ? 'end' : 'start' };
+  return { ...o, side, hinge: nearStart ? 'start' : 'end' };
 }
 
 export function addFixtureAt(p: Project, kind: string, pt: Vec): { p: Project; id: string } {

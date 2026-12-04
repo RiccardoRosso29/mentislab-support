@@ -682,7 +682,19 @@ function Floors({ p }: { p: Project }) {
         for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / rep, pos.getY(i) / rep);
         const maps = floorMaps(r.floor);
         return (
-          <mesh key={r.id} geometry={geo} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
+          <mesh
+            key={r.id}
+            geometry={geo}
+            rotation={[Math.PI / 2, 0, 0]}
+            position={[0, 0.002, 0]}
+            receiveShadow
+            onClick={(e) => {
+              // tocco sul pavimento: si seleziona la stanza (pavimento e pareti si cambiano da lì)
+              if (e.delta > 6) return;
+              e.stopPropagation();
+              useStore.getState().select({ kind: 'room', id: r.id });
+            }}
+          >
             <meshStandardMaterial map={maps.map} roughnessMap={maps.roughnessMap} roughness={FLOOR_ROUGH[r.floor] * 1.6} side={THREE.DoubleSide} />
           </mesh>
         );
@@ -905,6 +917,12 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
         startDrag(g);
         return;
       }
+      if (e.pointerType !== 'mouse') {
+        // dito su un oggetto non selezionato: è sempre la vista che si muove.
+        // Per spostarlo prima lo si tocca (si seleziona), poi lo si trascina.
+        g = null;
+        return;
+      }
       const cur = g;
       cur.timer = window.setTimeout(() => g === cur && cur.mode === 'wait' && startDrag(cur), 350);
     };
@@ -918,6 +936,8 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
         }
         return;
       }
+      // soglia in pixel: un tocco che trema non sposta l'oggetto
+      if (!g.moved && Math.hypot(e.clientX - g.px.x, e.clientY - g.px.y) < 10) return;
       const pt = cast(e).ray.intersectPlane(floor, new THREE.Vector3());
       if (!pt) return;
       const dx = (pt.x - g.start.x) / M;
@@ -1033,6 +1053,7 @@ function insidePoly(pt: { x: number; y: number }, poly: { x: number; y: number }
 function SelAnchor() {
   const { camera, gl } = useThree();
   const sel = useStore((s) => s.sel);
+  const wallSide = useStore((s) => s.wallSide);
   const project = useStore((s) => s.project);
   const it = useMemo(() => {
     if (sel?.kind === 'item') return project.items.find((i) => i.id === sel.id);
@@ -1044,8 +1065,20 @@ function SelAnchor() {
       // la stanza: un punto sul pavimento, al centro
       return { x: lp.x, y: lp.y, z: 0, w: 60, d: 0, h: 0 };
     }
+    if (sel?.kind === 'wall' || sel?.kind === 'opening') {
+      // la parete: il punto toccato è a metà muro, sul lato scelto; la porta o finestra: al centro del vano
+      const o = sel.kind === 'opening' ? project.openings.find((x) => x.id === sel.id) : undefined;
+      const w = project.walls.find((x) => x.id === (o ? o.wallId : sel.id));
+      if (!w) return undefined;
+      const g = wallGeom(project, w);
+      const s = o ? o.offset : g.length / 2;
+      const side = o ? 0 : (wallSide ?? 0) * (g.half + 2);
+      const z0 = o ? o.sill : 0;
+      const h = o ? o.height : Math.min(w.height, 200);
+      return { x: g.a.x + g.dir.x * s + g.n.x * side, y: g.a.y + g.dir.y * s + g.n.y * side, z: z0, w: o ? o.width : 40, d: 0, h };
+    }
     return undefined;
-  }, [sel, project]);
+  }, [sel, project, wallSide]);
   useEffect(() => {
     if (!it) setAnchor(null);
   }, [it]);

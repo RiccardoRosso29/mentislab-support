@@ -14,7 +14,7 @@ import { usageIssues } from '../model/usage';
 
 type ViewT = { s: number; tx: number; ty: number };
 type Drag =
-  | { mode: 'pan'; sx: number; sy: number; t: ViewT; tap?: { kind: 'room' | 'item'; id: string } }
+  | { mode: 'pan'; sx: number; sy: number; t: ViewT; tap?: { kind: 'room' | 'item' | 'fixture' | 'wall' | 'opening'; id: string } }
   | { mode: 'item' | 'fixture'; id: string; start: Vec; orig: { x: number; y: number }; moved: boolean }
   | { mode: 'node'; id: string; moved: boolean }
   | { mode: 'wall'; id: string; start: Vec; a: Vec; b: Vec; moved: boolean }
@@ -60,6 +60,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const [quotePrev, setQuotePrev] = useState<{ len: number; end: 'a' | 'b' } | null>(null);
   const drag = useRef<Drag | null>(null);
   const pointers = useRef(new Map<number, Vec>());
+  const downAt = useRef<{ x: number; y: number } | null>(null);
   const [, force] = useState(0);
 
   // adatta la vista al progetto quando cambia progetto
@@ -157,6 +158,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     (document.activeElement as HTMLElement | null)?.blur?.();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, v(e.clientX, e.clientY));
+    downAt.current = { x: e.clientX, y: e.clientY };
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       drag.current = { mode: 'pinch', d0: dist(a, b), t, mid: mul(add(a, b), 0.5) };
@@ -238,7 +240,14 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       setQuote({ wallId: hit.id, value: String(Math.round(cur * 10) / 10).replace('.', ','), current: cur, at: v(Math.min(e.clientX - r.left, r.width - 230), Math.min(e.clientY - r.top, r.height - 150)) });
       return;
     }
-    // un dito sposta la vista: sulle stanze e sui mobili bloccati il trascinamento sposta la pianta, un tocco breve seleziona
+    // col dito: un elemento non ancora selezionato non si sposta mai. Il primo tocco lo seleziona,
+    // il trascinamento sposta la vista; solo quando è selezionato (anello attorno) il dito lo porta con sé.
+    const touch = e.pointerType !== 'mouse';
+    const already = useStore.getState().sel?.id === hit.id;
+    if (touch && !already && (hit.k === 'item' || hit.k === 'fixture' || hit.k === 'wall' || hit.k === 'opening')) {
+      drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, t, tap: { kind: hit.k, id: hit.id } };
+      return;
+    }
     if (hit.k === 'room' || (hit.k === 'item' && project.items.find((i) => i.id === hit.id)?.fixed && useStore.getState().sel?.id !== hit.id)) {
       drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, t, tap: { kind: hit.k, id: hit.id } };
       return;
@@ -296,6 +305,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       checkpoint();
       dr.moved = true;
     };
+    // il dito deve muoversi davvero (8 px) prima che l'oggetto parta: un tocco tremolante non sposta niente
+    if ('moved' in dr && !dr.moved && e.pointerType !== 'mouse' && downAt.current && Math.hypot(e.clientX - downAt.current.x, e.clientY - downAt.current.y) < 8) return;
     if (dr.mode === 'item') {
       begin();
       let to: string[] = [];
@@ -416,7 +427,20 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   useEffect(() => {
     const el = svgRef.current;
     const selRoom = sel?.kind === 'room' ? project.rooms.find((r) => r.id === sel.id) : undefined;
-    const at = selItem
+    const selWall = sel?.kind === 'wall' ? project.walls.find((w) => w.id === sel.id) : undefined;
+    const selOpen = sel?.kind === 'opening' ? project.openings.find((o) => o.id === sel.id) : undefined;
+    const wallAt = (wallId: string, s: number | null, r: number) => {
+      const w = project.walls.find((x) => x.id === wallId);
+      if (!w) return null;
+      const g = wallGeom(project, w);
+      const k = s ?? g.length / 2;
+      return { x: g.a.x + g.dir.x * k, y: g.a.y + g.dir.y * k, r };
+    };
+    const at = selOpen
+      ? wallAt(selOpen.wallId, selOpen.offset, selOpen.width / 2)
+      : selWall
+        ? wallAt(selWall.id, null, 0)
+        : selItem
       ? { x: selItem.x, y: selItem.y, r: Math.hypot(selItem.w, selItem.d) / 2 }
       : selRoom
         ? (() => {
@@ -426,8 +450,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
         : null;
     if (!at || !el) return setAnchor(null);
     const b = el.getBoundingClientRect();
-    setAnchor({ x: b.left + t.tx + at.x * t.s, y: b.top + t.ty + at.y * t.s, r: Math.max(at.r * t.s, selRoom ? 30 : 0) });
-  }, [selItem, sel, project.rooms, project.nodes, t]); // eslint-disable-line react-hooks/exhaustive-deps
+    setAnchor({ x: b.left + t.tx + at.x * t.s, y: b.top + t.ty + at.y * t.s, r: Math.max(at.r * t.s, selRoom || selWall || selOpen ? 30 : 0) });
+  }, [selItem, sel, project.rooms, project.nodes, project.openings, project.walls, t]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setAnchor(null), []);
 
   const roomDrag = drag.current?.mode === 'room-rect' ? drag.current : null;

@@ -394,8 +394,12 @@ const check = (name, ok, detail = '') => {
       x.fillText('SOGGIORNO', 450, 250);
       return c.toDataURL('image/png').split(',')[1];
     });
-    await n.click('[data-testid=m-build]');
-    await n.click('[data-testid=m-plan-import]');
+    // la planimetria è il primo passo di un progetto nuovo
+    await n.goto(BASE + '#app');
+    await n.evaluate(() => localStorage.clear());
+    await n.reload();
+    await n.click('[data-testid=m-new]');
+    await n.click('[data-testid=start-plan]');
     await n.setInputFiles('[data-testid=plan-file]', { name: 'pianta.png', mimeType: 'image/png', buffer: Buffer.from(planPng, "base64") });
     await n.waitForSelector('[data-testid=plan-found]', { timeout: 15000 });
     const found = await n.locator('[data-testid=plan-found]').innerText();

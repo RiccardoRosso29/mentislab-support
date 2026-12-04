@@ -1,3 +1,4 @@
+import { orientOpening } from './edit';
 import type { Opening, Project, Vec } from './types';
 import { emptyProject } from './project';
 import { uid } from './geometry';
@@ -621,7 +622,9 @@ export function guessToProject(gs: PlanGuess, cmPerPx: number, opts: { name?: st
     const f = opts.factor ?? 1; // pixel dell'immagine analizzata per pixel dell'originale
     p = { ...p, background: { src: opts.src, x: Math.round(-ox * k), y: Math.round(-oy * k), scale: k * f, opacity: 0.35, visible: true, naturalW: opts.natural.w, naturalH: opts.natural.h } };
   }
-  return p;
+  // porte che si aprono dentro le stanze, con la cerniera verso l'angolo
+  const q = p;
+  return { ...q, openings: q.openings.map((o) => orientOpening(q, o)) };
 }
 
 /** carica un'immagine in un Raster ridimensionato (lato lungo al massimo `max` pixel) */

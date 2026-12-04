@@ -1017,9 +1017,9 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                 overlap && <span className="m-warn">Si sovrappone a un altro elemento</span>
               )}
             </div>
-            {!item && !room && (
+            {!item && !room && sel.kind !== 'wall' && sel.kind !== 'opening' && (
               <div className="m-actions">
-                {sel.kind !== 'room' && sel.kind !== 'wall' && (
+                {(
                   <button
                     onClick={() => {
                       const r = duplicateSel(useStore.getState().project, sel);
@@ -1030,18 +1030,8 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                     Duplica
                   </button>
                 )}
-                {sel.kind === 'wall' && (
-                  <button onClick={() => setSheet('wallpaint')} data-testid="m-wall-paint">
-                    Colora
-                  </button>
-                )}
-                {sel.kind === 'opening' && opening && (opening.kind === 'door' || (opening.kind === 'window' && opening.mech !== 'slide')) && (
-                  <button onClick={() => apply((p) => ({ ...p, openings: p.openings.map((o) => (o.id === sel.id ? { ...o, side: o.side === 1 ? -1 : 1 } : o)) }))} data-testid="m-flip">
-                    Gira
-                  </button>
-                )}
                 <button onClick={() => setSheet('edit')} data-testid="m-edit">
-                  {sel.kind === 'opening' ? 'Tipo e stile' : 'Misure'}
+                  Misure
                 </button>
                 <button
                   className="danger"
@@ -1094,6 +1084,71 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               },
             },
           ]}
+        />
+      )}
+      {(sel?.kind === 'wall' || sel?.kind === 'opening') && tool === 'select' && !sheet && (
+        <ItemRing
+          actions={
+            sel.kind === 'wall'
+              ? [
+                  { id: 'm-wall-paint', icon: 'paint' as const, label: 'Colore di questa parete', run: () => setSheet('wallpaint'), tone: 'brand' as const },
+                  { id: 'm-wall-side', icon: 'side' as const, label: 'Passa all’altro lato della parete', run: () => set({ wallSide: useStore.getState().wallSide === -1 ? 1 : -1 }) },
+                  { id: 'm-edit', icon: 'sliders' as const, label: 'Spessore e altezza', run: () => setSheet('edit') },
+                  {
+                    id: 'm-delete',
+                    icon: 'trash' as const,
+                    label: 'Elimina il muro',
+                    tone: 'danger' as const,
+                    run: () => {
+                      apply((p) => deleteSel(p, sel));
+                      select(null);
+                    },
+                  },
+                ]
+              : [
+                  { id: 'm-edit', icon: 'door' as const, label: 'Tipo, finitura e misure', run: () => setSheet('edit'), tone: 'brand' as const },
+                  ...(opening && (opening.kind === 'door' || opening.kind === 'sliding' || (opening.kind === 'window' && opening.mech !== 'slide'))
+                    ? [
+                        {
+                          id: 'm-hinge',
+                          icon: 'hinge' as const,
+                          label: opening.kind === 'sliding' ? 'Scorre dall’altra parte' : 'Cerniere dall’altra parte',
+                          run: () => apply((p) => ({ ...p, openings: p.openings.map((o) => (o.id === sel.id ? { ...o, hinge: o.hinge === 'end' ? ('start' as const) : ('end' as const) } : o)) })),
+                        },
+                      ]
+                    : []),
+                  ...(opening && opening.kind !== 'gap' && opening.kind !== 'window-fixed' && opening.mech !== 'slide'
+                    ? [
+                        {
+                          id: 'm-flip',
+                          icon: 'swing' as const,
+                          label: opening.kind === 'sliding' ? 'Anta sull’altro lato del muro' : 'Si apre dall’altro lato',
+                          run: () => apply((p) => ({ ...p, openings: p.openings.map((o) => (o.id === sel.id ? { ...o, side: o.side === 1 ? (-1 as const) : (1 as const) } : o)) })),
+                        },
+                      ]
+                    : []),
+                  {
+                    id: 'm-dup',
+                    icon: 'copy' as const,
+                    label: 'Duplica',
+                    run: () => {
+                      const r = duplicateSel(useStore.getState().project, sel);
+                      apply(() => r.p);
+                      select(r.sel);
+                    },
+                  },
+                  {
+                    id: 'm-delete',
+                    icon: 'trash' as const,
+                    label: 'Elimina',
+                    tone: 'danger' as const,
+                    run: () => {
+                      apply((p) => deleteSel(p, sel));
+                      select(null);
+                    },
+                  },
+                ]
+          }
         />
       )}
       {room && sel && tool === 'select' && !sheet && (
@@ -1158,25 +1213,6 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
             <Scene name="build" />
             <p>Disegna muri, porte e finestre con le misure prese in casa. Gli ostacoli (pilastri, termosifoni) servono a capire cosa ci sta.</p>
           </div>
-          <button
-            className="btn primary m-wide"
-            onClick={() => {
-              setSheet(null);
-              setStart(true);
-            }}
-          >
-            Nuova stanza con le misure
-          </button>
-          <button
-            className="btn m-wide"
-            onClick={() => {
-              setSheet(null);
-              setPlanImport(true);
-            }}
-            data-testid="m-plan-import"
-          >
-            Dalla planimetria al 3D
-          </button>
           {project.background && (
             <div className="m-row2">
               <button className="btn" onClick={() => apply((p) => (p.background ? { ...p, background: { ...p.background, visible: !p.background.visible } } : p), false)}>
