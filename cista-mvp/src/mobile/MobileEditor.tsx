@@ -19,8 +19,8 @@ import UsageList, { issueSummary, useIssues } from '../editor/UsageList';
 import { autoHost, isOnTop } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
-import { DEFAULT_WALL, FLOORS, PAINTS, WALL_FINISHES } from '../model/finishes';
-import WallPaint, { FinishSwatch } from '../editor/WallPaint';
+import { FLOORS } from '../model/finishes';
+import WallPaint from '../editor/WallPaint';
 import { bestRoom, roomShot } from '../model/shots';
 import { activeLevel, addLevel, levelsOf, removeLevel, switchLevel } from '../model/levels';
 import { floorMaps } from '../model3d/floors';
@@ -28,11 +28,11 @@ import { FurniturePic, GROUP_PIC } from '../brand/FurnitureIcons';
 import { useAnchor } from '../model/anchor';
 import { ProductShot } from '../brand/ProductShot';
 import { track } from '../model/analytics';
-import type { FloorMaterial, Item, Product, Project, Vec, WallFinish } from '../model/types';
+import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types';
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'wallpaint' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'paint' | 'levels' | 'render' | null;
+type SheetId = 'wallpaint' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
 
 /** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
 function MoveHint({ locked, item }: { locked: boolean; item?: Item }) {
@@ -616,50 +616,6 @@ function FloorSheet({ roomId }: { roomId: string }) {
   );
 }
 
-function PaintSheet({ roomId }: { roomId: string }) {
-  const project = useStore((s) => s.project);
-  const { apply } = useStore.getState();
-  const room = project.rooms.find((r) => r.id === roomId);
-  if (!room) return null;
-  const cur = room.wallColor ?? DEFAULT_WALL;
-  const setColor = (hex: string, all = false) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (all || r.id === roomId ? { ...r, wallColor: hex } : r)) }));
-  const name = PAINTS.find((c) => c.hex.toLowerCase() === cur.toLowerCase())?.name ?? 'Colore personalizzato';
-  const setFinish = (f: WallFinish) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (r.id === roomId ? { ...r, wallFinish: f === 'paint' ? undefined : f } : r)) }));
-  return (
-    <>
-      <div className="m-paint-hero" style={{ ['--wall' as string]: cur }}>
-        <Scene name="paint" />
-        <div>
-          <b>{name}</b>
-          <span>Pareti di {room.name}: il colore vale per i lati dei muri che guardano dentro la stanza.</span>
-        </div>
-      </div>
-      <div className="m-paints" role="radiogroup" aria-label="Colore delle pareti">
-        {PAINTS.map((c) => (
-          <button key={c.hex} role="radio" aria-checked={cur.toLowerCase() === c.hex.toLowerCase()} aria-label={c.name} title={c.name} style={{ background: c.hex }} onClick={() => setColor(c.hex)} data-testid={`m-paint-${c.hex.slice(1)}`} />
-        ))}
-        <label className="m-paint-custom" title="Scegli un altro colore">
-          <input type="color" value={cur} onChange={(e) => setColor(e.target.value)} aria-label="Altro colore" />
-          <Icon name="plus" size={18} />
-        </label>
-      </div>
-      <p className="eyebrow m-finish-t">Rivestimento</p>
-      <div className="m-swatches m-finishes">
-        {WALL_FINISHES.map((f) => (
-          <button key={f.id} className="m-swatch" aria-pressed={(room.wallFinish ?? 'paint') === f.id} onClick={() => setFinish(f.id)} data-testid={`m-finish-${f.id}`}>
-            <FinishSwatch id={f.id} color={cur} />
-            <b>{f.label}</b>
-            <span>{f.hint}</span>
-          </button>
-        ))}
-      </div>
-      <button className="btn m-wide" onClick={() => apply((p) => ({ ...p, rooms: p.rooms.map((r) => ({ ...r, wallColor: cur, wallFinish: room.wallFinish })) }))} data-testid="m-paint-all">
-        Usa queste pareti in tutte le stanze
-      </button>
-    </>
-  );
-}
-
 function LevelsSheet({ onDone }: { onDone: () => void }) {
   const project = useStore((s) => s.project);
   const { apply, select } = useStore.getState();
@@ -1091,8 +1047,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           actions={
             sel.kind === 'wall'
               ? [
-                  { id: 'm-wall-paint', icon: 'paint' as const, label: 'Colore di questa parete', run: () => setSheet('wallpaint'), tone: 'brand' as const },
-                  { id: 'm-wall-side', icon: 'side' as const, label: 'Passa all’altro lato della parete', run: () => set({ wallSide: useStore.getState().wallSide === -1 ? 1 : -1 }) },
+                  { id: 'm-wall-paint', icon: 'paint' as const, label: 'Colore della parete', run: () => setSheet('wallpaint'), tone: 'brand' as const },
                   { id: 'm-edit', icon: 'sliders' as const, label: 'Spessore e altezza', run: () => setSheet('edit') },
                   {
                     id: 'm-delete',
@@ -1155,7 +1110,6 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         <ItemRing
           actions={[
             { id: 'm-floor', icon: 'floor', label: 'Pavimento', run: () => setSheet('floor'), tone: 'brand' },
-            { id: 'm-paint', icon: 'paint', label: 'Pittura delle pareti', run: () => setSheet('paint') },
             { id: 'm-edit', icon: 'sliders', label: 'Nome e misure', run: () => setSheet('edit') },
             {
               id: 'm-delete',
@@ -1260,11 +1214,6 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           <FloorSheet roomId={room.id} />
         </Sheet>
       )}
-      {sheet === 'paint' && room && (
-        <Sheet title="Pittura" onClose={() => setSheet(null)} testId="m-sheet-paint">
-          <PaintSheet roomId={room.id} />
-        </Sheet>
-      )}
       {sheet === 'levels' && (
         <Sheet title="Piani" onClose={() => setSheet(null)} testId="m-sheet-levels">
           <LevelsSheet onDone={() => setSheet(null)} />
@@ -1276,7 +1225,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         </Sheet>
       )}
       {sheet === 'wallpaint' && sel?.kind === 'wall' && (
-        <Sheet title="Colore di questa parete" onClose={() => setSheet(null)} testId="m-sheet-wallpaint">
+        <Sheet title="Colore della parete" onClose={() => setSheet(null)} testId="m-sheet-wallpaint">
           <WallPaint wallId={sel.id} />
         </Sheet>
       )}

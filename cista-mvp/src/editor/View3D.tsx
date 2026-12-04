@@ -3,10 +3,11 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Fixture, Item, OpeningStyle, Project, WallFace, WallFinish } from '../model/types';
+import type { Fixture, Item, OpeningStyle, Project, WallFinish } from '../model/types';
 import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
-import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
+import { roomAt, roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
+import { faceLook, faceSpans, wallRooms } from '../model/wallfaces';
 import { labelPoint } from '../model/geometry';
 import { collisions, dragTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
@@ -389,24 +390,13 @@ function FixtureMesh({ f, low, snapped }: { f: Fixture; low: boolean; snapped?: 
 }
 
 /** colore della faccia di un muro: la pittura della stanza su cui si affaccia */
-function sideRooms(p: Project) {
-  const polys = p.rooms.map((r) => ({ r, poly: roomPolygon(p, r) })).filter((x) => x.poly.length > 2);
-  type Side = { color?: string; finish?: WallFinish } | undefined;
-  const res = new Map<string, [Side, Side]>();
+type Look = { color?: string; finish?: WallFinish } | undefined;
+/** per ogni muro, i tratti delle due facce con l'aspetto della stanza su cui danno */
+function faceLooks(p: Project) {
+  const res = new Map<string, [{ s0: number; s1: number; look: Look }[], { s0: number; s1: number; look: Look }[]]>();
   for (const w of p.walls) {
-    const g = wallGeom(p, w);
-    const probe = (side: 1 | -1): Side => {
-      for (const t of [0.5, 0.25, 0.75]) {
-        const pt = { x: g.a.x + g.dir.x * g.length * t + g.n.x * (g.half + 4) * side, y: g.a.y + g.dir.y * g.length * t + g.n.y * (g.half + 4) * side };
-        const hit = polys.find((x) => insidePoly(pt, x.poly));
-        if (hit) return { color: hit.r.wallColor, finish: hit.r.wallFinish };
-      }
-      return undefined;
-    };
-    // la parete colorata da sola vince sulla stanza
-    const own = (f?: WallFace): Side => (f && (f.color || f.finish) ? f : undefined);
-    const [l, r] = [probe(1), probe(-1)];
-    res.set(w.id, [own(w.faces?.l) ? { ...l, ...w.faces!.l } : l, own(w.faces?.r) ? { ...r, ...w.faces!.r } : r]);
+    const one = (side: 1 | -1) => faceSpans(p, w, side).map((t) => ({ s0: t.s0, s1: t.s1, look: faceLook(w, side, t.room) }));
+    res.set(w.id, [one(1), one(-1)]);
   }
   return res;
 }
@@ -506,7 +496,7 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
     return m;
   };
   const sel = useStore((s) => s.sel);
-  const sides = useMemo(() => sideRooms(p), [p.walls, p.rooms, p.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const looks = useMemo(() => faceLooks(p), [p.walls, p.rooms, p.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
   const skirtMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.35 }), []);
   // la sezione dei muri, vista dall'alto, è scura come il «poché» delle piante: le stanze si leggono a colpo d'occhio
   const capMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3b404b', roughness: 0.8 }), []);
@@ -516,19 +506,32 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
       {p.walls.map((w) => {
         const g = wallGeom(p, w);
         const ang = -Math.atan2(g.dir.y, g.dir.x);
-        // le facce +z / -z del box sono i due lati del muro (normale sinistra e destra): ognuna con la finitura della sua stanza
-        const [sPos, sNeg] = sides.get(w.id) ?? [];
-        const mPos = paint(sPos);
-        const mNeg = paint(sNeg);
+        // le facce +z / -z del box sono i due lati del muro: ogni tratto ha la finitura della stanza su cui dà,
+        // così il colore si ferma dove finisce la stanza anche se il muro continua
+        const [fPos, fNeg] = looks.get(w.id) ?? [[], []];
+        const lookAt = (fs: { s0: number; s1: number; look: Look }[], s: number) => fs.find((t) => s >= t.s0 && s <= t.s1)?.look;
+        const cuts = [...new Set([...fPos, ...fNeg].flatMap((t) => [t.s0, t.s1]))].sort((x, y) => x - y);
         const repOf = (f?: WallFinish): [number, number] => (f && f !== 'paint' ? [FINISH_REP[f].rep, FINISH_REP[f].repV] : [100, 100]);
-        // le due facce possono avere ripetizioni diverse: si usa quella della faccia con un rivestimento
-        const rep = sPos?.finish && sPos.finish !== 'paint' ? repOf(sPos.finish) : repOf(sNeg?.finish);
-        const box = (s0: number, s1: number, z0: number, z1: number, mat: THREE.Material, t = w.thickness, key = '') => {
+        const box = (s0: number, s1: number, z0: number, z1: number, mat: THREE.Material, t = w.thickness, key = ''): JSX.Element | null => {
+          if (mat === wallMat) {
+            const inner = cuts.filter((c) => c > s0 + 0.5 && c < s1 - 0.5);
+            if (inner.length) {
+              const xs = [s0, ...inner, s1];
+              return <>{xs.slice(1).map((e, i) => box1(xs[i], e, z0, z1, mat, t, `${key}-${i}`))}</>;
+            }
+          }
+          return box1(s0, s1, z0, z1, mat, t, key);
+        };
+        const box1 = (s0: number, s1: number, z0: number, z1: number, mat: THREE.Material, t: number, key: string) => {
           const zt = cut(z1);
           if (zt - z0 < 0.5 || s1 - s0 < 0.2) return null;
           const c = { x: g.a.x + g.dir.x * ((s0 + s1) / 2), y: g.a.y + g.dir.y * ((s0 + s1) / 2) };
           const top = z1 >= w.height - 0.01 ? capMat : wallMat;
-          const m = mat === wallMat ? [wallMat, wallMat, top, wallMat, mPos, mNeg] : mat;
+          const sPos = lookAt(fPos, (s0 + s1) / 2);
+          const sNeg = lookAt(fNeg, (s0 + s1) / 2);
+          // le due facce possono avere ripetizioni diverse: si usa quella della faccia con un rivestimento
+          const rep = sPos?.finish && sPos.finish !== 'paint' ? repOf(sPos.finish) : repOf(sNeg?.finish);
+          const m = mat === wallMat ? [wallMat, wallMat, top, wallMat, paint(sPos), paint(sNeg)] : mat;
           return (
             <mesh
               key={key}
@@ -546,8 +549,11 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
                       if (Math.abs(nz) < 0.5 || e.delta > 6) return;
                       e.stopPropagation();
                       const st = useStore.getState();
+                      const side = nz > 0 ? 1 : -1;
+                      // la stanza da cui la si guarda: quella appena davanti al punto toccato
+                      const pt = { x: e.point.x / M + g.n.x * side * 8, y: e.point.z / M + g.n.y * side * 8 };
                       st.select({ kind: 'wall', id: w.id });
-                      st.set({ wallSide: nz > 0 ? 1 : -1, panel: 'inspector' });
+                      st.set({ wallSide: side, wallRoom: roomAt(st.project, pt)?.id ?? null, panel: 'inspector' });
                     }
                   : undefined
               }
@@ -1054,6 +1060,7 @@ function SelAnchor() {
   const { camera, gl } = useThree();
   const sel = useStore((s) => s.sel);
   const wallSide = useStore((s) => s.wallSide);
+  const wallRoom = useStore((s) => s.wallRoom);
   const project = useStore((s) => s.project);
   const it = useMemo(() => {
     if (sel?.kind === 'item') return project.items.find((i) => i.id === sel.id);
@@ -1071,14 +1078,16 @@ function SelAnchor() {
       const w = project.walls.find((x) => x.id === (o ? o.wallId : sel.id));
       if (!w) return undefined;
       const g = wallGeom(project, w);
-      const s = o ? o.offset : g.length / 2;
+      // la parete vista da una stanza: a metà del suo tratto in quella stanza
+      const span = o ? undefined : wallRooms(project, w).find((x) => x.side === wallSide && (x.room?.id ?? null) === wallRoom);
+      const s = o ? o.offset : span ? (span.s0 + span.s1) / 2 : g.length / 2;
       const side = o ? 0 : (wallSide ?? 0) * (g.half + 2);
       const z0 = o ? o.sill : 0;
       const h = o ? o.height : Math.min(w.height, 200);
       return { x: g.a.x + g.dir.x * s + g.n.x * side, y: g.a.y + g.dir.y * s + g.n.y * side, z: z0, w: o ? o.width : 40, d: 0, h };
     }
     return undefined;
-  }, [sel, project, wallSide]);
+  }, [sel, project, wallSide, wallRoom]);
   useEffect(() => {
     if (!it) setAnchor(null);
   }, [it]);

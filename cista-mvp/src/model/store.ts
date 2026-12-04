@@ -50,6 +50,8 @@ type State = {
   wallThickness: number;
   /** lato del muro toccato (1 = verso la normale sinistra a→b): per colorare una sola parete */
   wallSide: 1 | -1 | null;
+  /** la stanza da cui si guarda la parete selezionata (per colorarne solo il tratto) */
+  wallRoom: string | null;
   /** id del progetto salvato in locale, per non sovrascrivere la demo */
   saved: boolean;
   /** ora dell'ultimo salvataggio automatico nel browser (null se non ancora salvato o se è la demo) */
@@ -64,7 +66,7 @@ type State = {
   redo: () => void;
   select: (s: Sel) => void;
   setTool: (t: Tool, placeType?: string | null) => void;
-  set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'daytime' | 'lift' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness' | 'wallSide'>>) => void;
+  set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'daytime' | 'lift' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness' | 'wallSide' | 'wallRoom'>>) => void;
 };
 
 const KEY = 'cista:project';
@@ -123,6 +125,7 @@ export const useStore = create<State>((set, get) => ({
   cam: 'orbit',
   lowWalls: false,
   wallSide: null,
+  wallRoom: null,
   daytime: 'day',
   lift: null,
   showZones: false,

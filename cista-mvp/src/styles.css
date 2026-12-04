@@ -857,6 +857,10 @@ img.m-elev { object-fit: cover; }
 .m-main .walkpad { bottom: calc(var(--selbar-h, 0px) + 22px); right: 14px; grid-template-columns: repeat(3, 46px); gap: 6px; transition: bottom .2s; }
 .m-main .walkpad button { height: 46px; border-radius: 14px; border-color: var(--line); box-shadow: var(--sh-1); font-size: 17px; }
 .wpaint { display: grid; gap: 10px; }
-.wpaint-side { justify-self: start; max-width: 100%; overflow-x: auto; }
-.wpaint-side button { white-space: nowrap; }
+.wpaint-rooms { display: flex; flex-wrap: wrap; gap: 6px; }
+.wpaint-rooms .chip[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.wpaint-scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.wpaint-scope button { white-space: normal; line-height: 1.15; padding-inline: 6px; font-size: 14px; }
+.wpaint-scope button:disabled { opacity: .4; }
+.wpaint .m-finish-t { margin-bottom: -4px; }
 .wpaint .note { margin: 0; }

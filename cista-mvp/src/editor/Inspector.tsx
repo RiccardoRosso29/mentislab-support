@@ -1,8 +1,8 @@
 import { carryGuests } from '../model/hosts';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
-import type { Fixture, FurnitureStyle, Item, Opening, Project, Room, Wall, WallFinish } from '../model/types';
-import { DEFAULT_WALL, DOOR_STYLES, FLOORS, WALL_FINISHES, WINDOW_STYLES } from '../model/finishes';
+import type { Fixture, FurnitureStyle, Item, Opening, Project, Room, Wall } from '../model/types';
+import { DOOR_STYLES, FLOORS, WINDOW_STYLES } from '../model/finishes';
 import WallPaint from './WallPaint';
 import { FURNITURE_STYLES, styleApplies } from '../model3d/styles';
 import { defOf, CATALOG_LABEL } from '../model/furniture';
@@ -361,20 +361,7 @@ export default function Inspector() {
               ))}
             </select>
           </label>
-          <label className="field full">
-            Pareti
-            <select value={r.wallFinish ?? 'paint'} onChange={(e) => up({ wallFinish: e.target.value === 'paint' ? undefined : (e.target.value as WallFinish) })} data-testid="room-wall-finish">
-              {WALL_FINISHES.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Colore delle pareti
-            <input type="color" value={r.wallColor ?? DEFAULT_WALL} onChange={(e) => up({ wallColor: e.target.value })} />
-          </label>
+          <p className="note full">Per il colore delle pareti tocca il muro che vuoi dipingere.</p>
         </div>
         {actions}
       </>

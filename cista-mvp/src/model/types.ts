@@ -155,6 +155,8 @@ export type Room = {
   wallColor?: string;
   /** rivestimento delle pareti (carta da parati, mattoni, piastrelle…): senza, solo pittura */
   wallFinish?: WallFinish;
+  /** pittura di una sola parete vista da questa stanza (chiave: id del muro): vale solo per il tratto che dà sulla stanza */
+  wallFaces?: Record<string, WallFace>;
   /** stanza disegnata: ciclo di nodi (il poligono interno si ricalcola quando i muri si spostano) */
   nodeIds?: string[];
   /** stanza importata o tracciata a mano: poligono interno fisso */

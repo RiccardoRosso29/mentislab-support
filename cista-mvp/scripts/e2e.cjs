@@ -234,12 +234,24 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-floor-marble]');
     await m.click('[data-testid=m-sheet-floor] .m-sheet-close, [data-testid=m-sheet-floor] header button').catch(() => null);
     await m.waitForTimeout(400);
-    await m.click('[data-testid=m-paint]');
-    await m.click('[data-testid=m-paint-6d8566]');
+    check('Telefono: toccando il pavimento non c’è la pittura delle pareti', !(await m.$('[data-testid=m-paint]')));
+    // pittura: si tocca il muro, poi «tutta la stanza»
+    await m.click('[data-testid=m-sheet-floor] header button').catch(() => null);
+    await m.waitForTimeout(300);
+    const wb = await m.locator('rect[data-k=wall]').first().boundingBox();
+    await m.touchscreen.tap(wb.x + wb.width / 2, wb.y + wb.height / 2);
+    await m.waitForSelector('[data-testid=m-wall-paint]', { timeout: 3000 }).catch(() => null);
+    check('Telefono: sulla parete non c’è più il pulsante del lato', !(await m.$('[data-testid=m-wall-side]')));
+    await m.click('[data-testid=m-wall-paint]');
+    await m.click('[data-testid=wall-paint-d98e6c]');
+    await m.waitForTimeout(400);
+    const one = (await proj()).rooms[0];
+    await m.click('[data-testid=wall-scope-room]');
+    await m.click('[data-testid=wall-paint-6d8566]');
     await m.waitForTimeout(700);
     const room = (await proj()).rooms[0];
-    check('Telefono: pavimento e pittura della stanza', room.floor === 'marble' && room.wallColor === '#6d8566', `${room.floor} ${room.wallColor}`);
-    await m.click('[data-testid=m-sheet-paint] header button').catch(() => null);
+    check('Telefono: colore solo su una parete, poi su tutta la stanza', !!one.wallFaces && !one.wallColor && room.floor === 'marble' && room.wallColor === '#6d8566' && !room.wallFaces, `${room.floor} ${room.wallColor}`);
+    await m.click('[data-testid=m-sheet-wallpaint] header button').catch(() => null);
     await m.waitForTimeout(300);
     // piani: se ne aggiunge uno sopra e si torna al piano terra
     await m.click('[data-testid=m-levels]');
