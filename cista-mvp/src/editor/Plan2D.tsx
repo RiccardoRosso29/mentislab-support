@@ -804,63 +804,99 @@ function OpeningShape({ o, p, selected }: { o: Opening; p: Project; selected: bo
   const s1 = o.offset + o.width / 2;
   const at = (s: number, off = 0) => add(add(g.a, mul(g.dir, s)), mul(g.n, off));
   const stroke = selected ? 'var(--accent)' : 'var(--ink)';
+  const line = (a: Vec, b: Vec, sw = 0.9, extra: Record<string, unknown> = {}) => (
+    <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={stroke} strokeWidth={sw} vectorEffect="non-scaling-stroke" pointerEvents="none" {...extra} />
+  );
+  // area da toccare più larga del muro sottile: col dito si prende anche un tramezzo da 8 cm
+  const reach = Math.max(g.half, 16);
   const hit = (
     <polygon
       data-k="opening"
       data-id={o.id}
-      points={[at(s0, -g.half), at(s1, -g.half), at(s1, g.half), at(s0, g.half)].map((q) => `${q.x},${q.y}`).join(' ')}
+      data-testid={`opening-${o.kind}`}
+      points={[at(s0, -reach), at(s1, -reach), at(s1, reach), at(s0, reach)].map((q) => `${q.x},${q.y}`).join(' ')}
       fill={selected ? 'var(--accent-soft)' : 'transparent'}
-      style={{ cursor: 'ew-resize' }}
+      style={{ cursor: 'pointer' }}
     />
   );
+  // anta a battente: cerniera in `hs`, chiusa verso `os`, aperta a 90° sul lato `side`
+  const leaf = (hs: number, os: number, len: number) => {
+    const face = g.half * o.side;
+    const hinge = at(hs, face);
+    const leafEnd = add(hinge, mul(g.n, o.side * len));
+    const other = at(os, face);
+    const cr = (leafEnd.x - hinge.x) * (other.y - hinge.y) - (leafEnd.y - hinge.y) * (other.x - hinge.x);
+    return (
+      <>
+        {line(hinge, leafEnd, 2.2)}
+        <path d={`M${leafEnd.x},${leafEnd.y} A${len},${len} 0 0 ${cr > 0 ? 1 : 0} ${other.x},${other.y}`} fill="none" stroke="var(--muted)" strokeWidth={0.8} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+      </>
+    );
+  };
   if (o.kind === 'window' || o.kind === 'window-fixed') {
+    const mech = o.kind === 'window-fixed' ? 'fixed' : (o.mech ?? 'swing');
     return (
       <g>
         {hit}
-        {[-g.half, -g.half / 3, g.half / 3, g.half].map((off, i) => {
-          const a = at(s0, off);
-          const b = at(s1, off);
-          return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={stroke} strokeWidth={0.9} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
-        })}
+        {[-g.half, -g.half / 3, g.half / 3, g.half].map((off, i) => (
+          <g key={i}>{line(at(s0, off), at(s1, off))}</g>
+        ))}
+        {mech === 'slide' && (
+          <>
+            {line(at(s0, -g.half / 6), at(o.offset + o.width * 0.1, -g.half / 6), 2)}
+            {line(at(o.offset - o.width * 0.1, g.half / 6), at(s1, g.half / 6), 2)}
+          </>
+        )}
+        {mech === 'swing' && o.sill <= 5 && (o.leaves === 2 ? <>{leaf(s0, o.offset, o.width / 2)}{leaf(s1, o.offset, o.width / 2)}</> : leaf(o.hinge === 'end' ? s1 : s0, o.hinge === 'end' ? s0 : s1, o.width))}
+        {mech === 'swing' && o.leaves === 2 && o.sill > 5 && line(at(o.offset, -g.half), at(o.offset, g.half), 1.4)}
+        {mech === 'tilt' && line(at(o.offset - o.width * 0.3, g.half * o.side), at(o.offset, (g.half + 12) * o.side), 0.9, { strokeDasharray: '3 3' })}
+        {mech === 'tilt' && line(at(o.offset, (g.half + 12) * o.side), at(o.offset + o.width * 0.3, g.half * o.side), 0.9, { strokeDasharray: '3 3' })}
       </g>
     );
   }
   if (o.kind === 'gap') {
-    const a = at(s0, 0);
-    const b = at(s1, 0);
     return (
       <g>
         {hit}
-        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={stroke} strokeWidth={0.8} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        {line(at(s0, 0), at(s1, 0), 0.8, { strokeDasharray: '5 4' })}
       </g>
     );
   }
   if (o.kind === 'sliding') {
-    const a1 = at(s0, -g.half / 3);
-    const b1 = at(o.offset + 4, -g.half / 3);
-    const a2 = at(o.offset - 4, g.half / 3);
-    const b2 = at(s1, g.half / 3);
+    // l'anta corre verso il lato della «cerniera»: a scomparsa dentro il muro, esterna davanti al muro
+    const dir = o.hinge === 'end' ? 1 : -1;
+    const open = o.width * 0.45;
+    if (o.pocket) {
+      const pocket0 = dir < 0 ? s0 - o.width : s1;
+      const pocket1 = dir < 0 ? s0 : s1 + o.width;
+      return (
+        <g>
+          {hit}
+          {line(at(pocket0, 0), at(pocket1, 0), 1, { strokeDasharray: '4 3' })}
+          {line(at(s0 + dir * open, 0), at(s1 + dir * open, 0), 2.4)}
+        </g>
+      );
+    }
+    const off = (g.half + 3) * o.side;
     return (
-      <g pointerEvents="none">
+      <g>
         {hit}
-        <line x1={a1.x} y1={a1.y} x2={b1.x} y2={b1.y} stroke={stroke} strokeWidth={2.2} vectorEffect="non-scaling-stroke" />
-        <line x1={a2.x} y1={a2.y} x2={b2.x} y2={b2.y} stroke={stroke} strokeWidth={2.2} vectorEffect="non-scaling-stroke" />
+        {line(at(s0 + dir * open, off), at(s1 + dir * open, off), 2.4)}
+        {line(at(s1 + dir * open - dir * 6, off), at(s1 + dir * open + dir * 6, off), 0.8)}
       </g>
     );
   }
-  // porta a battente: anta aperta a 90° e arco di apertura
-  const hs = o.hinge === 'end' ? s1 : s0;
-  const os = o.hinge === 'end' ? s0 : s1;
-  const face = g.half * o.side;
-  const hinge = at(hs, face);
-  const leafEnd = add(hinge, mul(g.n, o.side * o.width));
-  const other = at(os, face);
-  const cr = (leafEnd.x - hinge.x) * (other.y - hinge.y) - (leafEnd.y - hinge.y) * (other.x - hinge.x);
   return (
     <g>
       {hit}
-      <line x1={hinge.x} y1={hinge.y} x2={leafEnd.x} y2={leafEnd.y} stroke={stroke} strokeWidth={2.2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-      <path d={`M${leafEnd.x},${leafEnd.y} A${o.width},${o.width} 0 0 ${cr > 0 ? 1 : 0} ${other.x},${other.y}`} fill="none" stroke="var(--muted)" strokeWidth={0.8} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+      {o.leaves === 2 ? (
+        <>
+          {leaf(s0, o.offset, o.width / 2)}
+          {leaf(s1, o.offset, o.width / 2)}
+        </>
+      ) : (
+        leaf(o.hinge === 'end' ? s1 : s0, o.hinge === 'end' ? s0 : s1, o.width)
+      )}
     </g>
   );
 }

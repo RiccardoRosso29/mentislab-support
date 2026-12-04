@@ -13,7 +13,13 @@ export type FloorKind = FloorMaterial;
 export const FLOOR_REPEAT_M: Record<FloorKind, number> = {
   parquet: 1.6,
   'parquet-dark': 1.6,
+  'oak-light': 1.6,
+  'wood-tiles': 1.6,
   herringbone: 1.2,
+  slate: 1.2,
+  terrazzo: 1,
+  cementine: 0.8,
+  hexagon: 1,
   gres: 1.2,
   marble: 2.4,
   'tiles-warm': 1.2,
@@ -25,7 +31,13 @@ export const FLOOR_REPEAT_M: Record<FloorKind, number> = {
 export const FLOOR_ROUGH: Record<FloorKind, number> = {
   parquet: 0.55,
   'parquet-dark': 0.5,
+  'oak-light': 0.6,
+  'wood-tiles': 0.5,
   herringbone: 0.55,
+  slate: 0.6,
+  terrazzo: 0.25,
+  cementine: 0.45,
+  hexagon: 0.55,
   gres: 0.45,
   marble: 0.16,
   'tiles-warm': 0.8,
@@ -311,13 +323,163 @@ function carpet() {
   return { col, rough };
 }
 
+/** pavimento alla veneziana: base chiara con scaglie di marmo di colori diversi, levigato e lucido */
+function terrazzo() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(53);
+  g.fillStyle = '#e8e3d9';
+  g.fillRect(0, 0, PX, PX);
+  mottle(g, rnd, 60, 30, 120, '200,192,180', 0.2);
+  const cm = PX / 100;
+  const pal = ['#b9b2a6', '#8c867c', '#d6b49a', '#6f6a63', '#c9c4ba', '#a3765a', '#f4f1ea', '#7d8a86'];
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd() * PX;
+    const y = rnd() * PX;
+    const s = (0.25 + rnd() * rnd() * 1.6) * cm;
+    g.fillStyle = pal[Math.floor(rnd() * pal.length)];
+    const n = 4 + Math.floor(rnd() * 3);
+    const a0 = rnd() * 6;
+    for (const ox of [0, x < s * 2 ? PX : x > PX - s * 2 ? -PX : 0])
+      for (const oy of [0, y < s * 2 ? PX : y > PX - s * 2 ? -PX : 0]) {
+        g.beginPath();
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k / n) * Math.PI * 2;
+          const rr = s * (0.6 + rnd() * 0.5);
+          g.lineTo(x + ox + Math.cos(a) * rr, y + oy + Math.sin(a) * rr);
+        }
+        g.fill();
+      }
+  }
+  r.fillStyle = '#5a5a5a';
+  r.fillRect(0, 0, PX, PX);
+  mottle(r, rnd, 80, 30, 120, '255,255,255', 0.1);
+  return { col, rough };
+}
+
+/** cementine decorate 20 × 20: cerchi agli angoli che si uniscono in rosoni, rombo al centro */
+function cementine() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(61);
+  const n = 4; // 4 × 4 piastrelle in 80 cm
+  const t = PX / n;
+  r.fillStyle = '#808080';
+  r.fillRect(0, 0, PX, PX);
+  for (let iy = 0; iy < n; iy++)
+    for (let ix = 0; ix < n; ix++) {
+      const x = ix * t;
+      const y = iy * t;
+      g.save();
+      g.beginPath();
+      g.rect(x, y, t, t);
+      g.clip();
+      g.fillStyle = '#ece6da';
+      g.fillRect(x, y, t, t);
+      // quarti di cerchio agli angoli
+      g.fillStyle = '#3f5872';
+      for (const [cx, cy] of [[x, y], [x + t, y], [x, y + t], [x + t, y + t]]) {
+        g.beginPath();
+        g.arc(cx, cy, t * 0.34, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#ece6da';
+      for (const [cx, cy] of [[x, y], [x + t, y], [x, y + t], [x + t, y + t]]) {
+        g.beginPath();
+        g.arc(cx, cy, t * 0.2, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#c0704f';
+      for (const [cx, cy] of [[x, y], [x + t, y], [x, y + t], [x + t, y + t]]) {
+        g.beginPath();
+        g.arc(cx, cy, t * 0.09, 0, Math.PI * 2);
+        g.fill();
+      }
+      // rombo centrale con un fiore a quattro petali
+      const c = { x: x + t / 2, y: y + t / 2 };
+      g.fillStyle = '#7f9a8c';
+      g.beginPath();
+      g.moveTo(c.x, c.y - t * 0.22);
+      g.lineTo(c.x + t * 0.22, c.y);
+      g.lineTo(c.x, c.y + t * 0.22);
+      g.lineTo(c.x - t * 0.22, c.y);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#ece6da';
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        g.beginPath();
+        g.ellipse(c.x + Math.cos(a) * t * 0.07, c.y + Math.sin(a) * t * 0.07, t * 0.06, t * 0.03, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      mottle(g, rnd, 8, 20, 70, '120,100,80', 0.08, x, y, t, t);
+      g.restore();
+      // fuga sottile
+      g.fillStyle = 'rgba(150,140,125,.9)';
+      g.fillRect(x, y, t, 1.5);
+      g.fillRect(x, y, 1.5, t);
+      r.fillStyle = '#b0b0b0';
+      r.fillRect(x, y, t, 2);
+      r.fillRect(x, y, 2, t);
+    }
+  return { col, rough };
+}
+
+/** esagonette in cotto (lato ~10 cm), posate a nido d'ape */
+function hexagon() {
+  const { col, rough, g, r } = canvases();
+  const rnd = rng(71);
+  const cols = 7;
+  const rows = 8;
+  const w = PX / cols; // larghezza di un esagono (punte in alto)
+  const vs = PX / rows; // passo verticale
+  const R = vs / 1.5;
+  g.fillStyle = '#d9cbb8';
+  g.fillRect(0, 0, PX, PX);
+  r.fillStyle = '#d8d8d8';
+  r.fillRect(0, 0, PX, PX);
+  for (let iy = -1; iy <= rows; iy++)
+    for (let ix = -1; ix <= cols; ix++) {
+      const cx = ix * w + (((iy % 2) + 2) % 2 ? w / 2 : 0);
+      const cy = iy * vs;
+      const tr = rng(1 + (((ix % cols) + cols) % cols) * 31 + (((iy % rows) + rows) % rows) * 7);
+      const l = 46 + tr() * 12;
+      const path = new Path2D();
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 6 + (k * Math.PI) / 3;
+        path.lineTo(cx + Math.cos(a) * (R - 2) * 0.98, cy + Math.sin(a) * (R - 2) * 0.98);
+      }
+      path.closePath();
+      g.fillStyle = `hsl(${16 + tr() * 6} ${44 + tr() * 10}% ${l}%)`;
+      g.fill(path);
+      g.save();
+      g.clip(path);
+      mottle(g, tr, 5, 10, 40, '80,40,20', 0.12, cx - R, cy - R, R * 2, R * 2);
+      g.restore();
+      const v = 140 + Math.round(rnd() * 40);
+      r.fillStyle = `rgb(${v},${v},${v})`;
+      r.fill(path);
+    }
+  return { col, rough };
+}
+
 const cache = new Map<FloorKind, { map: THREE.Texture; roughnessMap: THREE.Texture }>();
 
 export function floorMaps(kind: FloorKind) {
   const hit = cache.get(kind);
   if (hit) return hit;
   const c =
-    kind === 'parquet'
+    kind === 'oak-light'
+      ? parquet({ h: 36, s: 22, l: 70 }, 23)
+      : kind === 'wood-tiles'
+      ? parquet({ h: 30, s: 12, l: 52 }, 29)
+      : kind === 'slate'
+      ? tiles({ tileCm: 40, spanCm: 120, hue: 210, sat: 6, light: 30, vary: 8, grout: '#2a2c2e', stone: true, seed: 12 })
+      : kind === 'terrazzo'
+      ? terrazzo()
+      : kind === 'cementine'
+      ? cementine()
+      : kind === 'hexagon'
+      ? hexagon()
+      : kind === 'parquet'
       ? parquet()
       : kind === 'parquet-dark'
         ? parquet({ h: 24, s: 34, l: 30 }, 17)

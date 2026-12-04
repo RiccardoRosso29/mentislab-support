@@ -33,6 +33,9 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   foglie: { label: 'Foglie', color: '#4d6b35', rough: 0.8, tex: 'noise' },
   terracotta: { label: 'Terracotta', color: '#b66a4c', rough: 0.85, tex: 'noise' },
   lana: { label: 'Lana', color: '#cbbfa9', rough: 1, tex: 'fabric' },
+  cuoio: { label: 'Cuoio', color: '#8a5133', rough: 0.5 },
+  ottone: { label: 'Ottone', color: '#c9a45c', rough: 0.3, metal: 1 },
+  'velluto-blu': { label: 'Velluto blu', color: '#2f4462', rough: 0.9, tex: 'fabric' },
 };
 
 /** ripetizione della texture in cm */

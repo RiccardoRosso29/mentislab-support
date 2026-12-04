@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Fixture, Item, Project } from '../model/types';
+import type { Fixture, Item, OpeningStyle, Project, WallFinish } from '../model/types';
 import { useStore } from '../model/store';
 import { defOf, type Part } from '../model/furniture';
 import { roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
@@ -12,7 +12,8 @@ import { collisions, dragTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
-import { DEFAULT_WALL } from '../model/finishes';
+import { DEFAULT_WALL, DOOR_STYLES, WINDOW_STYLES } from '../model/finishes';
+import { finishMaterial, FINISH_REP } from '../model3d/walls';
 import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
 import { genericModel } from '../model3d/generic';
 import { setAnchor } from '../model/anchor';
@@ -364,14 +365,15 @@ function FixtureMesh({ f, low, snapped }: { f: Fixture; low: boolean; snapped?: 
 /** colore della faccia di un muro: la pittura della stanza su cui si affaccia */
 function sideRooms(p: Project) {
   const polys = p.rooms.map((r) => ({ r, poly: roomPolygon(p, r) })).filter((x) => x.poly.length > 2);
-  const res = new Map<string, [string | undefined, string | undefined]>();
+  type Side = { color?: string; finish?: WallFinish } | undefined;
+  const res = new Map<string, [Side, Side]>();
   for (const w of p.walls) {
     const g = wallGeom(p, w);
-    const probe = (side: 1 | -1) => {
+    const probe = (side: 1 | -1): Side => {
       for (const t of [0.5, 0.25, 0.75]) {
         const pt = { x: g.a.x + g.dir.x * g.length * t + g.n.x * (g.half + 4) * side, y: g.a.y + g.dir.y * g.length * t + g.n.y * (g.half + 4) * side };
         const hit = polys.find((x) => insidePoly(pt, x.poly));
-        if (hit) return hit.r.wallColor;
+        if (hit) return { color: hit.r.wallColor, finish: hit.r.wallFinish };
       }
       return undefined;
     };
@@ -380,19 +382,102 @@ function sideRooms(p: Project) {
   return res;
 }
 
+/**
+ * Pezzo di muro con le UV delle due facce in centimetri lungo il muro e in altezza:
+ * così carta da parati, mattoni e piastrelle hanno la loro misura vera e continuano fra un pezzo e l'altro.
+ */
+const boxCache = new Map<string, THREE.BoxGeometry>();
+function wallBox(L: number, H: number, T: number, sC: number, zC: number, rep: [number, number]) {
+  const key = [L, H, T, sC, zC, rep[0], rep[1]].map((n) => Math.round(n * 10)).join('|');
+  let geo = boxCache.get(key);
+  if (geo) return geo;
+  geo = new THREE.BoxGeometry(L * M, H * M, T * M);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  // facce +z (vertici 16-19) e -z (20-23): i due lati del muro
+  for (let i = 16; i < 24; i++) {
+    const s = sC + pos.getX(i) / M;
+    const z = zC + pos.getY(i) / M;
+    uv.setXY(i, (i < 20 ? s : -s) / rep[0], z / rep[1]);
+  }
+  uv.needsUpdate = true;
+  boxCache.set(key, geo);
+  return geo;
+}
+
+const DOOR_COLOR = Object.fromEntries(DOOR_STYLES.map((d) => [d.id, d.color]));
+const WIN_COLOR = Object.fromEntries(WINDOW_STYLES.map((d) => [d.id, d.color]));
+const matCache = new Map<string, THREE.Material>();
+function flatMat(color: string, rough = 0.5, metal = 0) {
+  const k = `${color}|${rough}|${metal}`;
+  let m = matCache.get(k);
+  if (!m) matCache.set(k, (m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal })));
+  return m;
+}
+const glassMat = new THREE.MeshPhysicalMaterial({ color: '#eef5f8', transparent: true, opacity: 0.22, roughness: 0.02, metalness: 0, ior: 1.5, reflectivity: 0.5 });
+const frostMat = new THREE.MeshPhysicalMaterial({ color: '#f4f7f8', transparent: true, opacity: 0.72, roughness: 0.55 });
+const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const hitSelMat = new THREE.MeshBasicMaterial({ color: '#ff7a45', transparent: true, opacity: 0.22, depthWrite: false });
+
+/** anta di porta, in coordinate locali: x lungo l'anta (0 = cerniera), y in altezza, z spessore */
+function DoorLeaf({ len, h, style }: { len: number; h: number; style: OpeningStyle }) {
+  const col = DOOR_COLOR[style] ?? DOOR_COLOR.liscia;
+  const body = flatMat(col, style === 'noce' || style === 'legno' ? 0.6 : 0.45);
+  const handle = flatMat(style === 'nera' ? '#c9a45c' : '#bfc3c6', 0.25, 1);
+  const T = 4;
+  const parts: JSX.Element[] = [];
+  if (style === 'vetro' || style === 'nera') {
+    const fw = style === 'nera' ? 4 : 7;
+    const fm = style === 'nera' ? flatMat('#25272a', 0.4, 0.4) : flatMat('#ecebe6', 0.45);
+    parts.push(
+      <mesh key="t" position={[(len / 2) * M, (h - fw / 2) * M, 0]} material={fm} castShadow><boxGeometry args={[len * M, fw * M, T * M]} /></mesh>,
+      <mesh key="b" position={[(len / 2) * M, (fw / 2) * M, 0]} material={fm}><boxGeometry args={[len * M, fw * M, T * M]} /></mesh>,
+      <mesh key="l" position={[(fw / 2) * M, (h / 2) * M, 0]} material={fm} castShadow><boxGeometry args={[fw * M, h * M, T * M]} /></mesh>,
+      <mesh key="r" position={[(len - fw / 2) * M, (h / 2) * M, 0]} material={fm}><boxGeometry args={[fw * M, h * M, T * M]} /></mesh>,
+      <mesh key="g" position={[(len / 2) * M, (h / 2) * M, 0]} material={style === 'vetro' ? frostMat : glassMat}><boxGeometry args={[(len - fw * 2) * M, (h - fw * 2) * M, 0.8 * M]} /></mesh>,
+    );
+    if (style === 'nera') for (const k of [1, 2, 3]) parts.push(<mesh key={`bar${k}`} position={[(len / 2) * M, ((h * k) / 4) * M, 0]} material={fm}><boxGeometry args={[len * M, 2 * M, T * M]} /></mesh>);
+  } else {
+    parts.push(
+      <mesh key="leaf" position={[(len / 2) * M, (h / 2) * M, 0]} material={body} castShadow>
+        <boxGeometry args={[len * M, h * M, T * M]} />
+      </mesh>,
+    );
+    if (style === 'pantografata') {
+      // due specchiature in rilievo per faccia
+      const pm = flatMat('#e4e1d8', 0.5);
+      for (const z of [1, -1])
+        for (const [y0, y1] of [[h * 0.52, h - 14], [14, h * 0.45]])
+          parts.push(
+            <mesh key={`p${z}${y0}`} position={[(len / 2) * M, ((y0 + y1) / 2) * M, z * (T / 2 + 0.3) * M]} material={pm}>
+              <boxGeometry args={[(len - 22) * M, (y1 - y0) * M, 0.6 * M]} />
+            </mesh>,
+          );
+    }
+  }
+  // maniglia su entrambe le facce
+  for (const z of [1, -1])
+    parts.push(
+      <mesh key={`h${z}`} position={[(len - 7) * M, 105 * M, z * (T / 2 + 2) * M]} material={handle}>
+        <boxGeometry args={[12 * M, 1.6 * M, 1.6 * M]} />
+      </mesh>,
+    );
+  return <>{parts}</>;
+}
+
 function Walls({ p, low }: { p: Project; low: boolean }) {
   const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ color: DEFAULT_WALL, roughness: 0.9 }), []);
   const paintCache = useMemo(() => new Map<string, THREE.MeshStandardMaterial>(), []);
-  const paint = (hex?: string) => {
+  const paint = (side?: { color?: string; finish?: WallFinish }) => {
+    const hex = side?.color;
+    if (side?.finish && side.finish !== 'paint') return finishMaterial(side.finish, hex ?? DEFAULT_WALL, !hex || hex.toLowerCase() === DEFAULT_WALL);
     if (!hex || hex === DEFAULT_WALL) return wallMat;
     let m = paintCache.get(hex);
     if (!m) paintCache.set(hex, (m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.88 })));
     return m;
   };
+  const sel = useStore((s) => s.sel);
   const sides = useMemo(() => sideRooms(p), [p.walls, p.rooms, p.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const frameMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b3035', roughness: 0.5 }), []);
-  const glassMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#eef5f8', transparent: true, opacity: 0.22, roughness: 0.02, metalness: 0, ior: 1.5, reflectivity: 0.5 }), []);
-  const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.5 }), []);
   const skirtMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.35 }), []);
   // la sezione dei muri, vista dall'alto, è scura come il «poché» delle piante: le stanze si leggono a colpo d'occhio
   const capMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3b404b', roughness: 0.8 }), []);
@@ -402,10 +487,13 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
       {p.walls.map((w) => {
         const g = wallGeom(p, w);
         const ang = -Math.atan2(g.dir.y, g.dir.x);
-        // le facce +z / -z del box sono i due lati del muro (normale sinistra e destra): ognuna con la pittura della sua stanza
-        const [cPos, cNeg] = sides.get(w.id) ?? [];
-        const mPos = paint(cPos);
-        const mNeg = paint(cNeg);
+        // le facce +z / -z del box sono i due lati del muro (normale sinistra e destra): ognuna con la finitura della sua stanza
+        const [sPos, sNeg] = sides.get(w.id) ?? [];
+        const mPos = paint(sPos);
+        const mNeg = paint(sNeg);
+        const repOf = (f?: WallFinish): [number, number] => (f && f !== 'paint' ? [FINISH_REP[f].rep, FINISH_REP[f].repV] : [100, 100]);
+        // le due facce possono avere ripetizioni diverse: si usa quella della faccia con un rivestimento
+        const rep = sPos?.finish && sPos.finish !== 'paint' ? repOf(sPos.finish) : repOf(sNeg?.finish);
         const box = (s0: number, s1: number, z0: number, z1: number, mat: THREE.Material, t = w.thickness, key = '') => {
           const zt = cut(z1);
           if (zt - z0 < 0.5 || s1 - s0 < 0.2) return null;
@@ -413,7 +501,16 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
           const top = z1 >= w.height - 0.01 ? capMat : wallMat;
           const m = mat === wallMat ? [wallMat, wallMat, top, wallMat, mPos, mNeg] : mat;
           return (
-            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={m} castShadow receiveShadow>
+            <mesh key={key} position={[c.x * M, ((z0 + zt) / 2) * M, c.y * M]} rotation={[0, ang, 0]} material={m} geometry={wallBox(s1 - s0, zt - z0, t, (s0 + s1) / 2, (z0 + zt) / 2, rep)} castShadow receiveShadow />
+          );
+        };
+        // un pezzo qualsiasi (telai, ante) posato sul muro: s lungo il muro, off verso la normale
+        const piece = (key: string, s0: number, s1: number, z0: number, z1: number, t: number, mat: THREE.Material, off = 0) => {
+          const zt = cut(z1);
+          if (zt - z0 < 0.5 || s1 - s0 < 0.2) return null;
+          const cs = (s0 + s1) / 2;
+          return (
+            <mesh key={key} position={[(g.a.x + g.dir.x * cs + g.n.x * off) * M, ((z0 + zt) / 2) * M, (g.a.y + g.dir.y * cs + g.n.y * off) * M]} rotation={[0, ang, 0]} material={mat} castShadow>
               <boxGeometry args={[(s1 - s0) * M, (zt - z0) * M, t * M]} />
             </mesh>
           );
@@ -426,33 +523,91 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
             {openingsOf(p, w.id).map((o) => {
               const s0 = o.offset - o.width / 2;
               const s1 = o.offset + o.width / 2;
+              const isWin = o.kind === 'window' || o.kind === 'window-fixed';
               const top = o.kind === 'gap' ? o.height : o.sill + o.height;
-              const parts = [box(s0, s1, top, w.height, wallMat, w.thickness, 'lintel')];
-              if (o.kind === 'window' || o.kind === 'window-fixed') {
+              const parts: (JSX.Element | null)[] = [box(s0, s1, top, w.height, wallMat, w.thickness, 'lintel')];
+              if (isWin) {
+                const fm = flatMat(WIN_COLOR[o.style ?? 'antracite'] ?? WIN_COLOR.antracite, o.style === 'legno' ? 0.6 : 0.4, o.style === 'alluminio' ? 0.6 : 0);
+                const mech = o.kind === 'window-fixed' ? 'fixed' : (o.mech ?? 'swing');
+                const z0 = o.sill;
                 parts.push(box(s0, s1, 0, o.sill, wallMat, w.thickness, 'sill'));
-                parts.push(box(s0, s1, o.sill, o.sill + 5, frameMat, 6, 'fb'));
-                parts.push(box(s0, s1, top - 5, top, frameMat, 6, 'ft'));
-                parts.push(box(s0, s0 + 5, o.sill, top, frameMat, 6, 'fl'));
-                parts.push(box(s1 - 5, s1, o.sill, top, frameMat, 6, 'fr'));
-                parts.push(box(s0 + 5, s1 - 5, o.sill + 5, top - 5, glassMat, 1, 'g'));
-              } else if (o.kind === 'door' && !low) {
-                // anta aperta a 75° verso il lato di apertura
-                const hs = o.hinge === 'end' ? s1 : s0;
-                const sign = o.hinge === 'end' ? -1 : 1;
-                const hx = g.a.x + g.dir.x * hs + g.n.x * g.half * o.side;
-                const hy = g.a.y + g.dir.y * hs + g.n.y * g.half * o.side;
-                const a = (75 * Math.PI) / 180;
-                const dx = g.dir.x * sign * Math.cos(a) + g.n.x * o.side * Math.sin(a);
-                const dy = g.dir.y * sign * Math.cos(a) + g.n.y * o.side * Math.sin(a);
-                const len = o.width - 6;
-                parts.push(
-                  <mesh key="leaf" position={[(hx + (dx * len) / 2) * M, (o.height / 2) * M, (hy + (dy * len) / 2) * M]} rotation={[0, -Math.atan2(dy, dx), 0]} material={doorMat} castShadow>
-                    <boxGeometry args={[len * M, (o.height - 2) * M, 0.04]} />
-                  </mesh>,
-                );
-              } else if (o.kind === 'sliding') {
-                parts.push(box(s0, o.offset + 3, 0, o.height, doorMat, 4, 'sl1'));
+                // davanzale in pietra sporgente
+                if (o.sill > 5) parts.push(piece('ds', s0 - 3, s1 + 3, o.sill - 3, o.sill, w.thickness + 6, flatMat('#e6e2da', 0.5)));
+                parts.push(piece('fb', s0, s1, z0, z0 + 5, 6, fm), piece('ft', s0, s1, top - 5, top, 6, fm), piece('fl', s0, s0 + 5, z0, top, 6, fm), piece('fr', s1 - 5, s1, z0, top, 6, fm));
+                if (mech === 'slide') {
+                  // due ante sfalsate in profondità che si sovrappongono al centro
+                  const m = o.offset;
+                  parts.push(piece('a1', s0 + 5, m + 4, z0 + 5, top - 5, 2.5, glassMat, -1.6), piece('a1f', m, m + 4, z0 + 5, top - 5, 3, fm, -1.6));
+                  parts.push(piece('a2', m - 4, s1 - 5, z0 + 5, top - 5, 2.5, glassMat, 1.6), piece('a2f', m - 4, m, z0 + 5, top - 5, 3, fm, 1.6));
+                } else {
+                  parts.push(piece('g', s0 + 5, s1 - 5, z0 + 5, top - 5, 1, glassMat));
+                  if (o.leaves === 2 && mech === 'swing') parts.push(piece('mid', o.offset - 3, o.offset + 3, z0 + 5, top - 5, 6, fm));
+                  if (mech === 'tilt') parts.push(piece('tb', s0 + 5, s1 - 5, top - 9, top - 5, 6, fm));
+                  // traverso per le portafinestre
+                  if (o.sill <= 5 && o.height > 200) parts.push(piece('tr', s0 + 5, s1 - 5, z0 + 5, z0 + 20, 6, fm));
+                  if (mech !== 'fixed') {
+                    const hm = flatMat('#c9ccce', 0.25, 1);
+                    const hs = mech === 'tilt' ? [o.offset] : o.leaves === 2 ? [o.offset - 6] : [o.hinge === 'end' ? s0 + 9 : s1 - 9];
+                    for (const hx of hs) parts.push(mech === 'tilt' ? piece(`hd${hx}`, hx - 6, hx + 6, top - 12, top - 10, 2, hm, (w.thickness / 2 - 1) * o.side) : piece(`hd${hx}`, hx - 1, hx + 1, z0 + Math.min(o.height / 2, 110) - 6, z0 + Math.min(o.height / 2, 110) + 6, 2, hm, 4 * o.side));
+                  }
+                }
+              } else if (o.kind !== 'gap') {
+                const style = o.style ?? 'liscia';
+                // coprifilo attorno al vano, sulle due facce
+                const cf = flatMat(style === 'vetro' || style === 'nera' ? '#ecebe6' : (DOOR_COLOR[style] ?? '#f4f3ef'), 0.45);
+                parts.push(piece('cl', s0 - 7, s0, 0, top + 7, w.thickness + 3, cf), piece('cr', s1, s1 + 7, 0, top + 7, w.thickness + 3, cf), piece('ct', s0 - 7, s1 + 7, top, top + 7, w.thickness + 3, cf));
+                if (!low) {
+                  const h = o.height - 2;
+                  const leafAt = (hs: number, sign: 1 | -1, len: number, deg: number, key: string) => {
+                    const hx = g.a.x + g.dir.x * hs + g.n.x * g.half * o.side;
+                    const hy = g.a.y + g.dir.y * hs + g.n.y * g.half * o.side;
+                    const a = (deg * Math.PI) / 180;
+                    const dx = g.dir.x * sign * Math.cos(a) + g.n.x * o.side * Math.sin(a);
+                    const dy = g.dir.y * sign * Math.cos(a) + g.n.y * o.side * Math.sin(a);
+                    return (
+                      <group key={key} position={[hx * M, 0, hy * M]} rotation={[0, -Math.atan2(dy, dx), 0]}>
+                        <DoorLeaf len={len} h={h} style={style} />
+                      </group>
+                    );
+                  };
+                  if (o.kind === 'door') {
+                    if (o.leaves === 2) parts.push(leafAt(s0, 1, o.width / 2 - 3, 70, 'l1'), leafAt(s1, -1, o.width / 2 - 3, 70, 'l2'));
+                    else parts.push(o.hinge === 'end' ? leafAt(s1, -1, o.width - 6, 75, 'l') : leafAt(s0, 1, o.width - 6, 75, 'l'));
+                  } else {
+                    // scorrevole: aperta per metà, verso il lato scelto; esterna davanti al muro, a scomparsa dentro
+                    const dir = o.hinge === 'end' ? 1 : -1;
+                    const sh = o.width * 0.45 * dir;
+                    const ls = s0 + sh;
+                    const off = o.pocket ? 0 : (g.half + 3) * o.side;
+                    parts.push(
+                      <group key="sl" position={[(g.a.x + g.dir.x * ls + g.n.x * off) * M, 0, (g.a.y + g.dir.y * ls + g.n.y * off) * M]} rotation={[0, ang, 0]}>
+                        <DoorLeaf len={o.width} h={h} style={style} />
+                      </group>,
+                    );
+                    if (!o.pocket) parts.push(piece('rail', Math.min(s0, s0 + sh) - 4, Math.max(s1, s1 + sh) + 4, top + 1, top + 5, 3, flatMat('#9a9da0', 0.3, 0.8), (g.half + 3) * o.side));
+                  }
+                }
               }
+              // il vano intero si tocca per selezionare la porta o la finestra
+              const selected = sel?.kind === 'opening' && sel.id === o.id;
+              const hz = Math.max(4, cut(top));
+              const cs = (s0 + s1) / 2;
+              parts.push(
+                <mesh
+                  key="hit"
+                  userData={{ overlay: true }}
+                  position={[(g.a.x + g.dir.x * cs) * M, (hz / 2) * M, (g.a.y + g.dir.y * cs) * M]}
+                  rotation={[0, ang, 0]}
+                  material={selected ? hitSelMat : hitMat}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    useStore.getState().select({ kind: 'opening', id: o.id });
+                    useStore.getState().set({ panel: 'inspector' });
+                  }}
+                >
+                  <boxGeometry args={[o.width * M, hz * M, (w.thickness + 6) * M]} />
+                </mesh>,
+              );
               return <group key={o.id}>{parts}</group>;
             })}
           </group>

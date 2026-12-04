@@ -100,13 +100,15 @@ export function collectObstacles(p: Project, opts: { exclude?: string[] } = {}):
       }
       if (o.kind === 'door') {
         // quadrato che contiene l'arco di apertura dell'anta, sul lato verso cui si apre
-        const out0 = mul(g.n, o.side * (g.half + o.width / 2));
+        // a due ante: due quarti di cerchio larghi metà, quindi una fascia profonda metà
+        const depth = o.leaves === 2 ? o.width / 2 : o.width;
+        const out0 = mul(g.n, o.side * (g.half + depth / 2));
         const cc = add(c, out0);
         out.push({
           id: `${o.id}:swing`,
           kind: 'door-swing',
           ref: 'la porta quando si apre',
-          obb: { cx: cc.x, cy: cc.y, w: o.width, d: o.width, rot: r },
+          obb: { cx: cc.x, cy: cc.y, w: o.width, d: depth, rot: r },
           z0: 0,
           z1: 210,
           hard: true,

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore, type Tool } from '../model/store';
 import Plan2D from '../editor/Plan2D';
-import Inspector from '../editor/Inspector';
+import Inspector, { openingTitle } from '../editor/Inspector';
 import ProductPanel from '../editor/ProductPanel';
 import StartDialog from '../editor/StartDialog';
 import PlanImport from '../editor/PlanImport';
@@ -19,7 +19,8 @@ import UsageList, { issueSummary, useIssues } from '../editor/UsageList';
 import { autoHost, isOnTop } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
-import { DEFAULT_WALL, FLOORS, PAINTS } from '../model/finishes';
+import { DEFAULT_WALL, FLOORS, PAINTS, WALL_FINISHES } from '../model/finishes';
+import { finishPreview } from '../model3d/walls';
 import { bestRoom, roomShot } from '../model/shots';
 import { activeLevel, addLevel, levelsOf, removeLevel, switchLevel } from '../model/levels';
 import { floorMaps } from '../model3d/floors';
@@ -27,7 +28,7 @@ import { FurniturePic, GROUP_PIC } from '../brand/FurnitureIcons';
 import { useAnchor } from '../model/anchor';
 import { ProductShot } from '../brand/ProductShot';
 import { track } from '../model/analytics';
-import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types';
+import type { FloorMaterial, Item, Product, Project, Vec, WallFinish } from '../model/types';
 
 const View3D = lazy(() => import('../editor/View3D'));
 
@@ -132,7 +133,6 @@ function useBackLayer(open: boolean, close: () => void) {
   }, [open]);
 }
 
-const OPENING_NAME: Record<string, string> = { door: 'Porta', sliding: 'Porta scorrevole', gap: 'Varco', window: 'Finestra', 'window-fixed': 'Finestra fissa' };
 /** nome leggibile di ciò che è selezionato (stanza, muro, porta, ostacolo, quota) */
 function selName(p: Project, sel: NonNullable<ReturnType<typeof useStore.getState>['sel']>) {
   switch (sel.kind) {
@@ -143,7 +143,10 @@ function selName(p: Project, sel: NonNullable<ReturnType<typeof useStore.getStat
     case 'node':
       return 'Angolo del muro';
     case 'opening':
-      return OPENING_NAME[p.openings.find((o) => o.id === sel.id)?.kind ?? ''] ?? 'Apertura';
+      {
+        const o = p.openings.find((x) => x.id === sel.id);
+        return o ? openingTitle(o) : 'Apertura';
+      }
     case 'fixture':
       return p.fixtures.find((f) => f.id === sel.id)?.label ?? 'Ostacolo';
     case 'dim':
@@ -613,6 +616,17 @@ function FloorSheet({ roomId }: { roomId: string }) {
   );
 }
 
+/** anteprima del rivestimento col colore scelto */
+function FinishSwatch({ id, color }: { id: WallFinish; color: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (id === 'paint') return;
+    const t = setTimeout(() => setSrc(finishPreview(id, color, color.toLowerCase() === DEFAULT_WALL)), 30);
+    return () => clearTimeout(t);
+  }, [id, color]);
+  return <span className="m-swatch-img" style={{ background: id === 'paint' ? color : src ? `url(${src}) center / cover` : color }} />;
+}
+
 function PaintSheet({ roomId }: { roomId: string }) {
   const project = useStore((s) => s.project);
   const { apply } = useStore.getState();
@@ -621,6 +635,7 @@ function PaintSheet({ roomId }: { roomId: string }) {
   const cur = room.wallColor ?? DEFAULT_WALL;
   const setColor = (hex: string, all = false) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (all || r.id === roomId ? { ...r, wallColor: hex } : r)) }));
   const name = PAINTS.find((c) => c.hex.toLowerCase() === cur.toLowerCase())?.name ?? 'Colore personalizzato';
+  const setFinish = (f: WallFinish) => apply((p) => ({ ...p, rooms: p.rooms.map((r) => (r.id === roomId ? { ...r, wallFinish: f === 'paint' ? undefined : f } : r)) }));
   return (
     <>
       <div className="m-paint-hero" style={{ ['--wall' as string]: cur }}>
@@ -639,8 +654,18 @@ function PaintSheet({ roomId }: { roomId: string }) {
           <Icon name="plus" size={18} />
         </label>
       </div>
-      <button className="btn m-wide" onClick={() => setColor(cur, true)} data-testid="m-paint-all">
-        Dipingi così tutte le stanze
+      <p className="eyebrow m-finish-t">Rivestimento</p>
+      <div className="m-swatches m-finishes">
+        {WALL_FINISHES.map((f) => (
+          <button key={f.id} className="m-swatch" aria-pressed={(room.wallFinish ?? 'paint') === f.id} onClick={() => setFinish(f.id)} data-testid={`m-finish-${f.id}`}>
+            <FinishSwatch id={f.id} color={cur} />
+            <b>{f.label}</b>
+            <span>{f.hint}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn m-wide" onClick={() => apply((p) => ({ ...p, rooms: p.rooms.map((r) => ({ ...r, wallColor: cur, wallFinish: room.wallFinish })) }))} data-testid="m-paint-all">
+        Usa queste pareti in tutte le stanze
       </button>
     </>
   );
@@ -829,6 +854,21 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   const past = useStore((s) => s.past);
   const future = useStore((s) => s.future);
   const { set, undo, redo, apply, select, setTool } = useStore.getState();
+  // camminando, le frecce salgono sopra la barra di ciò che è selezionato (nome della stanza, azioni)
+  const mainRef = useRef<HTMLElement>(null);
+  const selbarRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = selbarRef.current;
+    const main = mainRef.current;
+    if (!main) return;
+    if (!el) {
+      main.style.removeProperty('--selbar-h');
+      return;
+    }
+    const ro = new ResizeObserver(() => main.style.setProperty('--selbar-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const [sheet, setSheet] = useState<SheetId>(null);
   const [planImport, setPlanImport] = useState(false);
   // «Casa» (pianta o 3D) oppure «Lista»: due schede dello stesso progetto, con la barra in basso sempre presente
@@ -856,6 +896,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const item = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
   const room = sel?.kind === 'room' ? project.rooms.find((r) => r.id === sel.id) : undefined;
+  const opening = sel?.kind === 'opening' ? project.openings.find((o) => o.id === sel.id) : undefined;
   const overlap = item ? collisions(project).has(item.id) : false;
   const issues = useIssues();
   const itemIssue = item ? issues.find((i) => i.itemId === item.id) : undefined;
@@ -914,7 +955,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           />
         </main>
       ) : (
-      <main className="m-main">
+      <main className="m-main" ref={mainRef}>
         {is3d ? (
           <Suspense fallback={<div className="three" />}>
             <View3D />
@@ -964,7 +1005,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           </div>
         )}
         {sel && tool === 'select' && (
-          <div className="m-selbar" data-testid="m-selbar">
+          <div className="m-selbar" data-testid="m-selbar" ref={selbarRef}>
             <div className="m-selname">
               <b>{item ? (prod?.title ?? item.label ?? defOf(item.type).label) : selName(project, sel)}</b>
               {prod && (
@@ -1000,8 +1041,13 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                     Duplica
                   </button>
                 )}
+                {sel.kind === 'opening' && opening && (opening.kind === 'door' || (opening.kind === 'window' && opening.mech !== 'slide')) && (
+                  <button onClick={() => apply((p) => ({ ...p, openings: p.openings.map((o) => (o.id === sel.id ? { ...o, side: o.side === 1 ? -1 : 1 } : o)) }))} data-testid="m-flip">
+                    Gira
+                  </button>
+                )}
                 <button onClick={() => setSheet('edit')} data-testid="m-edit">
-                  Misure
+                  {sel.kind === 'opening' ? 'Tipo e stile' : 'Misure'}
                 </button>
                 <button
                   className="danger"

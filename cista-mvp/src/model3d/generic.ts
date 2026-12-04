@@ -1,6 +1,7 @@
 import type { Item } from '../model/types';
 import type { CustomPart, MaterialKey, ModelSpec } from './spec';
 import type { Dims } from './build';
+import { applyStyle } from './styles';
 
 /**
  * Mobili generici (quelli senza un prodotto vero) costruiti con le stesse famiglie dei prodotti reali:
@@ -393,7 +394,7 @@ export function genericModel(it: Item): { spec: ModelSpec; dims: Dims; dy: numbe
     const seatW = it.w - cw - 18;
     const n = Math.max(1, Math.round(seatW / 65));
     return {
-      spec: {
+      spec: applyStyle({
         family: 'sofa',
         seatH: Math.min(45, it.h * 0.52),
         armW: 18,
@@ -408,11 +409,12 @@ export function genericModel(it: Item): { spec: ModelSpec; dims: Dims; dy: numbe
         chaise: { side, w: cw, d: cd - it.d },
         mats: { body: 'tessuto-grigio-chiaro', front: 'tessuto-grigio-chiaro', detail: 'noce' },
         source: src,
-      },
+      }, it.style, it.type),
       dims: { w: it.w, d: cd, h: it.h },
       dy: (cd - it.d) / 2,
     };
   }
-  const spec = genericSpec(it);
+  const raw = genericSpec(it);
+  const spec = raw && applyStyle(raw, it.style, it.type);
   return spec ? { spec, dims: { w: it.w, d: it.d, h: it.h }, dy: 0 } : null;
 }

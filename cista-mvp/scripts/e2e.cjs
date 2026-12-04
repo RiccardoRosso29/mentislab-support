@@ -343,6 +343,22 @@ const check = (name, ok, detail = '') => {
     check('Lista condivisa: si apre in sola lettura con budget e note', /aspetto i saldi/.test(await v.locator('body').innerText()) && (await v.locator('[data-testid=list-buy-bought]').count()) === 0);
     check('Lista condivisa: non finisce tra i progetti di chi la apre', (await v.evaluate(() => localStorage.getItem('cista:project'))) === null);
     await v.close();
+    // porta: si tocca nella pianta, si cambia tipo, finitura e verso
+    await n.goto(BASE + '#demo');
+    await n.waitForTimeout(1200);
+    const dBox = await (await n.$('[data-testid=opening-door]')).boundingBox();
+    await n.mouse.click(dBox.x + dBox.width / 2, dBox.y + dBox.height / 2);
+    await n.waitForTimeout(300);
+    await n.click('[data-testid=m-edit]');
+    await n.click('[data-testid=opening-v-pocket]');
+    await n.click('[data-testid=opening-s-noce]');
+    await n.click('[data-testid=opening-flip-hinge]');
+    const od = {
+      title: await n.textContent('[data-testid=opening-styler] >> xpath=../div/h3').catch(() => ''),
+      noce: await n.getAttribute('[data-testid=opening-s-noce]', 'aria-checked'),
+      pocket: await n.getAttribute('[data-testid=opening-v-pocket]', 'aria-checked'),
+    };
+    check('Telefono: porta toccata e trasformata in scomparsa, noce', /scomparsa/.test(od.title || '') && od.noce === 'true' && od.pocket === 'true', JSON.stringify(od));
     // stanza a L
     await n.goto(BASE + '#app');
     await n.evaluate(() => localStorage.clear());

@@ -1,7 +1,9 @@
 import { carryGuests } from '../model/hosts';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
-import type { Fixture, Item, Opening, Project, Room, Wall } from '../model/types';
+import type { Fixture, FurnitureStyle, Item, Opening, Project, Room, Wall, WallFinish } from '../model/types';
+import { DEFAULT_WALL, DOOR_STYLES, FLOORS, WALL_FINISHES, WINDOW_STYLES } from '../model/finishes';
+import { FURNITURE_STYLES, styleApplies } from '../model3d/styles';
 import { defOf, CATALOG_LABEL } from '../model/furniture';
 import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { roomArea, roomAt, wallGeom } from '../model/project';
@@ -165,6 +167,7 @@ export default function Inspector() {
             Trova {CATALOG_LABEL[def.catalog]?.toLowerCase() ?? 'prodotti'} che ci stanno
           </button>
         )}
+        {!it.productId && styleApplies(it.type) && <StylePicker value={it.style ?? 'moderno'} onPick={(st) => up({ style: st, color: undefined })} onAll={(st) => apply((p) => ({ ...p, items: p.items.map((i) => (!i.productId && styleApplies(i.type) ? { ...i, style: st, color: undefined } : i)) }))} />}
         <div className="fields">
           <Num label="Larghezza (cm)" value={it.w} onCommit={(n) => up({ w: n })} />
           <Num label="Profondità (cm)" value={it.d} onCommit={(n) => up({ d: n })} />
@@ -274,41 +277,14 @@ export default function Inspector() {
       <>
         <div>
           <p className="eyebrow">Apertura</p>
-          <h3>{isWin ? 'Finestra' : o.kind === 'gap' ? 'Varco' : o.kind === 'sliding' ? 'Porta scorrevole' : 'Porta'}</h3>
+          <h3>{openingTitle(o)}</h3>
         </div>
+        <OpeningStyler o={o} up={up} />
         <div className="fields">
-          <label className="field full">
-            Tipo
-            <select value={o.kind} onChange={(e) => up({ kind: e.target.value as Opening['kind'] })}>
-              <option value="door">Porta a battente</option>
-              <option value="sliding">Porta scorrevole</option>
-              <option value="gap">Varco</option>
-              <option value="window">Finestra apribile</option>
-              <option value="window-fixed">Finestra fissa</option>
-            </select>
-          </label>
           <Num label="Larghezza senza coprifilo" value={o.width} onCommit={(n) => up({ width: n })} />
           <Num label="Altezza" value={o.height} onCommit={(n) => up({ height: n })} />
           {isWin && <Num label="Davanzale da terra" value={o.sill} onCommit={(n) => up({ sill: n })} />}
           <Num label="Posizione sul muro" value={o.offset} onCommit={(n) => up({ offset: n })} />
-          {o.kind === 'door' && (
-            <>
-              <label className="field">
-                Cerniera
-                <select value={o.hinge} onChange={(e) => up({ hinge: e.target.value as Opening['hinge'] })}>
-                  <option value="start">a un lato</option>
-                  <option value="end">all’altro lato</option>
-                </select>
-              </label>
-              <label className="field">
-                Si apre
-                <select value={o.side} onChange={(e) => up({ side: Number(e.target.value) as 1 | -1 })}>
-                  <option value={1}>verso un lato</option>
-                  <option value={-1}>verso l’altro</option>
-                </select>
-              </label>
-            </>
-          )}
         </div>
         <label className="check">
           <input type="checkbox" checked={!!o.measured} onChange={(e) => up({ measured: e.target.checked })} /> Misurata in casa
@@ -374,13 +350,27 @@ export default function Inspector() {
           <Txt label="Nome" value={r.name} onCommit={(s) => up({ name: s })} />
           <label className="field full">
             Pavimento
-            <select value={r.floor} onChange={(e) => up({ floor: e.target.value as Room['floor'] })}>
-              <option value="parquet">Parquet / laminato</option>
-              <option value="gres">Gres grigio</option>
-              <option value="tiles-warm">Piastrelle calde</option>
-              <option value="tiles-light">Piastrelle chiare</option>
-              <option value="concrete">Cemento</option>
+            <select value={r.floor} onChange={(e) => up({ floor: e.target.value as Room['floor'] })} data-testid="room-floor">
+              {FLOORS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label} · {f.hint}
+                </option>
+              ))}
             </select>
+          </label>
+          <label className="field full">
+            Pareti
+            <select value={r.wallFinish ?? 'paint'} onChange={(e) => up({ wallFinish: e.target.value === 'paint' ? undefined : (e.target.value as WallFinish) })} data-testid="room-wall-finish">
+              {WALL_FINISHES.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Colore delle pareti
+            <input type="color" value={r.wallColor ?? DEFAULT_WALL} onChange={(e) => up({ wallColor: e.target.value })} />
           </label>
         </div>
         {actions}
@@ -409,4 +399,172 @@ export default function Inspector() {
     );
   }
   return null;
+}
+
+/** stile del mobile: stesso ingombro, altri materiali, gambe e maniglie */
+function StylePicker({ value, onPick, onAll }: { value: FurnitureStyle; onPick: (s: FurnitureStyle) => void; onAll: (s: FurnitureStyle) => void }) {
+  return (
+    <div className="stylepick" data-testid="item-style">
+      <p className="eyebrow">Stile</p>
+      <div className="stylepick-row" role="radiogroup" aria-label="Stile del mobile">
+        {FURNITURE_STYLES.map((st) => (
+          <button key={st.id} role="radio" aria-checked={value === st.id} onClick={() => onPick(st.id)} title={st.hint} data-testid={`style-${st.id}`}>
+            <span className="stylepick-dot" style={{ background: `linear-gradient(135deg, ${st.swatch[0]} 50%, ${st.swatch[1]} 50%)` }} />
+            {st.label}
+          </button>
+        ))}
+      </div>
+      <button className="btn small" onClick={() => onAll(value)} data-testid="style-all">
+        Usa lo stile «{FURNITURE_STYLES.find((x) => x.id === value)?.label}» per tutti i mobili
+      </button>
+    </div>
+  );
+}
+
+export function openingTitle(o: Opening) {
+  if (o.kind === 'gap') return 'Varco';
+  if (o.kind === 'window-fixed') return 'Finestra fissa';
+  if (o.kind === 'window') {
+    if (o.sill <= 5) return 'Portafinestra';
+    return o.mech === 'tilt' ? 'Finestra a vasistas' : o.mech === 'slide' ? 'Finestra scorrevole' : o.leaves === 2 ? 'Finestra a due ante' : 'Finestra a un’anta';
+  }
+  if (o.kind === 'sliding') return o.pocket ? 'Porta a scomparsa' : 'Porta scorrevole';
+  return o.leaves === 2 ? 'Porta a due ante' : 'Porta a battente';
+}
+
+type Variant = { id: string; label: string; patch: Partial<Opening>; is: (o: Opening) => boolean };
+const DOOR_VARIANTS: Variant[] = [
+  { id: 'swing', label: 'Battente', patch: { kind: 'door', leaves: 1 }, is: (o) => o.kind === 'door' && o.leaves !== 2 },
+  { id: 'double', label: 'Due ante', patch: { kind: 'door', leaves: 2 }, is: (o) => o.kind === 'door' && o.leaves === 2 },
+  { id: 'sliding', label: 'Scorrevole esterna', patch: { kind: 'sliding', pocket: false }, is: (o) => o.kind === 'sliding' && !o.pocket },
+  { id: 'pocket', label: 'A scomparsa', patch: { kind: 'sliding', pocket: true }, is: (o) => o.kind === 'sliding' && !!o.pocket },
+  { id: 'gap', label: 'Varco senza porta', patch: { kind: 'gap' }, is: (o) => o.kind === 'gap' },
+];
+const WINDOW_VARIANTS: Variant[] = [
+  { id: 'one', label: 'Un’anta', patch: { kind: 'window', leaves: 1, mech: 'swing' }, is: (o) => o.kind === 'window' && o.sill > 5 && (o.mech ?? 'swing') === 'swing' && o.leaves !== 2 },
+  { id: 'two', label: 'Due ante', patch: { kind: 'window', leaves: 2, mech: 'swing' }, is: (o) => o.kind === 'window' && o.sill > 5 && (o.mech ?? 'swing') === 'swing' && o.leaves === 2 },
+  { id: 'tilt', label: 'Vasistas', patch: { kind: 'window', leaves: 1, mech: 'tilt' }, is: (o) => o.kind === 'window' && o.mech === 'tilt' },
+  { id: 'slide', label: 'Scorrevole', patch: { kind: 'window', leaves: 2, mech: 'slide' }, is: (o) => o.kind === 'window' && o.mech === 'slide' },
+  { id: 'fixed', label: 'Fissa', patch: { kind: 'window-fixed' }, is: (o) => o.kind === 'window-fixed' },
+  { id: 'french', label: 'Portafinestra', patch: { kind: 'window', leaves: 2, mech: 'swing', sill: 0, height: 240 }, is: (o) => o.kind === 'window' && o.sill <= 5 && o.mech !== 'slide' },
+];
+
+/** tipo, finitura e verso di porte e finestre, con lo schizzo in pianta che cambia subito */
+export function OpeningStyler({ o, up }: { o: Opening; up: (patch: Partial<Opening>) => void }) {
+  const isWin = o.kind === 'window' || o.kind === 'window-fixed';
+  const variants = isWin ? WINDOW_VARIANTS : DOOR_VARIANTS;
+  const styles = isWin ? WINDOW_STYLES : DOOR_STYLES;
+  const style = o.style ?? styles[0].id;
+  const turns = o.kind === 'door' || o.kind === 'sliding' || (o.kind === 'window' && o.mech !== 'slide');
+  return (
+    <div className="ostyle" data-testid="opening-styler">
+      <div className="seg ostyle-what" role="radiogroup" aria-label="Porta o finestra">
+        <button role="radio" aria-pressed={!isWin} aria-checked={!isWin} onClick={() => isWin && up({ kind: 'door', sill: 0, height: 210, leaves: 1, style: undefined })} data-testid="opening-is-door">
+          Porta
+        </button>
+        <button role="radio" aria-pressed={isWin} aria-checked={isWin} onClick={() => !isWin && up({ kind: 'window', sill: 90, height: 140, leaves: 1, mech: 'swing', style: undefined })} data-testid="opening-is-window">
+          Finestra
+        </button>
+      </div>
+      <div className="ostyle-grid" role="radiogroup" aria-label="Tipo">
+        {variants.map((v) => (
+          <button key={v.id} role="radio" aria-checked={v.is(o)} onClick={() => up(!isWin && v.id !== 'gap' && o.kind === 'gap' ? { ...v.patch, height: 210 } : v.patch.kind === 'window' && o.sill <= 5 && v.id !== 'french' ? { ...v.patch, sill: 90, height: 140 } : v.patch)} data-testid={`opening-v-${v.id}`}>
+            <OpeningGlyph o={{ ...o, ...v.patch }} />
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {o.kind !== 'gap' && (
+        <>
+          <p className="eyebrow">Finitura</p>
+          <div className="stylepick-row" role="radiogroup" aria-label="Finitura">
+            {styles.map((st) => (
+              <button key={st.id} role="radio" aria-checked={style === st.id} onClick={() => up({ style: st.id })} data-testid={`opening-s-${st.id}`}>
+                <span className="stylepick-dot" style={{ background: st.color }} />
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {turns && (
+        <div className="row ostyle-flip">
+          <button className="btn small" onClick={() => up({ hinge: o.hinge === 'end' ? 'start' : 'end' })} data-testid="opening-flip-hinge">
+            ⇆ {o.kind === 'sliding' ? 'Scorre dall’altra parte' : 'Cerniere dall’altra parte'}
+          </button>
+          {o.kind !== 'sliding' && (
+            <button className="btn small" onClick={() => up({ side: o.side === 1 ? -1 : 1 })} data-testid="opening-flip-side">
+              ⇅ Si apre dall’altro lato
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** schizzo in pianta dell'apertura (muro orizzontale, 0..60 × -30..30) */
+function OpeningGlyph({ o }: { o: Opening }) {
+  const W = 40;
+  const x0 = 10;
+  const x1 = x0 + W;
+  // lo schizzo del tipo è sempre «aperto verso l'alto»: il verso vero si cambia coi bottoni sotto
+  const s = -1;
+  const wall = (
+    <>
+      <rect x={0} y={-4} width={x0} height={8} fill="currentColor" opacity={0.55} />
+      <rect x={x1} y={-4} width={60 - x1} height={8} fill="currentColor" opacity={0.55} />
+    </>
+  );
+  let body: JSX.Element;
+  const isWin = o.kind === 'window' || o.kind === 'window-fixed';
+  if (o.kind === 'gap') body = <line x1={x0} y1={0} x2={x1} y2={0} stroke="currentColor" strokeDasharray="3 3" />;
+  else if (isWin) {
+    const ln = [-3, -1, 1, 3].map((y) => <line key={y} x1={x0} y1={y} x2={x1} y2={y} stroke="currentColor" strokeWidth={0.6} />);
+    const leaves =
+      o.kind === 'window-fixed' || o.mech === 'tilt'
+        ? null
+        : o.mech === 'slide'
+          ? (
+              <>
+                <line x1={x0} y1={-1.5} x2={x0 + W * 0.6} y2={-1.5} stroke="currentColor" strokeWidth={2} />
+                <line x1={x1 - W * 0.6} y1={1.5} x2={x1} y2={1.5} stroke="currentColor" strokeWidth={2} />
+              </>
+            )
+          : o.leaves === 2
+            ? (
+                <path d={`M${x0},0 l0,${s * 20} A20,20 0 0 ${s > 0 ? 0 : 1} ${x0 + 20},0 M${x1},0 l0,${s * 20} A20,20 0 0 ${s > 0 ? 1 : 0} ${x1 - 20},0`} fill="none" stroke="currentColor" strokeWidth={1} />
+              )
+            : <path d={`M${o.hinge === 'end' ? x1 : x0},0 l0,${s * W} A${W},${W} 0 0 ${(o.hinge === 'end') === s > 0 ? 1 : 0} ${o.hinge === 'end' ? x0 : x1},0`} fill="none" stroke="currentColor" strokeWidth={1} />;
+    const tilt = o.mech === 'tilt' ? <path d={`M${x0 + 4},${s * 3} L${(x0 + x1) / 2},${s * 12} L${x1 - 4},${s * 3}`} fill="none" stroke="currentColor" strokeDasharray="2 2" /> : null;
+    body = (
+      <>
+        {ln}
+        {leaves}
+        {tilt}
+      </>
+    );
+  } else if (o.kind === 'sliding') {
+    const left = o.hinge !== 'end';
+    body = o.pocket ? (
+      <>
+        <line x1={left ? 0 : x1} y1={0} x2={left ? x0 : 60} y2={0} stroke="currentColor" strokeDasharray="2 2" strokeWidth={2} />
+        <line x1={left ? x0 - 18 : x1 + 18} y1={0} x2={left ? x0 + 12 : x1 - 12} y2={0} stroke="var(--brand-strong)" strokeWidth={2.4} />
+      </>
+    ) : (
+      <line x1={left ? x0 - 16 : x0 + 16} y1={s * 7} x2={left ? x1 - 16 : x1 + 16} y2={s * 7} stroke="var(--brand-strong)" strokeWidth={2.4} />
+    );
+  } else if (o.leaves === 2) {
+    body = <path d={`M${x0},0 l0,${s * 20} A20,20 0 0 ${s > 0 ? 0 : 1} ${x0 + 20},0 M${x1},0 l0,${s * 20} A20,20 0 0 ${s > 0 ? 1 : 0} ${x1 - 20},0`} fill="none" stroke="var(--brand-strong)" strokeWidth={1.4} />;
+  } else {
+    const h = o.hinge === 'end' ? x1 : x0;
+    const e = o.hinge === 'end' ? x0 : x1;
+    body = <path d={`M${h},0 l0,${s * W} A${W},${W} 0 0 ${(o.hinge === 'end') === s > 0 ? 1 : 0} ${e},0`} fill="none" stroke="var(--brand-strong)" strokeWidth={1.4} />;
+  }
+  return (
+    <svg className="ostyle-glyph" viewBox="-2 -43 64 50" aria-hidden="true">
+      {wall}
+      {body}
+    </svg>
+  );
 }

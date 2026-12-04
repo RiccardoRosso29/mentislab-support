@@ -31,7 +31,17 @@ export type Opening = {
   /** verso di apertura: +1 verso la normale sinistra del muro (a→b), -1 verso la destra */
   side: 1 | -1;
   measured?: boolean;
+  /** ante: porta a due battenti, finestra a due ante */
+  leaves?: 1 | 2;
+  /** porta scorrevole che rientra nel muro (a scomparsa) invece di correre davanti */
+  pocket?: boolean;
+  /** come si apre la finestra: ad anta, a vasistas o scorrevole */
+  mech?: 'swing' | 'tilt' | 'slide';
+  /** finitura: per le porte liscia, pantografata, legno, noce, vetro, nera; per le finestre il colore del telaio */
+  style?: OpeningStyle;
 };
+
+export type OpeningStyle = 'liscia' | 'pantografata' | 'legno' | 'noce' | 'vetro' | 'nera' | 'grigia' | 'bianco' | 'antracite' | 'alluminio';
 
 export type FixtureKind =
   | 'pillar'
@@ -107,9 +117,31 @@ export type Item = {
   fixed?: boolean;
   /** passaggio minimo e comodo davanti, se diverso da quello del tipo */
   passage?: { min: number; comfort: number };
+  /** stile del mobile generico (materiali, gambe, maniglie); senza, moderno */
+  style?: FurnitureStyle;
 };
 
-export type FloorMaterial = 'parquet' | 'parquet-dark' | 'herringbone' | 'gres' | 'marble' | 'tiles-warm' | 'tiles-light' | 'concrete' | 'carpet';
+export type FurnitureStyle = 'moderno' | 'scandinavo' | 'classico' | 'industriale' | 'naturale' | 'scuro';
+
+export type FloorMaterial =
+  | 'parquet'
+  | 'parquet-dark'
+  | 'oak-light'
+  | 'herringbone'
+  | 'wood-tiles'
+  | 'gres'
+  | 'slate'
+  | 'marble'
+  | 'terrazzo'
+  | 'cementine'
+  | 'hexagon'
+  | 'tiles-warm'
+  | 'tiles-light'
+  | 'concrete'
+  | 'carpet';
+
+/** rivestimento delle pareti oltre alla pittura */
+export type WallFinish = 'paint' | 'wallpaper-stripes' | 'wallpaper-leaves' | 'brick' | 'subway' | 'boiserie' | 'concrete' | 'stone' | 'wood-slats';
 
 export type Room = {
   id: string;
@@ -117,6 +149,8 @@ export type Room = {
   floor: FloorMaterial;
   /** pittura delle pareti viste da dentro la stanza (colore esadecimale); senza, bianco caldo */
   wallColor?: string;
+  /** rivestimento delle pareti (carta da parati, mattoni, piastrelle…): senza, solo pittura */
+  wallFinish?: WallFinish;
   /** stanza disegnata: ciclo di nodi (il poligono interno si ricalcola quando i muri si spostano) */
   nodeIds?: string[];
   /** stanza importata o tracciata a mano: poligono interno fisso */
