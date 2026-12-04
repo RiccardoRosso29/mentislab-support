@@ -60,16 +60,20 @@ const check = (name, ok, detail = '') => {
     check('La lista riepiloga tutti i mobili del modello, stanza per stanza', nAll > 10 && (await page.locator('[data-testid="list-room"]').count()) > 2, `${nAll} righe`);
     // segna un mobile come già acquistato e uno come già in casa
     const li = page.locator('[data-testid="list-item"]');
-    await li.nth(1).locator('[data-testid="list-buy-bought"]').click();
-    await li.nth(2).locator('[data-testid="list-buy-have"]').click();
-    const nb = await page.locator('[data-testid="list-n-bought"]').innerText();
-    const nh = await page.locator('[data-testid="list-n-have"]').innerText();
+    const nb0 = Number(await page.locator('[data-testid="list-n-bought"]').innerText());
+    const nh0 = Number(await page.locator('[data-testid="list-n-have"]').innerText());
+    const rowA = li.filter({ hasText: 'KIVIK' });
+    const rowB = li.filter({ hasText: 'VIHALS' });
+    await rowA.locator('[data-testid="list-buy-bought"]').click();
+    await rowB.locator('[data-testid="list-buy-have"]').click();
+    const nb = Number(await page.locator('[data-testid="list-n-bought"]').innerText());
+    const nh = Number(await page.locator('[data-testid="list-n-have"]').innerText());
     await page.click('[data-testid="list-filter-bought"]');
     const shownBought = await li.count();
     await page.click('[data-testid="list-filter-all"]');
-    await li.nth(1).locator('[data-testid="list-buy-todo"]').click();
-    await li.nth(2).locator('[data-testid="list-buy-todo"]').click();
-    check('Nella lista si segna cosa è acquistato e cosa è già in casa', nb === '1' && nh === '1' && shownBought === 1, `acquistati ${nb}, in casa ${nh}, filtro ${shownBought}`);
+    await rowA.locator('[data-testid="list-buy-todo"]').click();
+    await rowB.locator('[data-testid="list-buy-todo"]').click();
+    check('Nella lista si segna cosa è acquistato e cosa è già in casa', nb === nb0 + 1 && nh === nh0 + 1 && shownBought === nb, `acquistati ${nb}, in casa ${nh}, filtro ${shownBought}`);
 
     // 5. uscita verso il negozio tracciata
     const [popup] = await Promise.all([ctx.waitForEvent('page'), page.locator('[data-testid="list-row"] a').first().click()]);
@@ -362,17 +366,20 @@ const check = (name, ok, detail = '') => {
     check('Telefono: toccando l’avviso si seleziona il mobile e la barra spiega quanto manca', /Mancano \d+ cm/.test(await n.locator('[data-testid=m-item-issue]').innerText()));
     await n.click('[data-testid=m-tab-list]');
     const euros = (t) => Number(t.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
-    const spent0 = euros(await n.locator('[data-testid=list-total]').innerText());
     await n.fill('[data-testid=list-budget-total]', '5000');
     await n.press('[data-testid=list-budget-total]', 'Enter');
-    await n.locator('[data-testid=list-item]').filter({ hasNot: n.locator('.l-prod') }).first().locator('[data-testid=list-edit]').click();
+    const left0 = euros(await n.locator('[data-testid=list-budget-left]').innerText());
+    // il televisore è «già in casa»: lo rimetto tra quelli da comprare e gli scrivo un prezzo
+    const tvRow = n.locator('[data-testid=list-item]').filter({ hasText: 'Televisore' });
+    await tvRow.locator('[data-testid=list-buy-todo]').click();
+    await tvRow.locator('[data-testid=list-edit]').click();
     await n.fill('[data-testid=list-price]', '500');
     await n.press('[data-testid=list-price]', 'Enter');
     await n.fill('[data-testid=list-note]', 'aspetto i saldi');
     await n.press('[data-testid=list-note]', 'Enter');
     await n.waitForTimeout(200);
     const left = await n.locator('[data-testid=list-budget-left]').innerText();
-    check('Lista: budget e prezzo scritto a mano → quanto resta', Math.abs(euros(left) - (5000 - spent0 - 500)) < 1, `${left} (da spendere prima ${spent0})`);
+    check('Lista: budget e prezzo scritto a mano → quanto resta', Math.abs(euros(left) - (left0 - 500)) < 1, `${left} (prima ${left0})`);
     check('Lista: il mobile con prezzo scritto a mano è tra quelli da comprare', (await n.locator('[data-testid=list-row-own]').count()) === 1);
     await n.evaluate(() => {
       delete Navigator.prototype.share;
