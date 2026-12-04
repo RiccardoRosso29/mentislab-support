@@ -28,16 +28,34 @@ function chair(it: Item): CustomPart[] {
   ];
 }
 
+/** direzione (tiltDir) verso cui si inclina la cima di una gamba al vertice (sx, sy) perché punti al centro */
+const inward = (sx: number, sy: number) => (Math.atan2(-sx, sy) * 180) / Math.PI;
+
 function stool(it: Item): CustomPart[] {
   const { w, d, h } = it;
-  const leg = 2.6;
-  const lx = w / 2 - leg / 2;
-  const ly = d / 2 - leg / 2;
-  return [
-    ...[-1, 1].flatMap((sx) => [-1, 1].map<CustomPart>((sy) => ({ name: 'gamba', shape: 'taper', r: 0.7, x: sx * lx * 0.92, y: sy * ly * 0.92, z: 0, w: leg, d: leg, h: h - 3, role: 'detail' }))),
-    { name: 'poggiapiedi', shape: 'rbox', r: 0.5, x: 0, y: ly * 0.9, z: h * 0.3, w: w * 0.8, d: 2, h: 2, role: 'detail' },
-    { name: 'seduta', shape: 'cyl', x: 0, y: 0, z: h - 3.5, w: Math.min(w, d), d: Math.min(w, d), h: 3.5, role: 'body' },
+  const R = Math.min(w, d) / 2;
+  const seatT = 4.5;
+  const legH = h - seatT - 1.5;
+  const splay = 6;
+  const t = Math.tan((splay * Math.PI) / 180);
+  // piedi larghi a terra, cima delle gambe sotto la seduta
+  const foot = R * 0.92 - 1.6;
+  const legAt = (z: number) => foot - (z * t) / Math.SQRT2;
+  const ringZ = h * 0.3;
+  const rail = legAt(ringZ);
+  const parts: CustomPart[] = [
+    // seduta tornita: bordo arrotondato sopra, sotto più stretta (come quelle in legno curvato)
+    { name: 'seduta', shape: 'lathe', prof: [0.8, 0.93, 0.99, 1, 0.985, 0.94], x: 0, y: 0, z: h - seatT, w, d, h: seatT, role: 'body' },
+    // anello sotto la seduta che tiene le gambe
+    { name: 'anello', shape: 'cyl', x: 0, y: 0, z: h - seatT - 2.5, w: 2 * (legAt(legH) + 1.6), d: 2 * (legAt(legH) + 1.6), h: 2.5, role: 'detail' },
+    ...[-1, 1].flatMap((sx) =>
+      [-1, 1].map<CustomPart>((sy) => ({ name: 'gamba', shape: 'taper', r: 0.75, x: (sx * foot) / Math.SQRT2, y: (sy * foot) / Math.SQRT2, z: 0, w: 2.6, d: 2.6, h: legH, role: 'detail', tilt: splay, tiltDir: inward(sx, sy) })),
+    ),
+    // poggiapiedi: quattro traverse tonde all'altezza dei piedi
+    ...[-1, 1].map<CustomPart>((s2) => ({ name: 'poggiapiedi', shape: 'cyl', axis: 'x', x: 0, y: (s2 * rail) / Math.SQRT2, z: ringZ, w: (2 * rail) / Math.SQRT2, d: 1.8, h: 1.8, role: 'detail' })),
+    ...[-1, 1].map<CustomPart>((s2) => ({ name: 'traversa', shape: 'cyl', axis: 'y', x: (s2 * rail) / Math.SQRT2, y: 0, z: ringZ - 4, w: 1.6, d: (2 * rail) / Math.SQRT2, h: 1.6, role: 'detail' })),
   ];
+  return parts;
 }
 
 function officeChair(it: Item): CustomPart[] {

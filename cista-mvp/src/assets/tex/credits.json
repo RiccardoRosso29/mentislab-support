@@ -167,5 +167,270 @@
    "Dimitrios Savva"
   ],
   "name": "Gravel Floor 02"
+ },
+ "wool_boucle": {
+  "cm": 31.5,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Wool Boucle"
+ },
+ "ribbed_corduroy": {
+  "cm": 26.6,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Ribbed Corduroy"
+ },
+ "curly_teddy_natural": {
+  "cm": 33.6,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Curly Teddy Natural"
+ },
+ "cotton_jersey": {
+  "cm": 26.4,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Cotton Jersey"
+ },
+ "quatrefoil_jacquard_fabric": {
+  "cm": 28.0,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Quatrefoil Jacquard Fabric"
+ },
+ "terry_cloth": {
+  "cm": 36.7,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Terry Cloth"
+ },
+ "hessian_230": {
+  "cm": 26.9,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Hessian 230"
+ },
+ "scuba_suede": {
+  "cm": 28.5,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Scuba Suede"
+ },
+ "fabric_leather_01": {
+  "cm": 40.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Fabric Leather 01"
+ },
+ "fabric_leather_02": {
+  "cm": 50.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Fabric Leather 02"
+ },
+ "knitted_fleece": {
+  "cm": 26.6,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Knitted Fleece"
+ },
+ "denim_fabric_03": {
+  "cm": 27.1,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Denim Fabric 03"
+ },
+ "crepe_satin": {
+  "cm": 26.3,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Crepe Satin"
+ },
+ "ash_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Ash Veneer"
+ },
+ "cherry_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Cherry Veneer"
+ },
+ "black_oak_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Black Oak Veneer"
+ },
+ "grey_oak_veneer_01": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Grey Oak Veneer 01"
+ },
+ "american_walnut_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "American Walnut Veneer"
+ },
+ "bamboo_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Bamboo Veneer"
+ },
+ "rectangular_parquet": {
+  "cm": 225.0,
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "name": "Rectangular Parquet"
+ },
+ "dark_wooden_planks": {
+  "cm": 200.0,
+  "authors": [
+   "Amal Kumar"
+  ],
+  "name": "Dark Wooden Planks"
+ },
+ "wood_floor_deck": {
+  "cm": 180.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Wood Floor Deck"
+ },
+ "terrazzo_tiles": {
+  "cm": 200.0,
+  "authors": [
+   "Amal Kumar"
+  ],
+  "name": "Terrazzo Tiles"
+ },
+ "slate_floor": {
+  "cm": 229.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Slate Floor"
+ },
+ "granite_tile": {
+  "cm": 230.0,
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "name": "Granite Tile"
+ },
+ "square_tiles": {
+  "cm": 240.0,
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "name": "Square Tiles"
+ },
+ "long_white_tiles": {
+  "cm": 127.0,
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "name": "Long White Tiles"
+ },
+ "large_grey_tiles": {
+  "cm": 300.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Large Grey Tiles"
+ },
+ "patterned_slate_tiles": {
+  "cm": 220.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Patterned Slate Tiles"
+ },
+ "stone_tiles": {
+  "cm": 317.0,
+  "authors": [
+   "Christopher Melani"
+  ],
+  "name": "Stone Tiles"
+ },
+ "marble_mosaic_tiles": {
+  "cm": 200.0,
+  "authors": [
+   "Amal Kumar"
+  ],
+  "name": "Marble Mosaic Tiles"
+ },
+ "patio_tiles": {
+  "cm": 215.0,
+  "authors": [
+   "Dario Barresi"
+  ],
+  "name": "Patio Tiles"
+ },
+ "red_brick_03": {
+  "cm": 100.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Red Brick 03"
+ },
+ "wooden_panels": {
+  "cm": 210.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Wooden Panels"
+ },
+ "wood_plank_wall": {
+  "cm": 100.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Wood Plank Wall"
+ },
+ "white_plaster_02": {
+  "cm": 100.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "White Plaster 02"
  }
 }

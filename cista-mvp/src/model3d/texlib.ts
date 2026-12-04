@@ -23,6 +23,8 @@ export type TexSpec = {
   mul?: number;
   /** quanto conta il rilievo */
   bump?: number;
+  /** «tint» con un colore fisso già nella texture (pavimenti, pareti: lo stesso legno in due tinte) */
+  color?: string;
 };
 
 export const MAT_TEX: Partial<Record<MaterialKey, TexSpec>> = {
@@ -33,7 +35,7 @@ export const MAT_TEX: Partial<Record<MaterialKey, TexSpec>> = {
   teak: { id: 'teak_veneer', cm: 100, mode: 'color', mul: 0.9 },
   'legno-grigio': { id: 'washed_grey_oak_veneer', cm: 100, mode: 'tint' },
   'mordente-bianco': { id: 'white_maple_veneer', cm: 100, mode: 'tint' },
-  'tessuto-grigio-scuro': { id: 'rough_linen', cm: 27, mode: 'tint', bump: 1 },
+  'tessuto-grigio-scuro': { id: 'hessian_230', cm: 27, mode: 'tint', bump: 1 },
   'tessuto-grigio-chiaro': { id: 'rough_linen', cm: 27, mode: 'tint', bump: 1 },
   'tessuto-beige': { id: 'rough_linen', cm: 27, mode: 'tint', bump: 1 },
   'tessuto-verde': { id: 'rough_linen', cm: 27, mode: 'tint', bump: 1 },
@@ -47,6 +49,16 @@ export const MAT_TEX: Partial<Record<MaterialKey, TexSpec>> = {
   cemento: { id: 'concrete_floor_01', cm: 200, mode: 'tint' },
   terracotta: { id: 'clay_plaster', cm: 100, mode: 'tint' },
   rattan: { id: 'tatami_mat', cm: 60, mode: 'tint', bump: 1.2 },
+  boucle: { id: 'curly_teddy_natural', cm: 34, mode: 'tint', bump: 1.4 },
+  'velluto-coste': { id: 'ribbed_corduroy', cm: 27, mode: 'tint', bump: 1.3 },
+  jacquard: { id: 'quatrefoil_jacquard_fabric', cm: 28, mode: 'tint', bump: 1 },
+  'pelle-cognac': { id: 'fabric_leather_02', cm: 50, mode: 'color' },
+  'pelle-marrone': { id: 'fabric_leather_01', cm: 40, mode: 'color', mul: 0.8 },
+  spugna: { id: 'terry_cloth', cm: 37, mode: 'tint', bump: 1.2 },
+  frassino: { id: 'ash_veneer', cm: 100, mode: 'color' },
+  ciliegio: { id: 'cherry_veneer', cm: 100, mode: 'color', mul: 0.85 },
+  'rovere-nero': { id: 'black_oak_veneer', cm: 100, mode: 'tint' },
+  bambu: { id: 'bamboo_veneer', cm: 100, mode: 'color' },
 };
 
 /** pavimenti fotografici: lato reale in cm (al posto della ripetizione dei pavimenti disegnati) */
@@ -57,6 +69,29 @@ export const FLOOR_TEX: Record<string, TexSpec> = {
   travertine: { id: 'marble_01', cm: 150, mode: 'color', mul: 1.08 },
   'tiles-warm': { id: 'terracotta_floor_tiles', cm: 208, mode: 'color', mul: 1.25 },
   gravel: { id: 'gravel_floor_02', cm: 200, mode: 'color' },
+  'oak-light': { id: 'wood_floor', cm: 170, mode: 'tint', color: '#e2cfb2' },
+  'parquet-dark': { id: 'wood_floor', cm: 170, mode: 'tint', color: '#7a5236' },
+  'wood-tiles': { id: 'dark_wooden_planks', cm: 200, mode: 'color', mul: 1.25 },
+  gres: { id: 'granite_tile', cm: 360, mode: 'tint', color: '#bdb8b0' },
+  'tiles-black': { id: 'granite_tile', cm: 360, mode: 'color', mul: 0.75 },
+  slate: { id: 'patterned_slate_tiles', cm: 220, mode: 'color' },
+  marble: { id: 'marble_01', cm: 150, mode: 'tint', color: '#efeeea' },
+  terrazzo: { id: 'terrazzo_tiles', cm: 200, mode: 'tint', color: '#ddd6ca' },
+  cementine: { id: 'marble_mosaic_tiles', cm: 160, mode: 'color', mul: 1.1 },
+  concrete: { id: 'concrete_floor_01', cm: 200, mode: 'tint', color: '#cdcac4' },
+  carpet: { id: 'terry_cloth', cm: 37, mode: 'tint', color: '#b9ae9d' },
+  decking: { id: 'wood_floor_deck', cm: 180, mode: 'color' },
+  'outdoor-tiles': { id: 'large_grey_tiles', cm: 300, mode: 'color' },
+  'tiles-light': { id: 'square_tiles', cm: 240, mode: 'tint', color: '#f1eee8' },
+};
+
+/** finiture delle pareti fotografiche (lato reale in cm); «tint» si colora col colore scelto per la parete */
+export const WALL_TEX: Partial<Record<string, TexSpec>> = {
+  brick: { id: 'red_brick_03', cm: 100, mode: 'color' },
+  subway: { id: 'long_white_tiles', cm: 127, mode: 'color' },
+  stone: { id: 'large_grey_tiles', cm: 150, mode: 'tint' },
+  'wood-slats': { id: 'wood_plank_wall', cm: 100, mode: 'color', mul: 1.4 },
+  concrete: { id: 'white_plaster_02', cm: 100, mode: 'tint' },
 };
 
 const listeners = new Set<() => void>();
@@ -89,7 +124,7 @@ function image(url: string): Promise<HTMLImageElement> {
 
 /** foto → trama neutra: stessa grana e stesse ombre, luminosità media fissa, pronta per essere colorata */
 const neutralCache = new Map<string, HTMLCanvasElement>();
-function neutral(im: HTMLImageElement, key: string): HTMLCanvasElement {
+function neutral(im: HTMLImageElement, key: string, color?: string): HTMLCanvasElement {
   const hit = neutralCache.get(key);
   if (hit) return hit;
   const c = document.createElement('canvas');
@@ -106,10 +141,14 @@ function neutral(im: HTMLImageElement, key: string): HTMLCanvasElement {
     sum += L[j];
   }
   const mean = sum / L.length || 1;
+  // colore fisso (#rrggbb, sRGB come lo vede chi lo sceglie) che moltiplica la trama neutra, di luminosità media 0,9
+  const k = color ? [1, 3, 5].map((o) => parseInt(color.slice(o, o + 2), 16) / 255 / 0.9) : [1, 1, 1];
   for (let i = 0, j = 0; i < px.length; i += 4, j++) {
     // contrasto un po' ridotto: la foto resta riconoscibile ma il colore scelto domina
     const v = Math.max(0, Math.min(255, 255 * (0.9 + 0.75 * (L[j] / mean - 1))));
-    px[i] = px[i + 1] = px[i + 2] = v;
+    px[i] = Math.min(255, v * k[0]);
+    px[i + 1] = Math.min(255, v * k[1]);
+    px[i + 2] = Math.min(255, v * k[2]);
   }
   g.putImageData(d, 0, 0);
   neutralCache.set(key, c);
@@ -170,7 +209,7 @@ export function pbrMaps(spec: TexSpec, placeholder: THREE.Texture | null, tint?:
   const neutralMode = spec.mode === 'tint' || !!tint;
   const ready = Promise.all([image(col), image(nor), image(arm)]).then(
     ([c, n, a]) => {
-      map.image = neutralMode ? neutral(c, spec.id) : scaled(c, spec.mul ?? 1, `${spec.id}*${spec.mul}`);
+      map.image = neutralMode ? neutral(c, `${spec.id}|${spec.color ?? ''}`, spec.color) : scaled(c, spec.mul ?? 1, `${spec.id}*${spec.mul}`);
       normalMap.image = n;
       roughnessMap.image = a;
       for (const t of [map, normalMap, roughnessMap]) t.needsUpdate = true;

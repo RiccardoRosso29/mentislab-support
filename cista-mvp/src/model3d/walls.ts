@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pbrMaps, WALL_TEX } from './texlib';
 import type { WallFinish } from '../model/types';
 
 /**
@@ -17,6 +18,11 @@ export const FINISH_REP: Record<Exclude<WallFinish, 'paint'>, { rep: number; rep
   stone: { rep: 120, repV: 120, rough: 0.95 },
   'wood-slats': { rep: 60, repV: 60, rough: 0.6 },
 };
+// finiture fotografiche: la ripetizione è il lato reale della foto
+for (const [k, t] of Object.entries(WALL_TEX)) {
+  const f = FINISH_REP[k as keyof typeof FINISH_REP];
+  if (f && t) f.rep = f.repV = t.cm;
+}
 
 const PX = 512;
 
@@ -257,7 +263,14 @@ export function finishMaterial(finish: Exclude<WallFinish, 'paint'>, color: stri
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: FINISH_REP[finish].rough });
+  const spec = WALL_TEX[finish];
+  // foto (Poly Haven, CC0): mattoni a vista col loro colore, oppure dipinti col colore della parete
+  const tint = spec && (spec.mode === 'tint' || !plain) ? color : undefined;
+  const ph = spec ? pbrMaps(spec, tex, tint) : null;
+  const m = ph
+    ? new THREE.MeshStandardMaterial({ map: ph.map, normalMap: ph.normalMap, roughnessMap: ph.roughnessMap, roughness: 1, color: tint ?? '#ffffff' })
+    : new THREE.MeshStandardMaterial({ map: tex, roughness: FINISH_REP[finish].rough });
+  if (ph) m.normalScale.set(0.8, 0.8);
   cache.set(key, m);
   return m;
 }

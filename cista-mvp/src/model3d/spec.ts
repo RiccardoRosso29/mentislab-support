@@ -47,6 +47,16 @@ export const MATERIAL_KEYS = [
   'legno-grigio',
   'brace',
   'specchio',
+  'boucle',
+  'velluto-coste',
+  'jacquard',
+  'pelle-cognac',
+  'pelle-marrone',
+  'spugna',
+  'frassino',
+  'ciliegio',
+  'rovere-nero',
+  'bambu',
 ] as const;
 export type MaterialKey = (typeof MATERIAL_KEYS)[number];
 
@@ -159,6 +169,8 @@ export type CustomPart = {
   seed?: number;
   /** inclinazione all'indietro in gradi, attorno alla base del pezzo (schienali, gambe divaricate) */
   tilt?: number;
+  /** direzione dell'inclinazione in gradi: 0 retro, 90 destra, 180 fronte, 270 sinistra */
+  tiltDir?: number;
   x: number;
   y: number;
   z: number;
@@ -170,8 +182,8 @@ export type CustomPart = {
   role: 'body' | 'front' | 'detail';
   /** materiale proprio del pezzo, oltre ai tre del mobile (es. il vetro di un oblò, la ceramica di un lavabo) */
   mat?: MaterialKey;
-  /** cilindro rivolto in avanti (oblò, manopole) invece che in piedi */
-  axis?: 'y';
+  /** cilindro rivolto in avanti (y: oblò, manopole) o coricato lungo la larghezza (x: rulli, traverse) invece che in piedi */
+  axis?: 'x' | 'y';
 };
 export type Custom = { family: 'custom'; parts: CustomPart[] };
 

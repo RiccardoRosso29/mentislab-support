@@ -7,10 +7,10 @@ import type { MaterialKey, ModelSpec } from './spec';
  */
 export const FURNITURE_STYLES: { id: FurnitureStyle; label: string; hint: string; swatch: [string, string] }[] = [
   { id: 'moderno', label: 'Moderno', hint: 'Bianco, rovere e grigio', swatch: ['#f1f0eb', '#a8a9a6'] },
-  { id: 'scandinavo', label: 'Scandinavo', hint: 'Rovere chiaro, gambe affusolate', swatch: ['#caa77b', '#d9d6cf'] },
-  { id: 'classico', label: 'Classico', hint: 'Noce, beige e ottone', swatch: ['#6d4a33', '#cbbda5'] },
-  { id: 'industriale', label: 'Industriale', hint: 'Legno scuro, ferro e cuoio', swatch: ['#3a2f2a', '#8a5133'] },
-  { id: 'naturale', label: 'Naturale', hint: 'Legno caldo, verde salvia', swatch: ['#c49f69', '#5f6f4d'] },
+  { id: 'scandinavo', label: 'Scandinavo', hint: 'Frassino e bouclé, gambe affusolate', swatch: ['#d8c3a0', '#ece6da'] },
+  { id: 'classico', label: 'Classico', hint: 'Ciliegio, jacquard e ottone', swatch: ['#b06f48', '#b9a98c'] },
+  { id: 'industriale', label: 'Industriale', hint: 'Rovere nero, ferro e pelle cognac', swatch: ['#2c2926', '#a8673a'] },
+  { id: 'naturale', label: 'Naturale', hint: 'Legno caldo, velluto a coste, bambù', swatch: ['#c49f69', '#7a6a4f'] },
   { id: 'scuro', label: 'Elegante scuro', hint: 'Velluto blu, noce e nero', swatch: ['#2f4462', '#26282b'] },
 ];
 
@@ -28,16 +28,25 @@ const ROLE: Partial<Record<MaterialKey, Role>> = {
   'tessuto-verde': 'fabric',
   'velluto-blu': 'fabric',
   cuoio: 'fabric',
+  boucle: 'fabric',
+  'velluto-coste': 'fabric',
+  jacquard: 'fabric',
+  'pelle-cognac': 'fabric',
+  'pelle-marrone': 'fabric',
+  frassino: 'wood',
+  ciliegio: 'wood',
+  'rovere-nero': 'wood',
+  bambu: 'wood',
   'metallo-nero': 'metal',
   'metallo-cromo': 'metal',
   ottone: 'metal',
 };
 
 const PALETTE: Record<Exclude<FurnitureStyle, 'moderno'>, Record<Role, MaterialKey>> = {
-  scandinavo: { wood: 'rovere-chiaro', white: 'laminato-bianco', fabric: 'tessuto-grigio-chiaro', metal: 'rovere-chiaro' },
-  classico: { wood: 'noce', white: 'noce', fabric: 'tessuto-beige', metal: 'ottone' },
-  industriale: { wood: 'rovere-sonoma', white: 'marrone-nero', fabric: 'cuoio', metal: 'metallo-nero' },
-  naturale: { wood: 'rovere-sonoma', white: 'mordente-bianco', fabric: 'tessuto-verde', metal: 'rovere-sonoma' },
+  scandinavo: { wood: 'frassino', white: 'laminato-bianco', fabric: 'boucle', metal: 'frassino' },
+  classico: { wood: 'ciliegio', white: 'noce', fabric: 'jacquard', metal: 'ottone' },
+  industriale: { wood: 'rovere-sonoma', white: 'rovere-nero', fabric: 'pelle-cognac', metal: 'metallo-nero' },
+  naturale: { wood: 'rovere-sonoma', white: 'mordente-bianco', fabric: 'velluto-coste', metal: 'bambu' },
   scuro: { wood: 'noce', white: 'marrone-nero', fabric: 'velluto-blu', metal: 'metallo-nero' },
 };
 

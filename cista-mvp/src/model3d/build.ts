@@ -24,14 +24,16 @@ export type Piece = {
   seed?: number;
   /** inclinazione all'indietro in gradi, attorno alla base del pezzo (schienali, gambe divaricate) */
   tilt?: number;
+  /** direzione dell'inclinazione in gradi: 0 retro, 90 destra, 180 fronte, 270 sinistra */
+  tiltDir?: number;
   /** raggio dello smusso (rbox) */
   r?: number;
   /** cilindri: rapporto raggio in alto / in basso */
   taper?: number;
   /** venatura orizzontale (legno su pannelli orizzontali) */
   grain?: 'x' | 'z';
-  /** cilindro rivolto in avanti */
-  axis?: 'y';
+  /** cilindro rivolto in avanti (y) o coricato lungo la larghezza (x) */
+  axis?: 'x' | 'y';
 };
 
 export type Dims = { w: number; d: number; h: number };
@@ -199,8 +201,23 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   out.push(rbox(0, -d / 2 + s.backD / 2, baseTop - 1, w, s.backD, h - baseTop + 1, body, 4));
   // braccioli
   const armTopZ = s.armH;
-  if (armL) out.push(rbox(-w / 2 + armL / 2, yMain, baseZ, armL, mainD, armTopZ - baseZ, body, rr));
-  if (armR) out.push(rbox(w / 2 - armR / 2, yMain, baseZ, armR, mainD, armTopZ - baseZ, body, rr));
+  for (const [aw, ax] of [
+    [armL, -w / 2 + armL / 2],
+    [armR, w / 2 - armR / 2],
+  ] as const) {
+    if (!aw) continue;
+    if (s.armStyle === 'round') {
+      // bracciolo a rullo: fianco imbottito e un rullo che lo corona per tutta la profondità
+      const roll = Math.min(aw, armTopZ - baseZ);
+      out.push(rbox(ax, yMain, baseZ, aw - 1.5, mainD, armTopZ - baseZ - roll / 2, body, 3));
+      out.push({ ...box(ax, yMain + 0.4, armTopZ - roll, roll, mainD - 0.8, roll, body), shape: 'cyl', axis: 'y' });
+    } else if (s.armStyle === 'square') {
+      // fianco con un cuscinetto morbido in cima
+      const pad = Math.min(7, (armTopZ - baseZ) * 0.25);
+      out.push(rbox(ax, yMain, baseZ, aw, mainD, armTopZ - baseZ - pad + 1, body, rr));
+      out.push({ ...rbox(ax, yMain + 0.3, armTopZ - pad, aw - 0.6, mainD - 0.6, pad, body, 3), shape: 'cushion' });
+    } else out.push(rbox(ax, yMain, baseZ, aw, mainD, armTopZ - baseZ, body, rr));
+  }
   // chaise longue
   if (ch) {
     const cx = ch.side === 'left' ? -w / 2 + ch.w / 2 : w / 2 - ch.w / 2;
@@ -214,20 +231,33 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   const cwid = seatW / Math.max(1, s.seatCushions);
   const seatD = mainD - s.backD;
   for (let k = 0; k < s.seatCushions; k++) {
-    out.push({ ...rbox(sx0 + cwid * (k + 0.5), -d / 2 + s.backD + seatD / 2, baseTop, cwid - 0.8, seatD - 1, cushT, front, 5), shape: 'cushion' });
+    const cx = sx0 + cwid * (k + 0.5);
+    out.push({ ...rbox(cx, -d / 2 + s.backD + seatD / 2, baseTop, cwid - 0.8, seatD - 1, cushT, front, 5), shape: 'cushion' });
+    // profilo cucito (cordoncino) lungo il bordo anteriore del cuscino
+    out.push({ ...box(cx, -d / 2 + s.backD + seatD - 1.9, baseTop + cushT - 3.2, cwid - 6, 1.3, 1.3, front), shape: 'cyl', axis: 'x' });
   }
   // cuscini dello schienale: appoggiati davanti allo schienale, sopra la seduta
   const bw = (w - armL - armR) / Math.max(1, s.backCushions);
   const bD = 16;
   for (let k = 0; k < s.backCushions; k++) {
     // cuscini dello schienale appoggiati, leggermente inclinati all'indietro come quelli veri
-    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 + 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 6), shape: 'cushion', tilt: 9 });
+    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 + 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 7), shape: 'cushion', tilt: 9 });
+  }
+  // cuscini decorativi ai due lati, appoggiati allo schienale (solo divani, non poltrone)
+  const pil = Math.min(44, bw * 0.62, h - s.seatH - 6);
+  if (s.seatCushions >= 2 && pil > 25) {
+    const py = -d / 2 + s.backD + bD + 8;
+    const ends = [-w / 2 + armL + pil / 2 + 4, w / 2 - armR - pil / 2 - 4];
+    ends.forEach((x, i) => out.push({ ...rbox(x, py, s.seatH - 2, pil, 13, pil, 'lana', 5), shape: 'cushion', tilt: 16, tiltDir: i ? 350 : 10 }));
   }
   // gambe
   if (legH > 0) {
     const shape: Piece['shape'] = s.legStyle === 'taper' ? 'taper' : s.legStyle === 'metal' ? 'cyl' : 'box';
     const lw = s.legStyle === 'metal' ? 2 : 4;
-    for (const [x, y] of corners(w - 10, mainD - 10)) out.push({ ...box(x, y + yMain, 0, lw, lw, legH, detail), shape, taper: 0.6 });
+    // gambe affusolate leggermente divaricate, come quelle vere
+    const splay = s.legStyle === 'taper' ? 7 : 0;
+    for (const [x, y] of corners(w - 10, mainD - 10))
+      out.push({ ...box(x, y + yMain, 0, lw, lw, legH, detail), shape, taper: 0.6, ...(splay ? { tilt: splay, tiltDir: (Math.atan2(-Math.sign(x), Math.sign(y)) * 180) / Math.PI } : {}) });
     if (ch) {
       const cx = ch.side === 'left' ? -w / 2 + 5 : w / 2 - 5;
       out.push({ ...box(cx, d / 2 - 5, 0, lw, lw, legH, detail), shape, taper: 0.6 });
@@ -281,15 +311,30 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
   // testiera (dietro, -y) e pediera (davanti, +y)
   const headY = -d / 2 + P / 2;
   const footY = d / 2 - P / 2;
+  const soft = s.headStyle === 'upholstered';
   for (const sx of [-1, 1]) {
-    out.push(box(sx * (w / 2 - P / 2), headY, 0, P, P, s.headH, body, { grain: 'z' }));
-    out.push(box(sx * (w / 2 - P / 2), footY, 0, P, P, s.footH, body, { grain: 'z' }));
+    if (soft) {
+      // letto imbottito: montanti rivestiti nello stesso tessuto, spigoli morbidi
+      out.push(rbox(sx * (w / 2 - P / 2), headY, 0, P, P, s.headH, front, 2));
+      out.push(rbox(sx * (w / 2 - P / 2), footY, 0, P, P, s.footH, front, 2));
+    } else {
+      out.push(box(sx * (w / 2 - P / 2), headY, 0, P, P, s.headH, body, { grain: 'z' }));
+      out.push(box(sx * (w / 2 - P / 2), footY, 0, P, P, s.footH, body, { grain: 'z' }));
+    }
   }
   const panel = (y: number, top: number) => {
     const iw = w - 2 * P;
     const zb = s.deckZ - 4;
-    out.push(box(0, y, top - 8, iw, P * 0.8, 8, body, { grain: 'x' }));
-    if (s.headStyle === 'slats') {
+    if (!soft) out.push(box(0, y, top - 8, iw, P * 0.8, 8, body, { grain: 'x' }));
+    if (soft) {
+      // testiera capitonné a canali verticali, bombati
+      const n = Math.max(3, Math.round(iw / 15));
+      const cw = iw / n;
+      const face = y < 0 ? 1 : -1;
+      out.push(rbox(0, y - face * P * 0.15, zb, iw, P * 0.6, top - 1 - zb, front, 1.5));
+      for (let k = 0; k < n; k++)
+        out.push({ ...rbox(-iw / 2 + cw * (k + 0.5), y + face * P * 0.2, zb + 0.5, cw - 0.5, P * 0.6, top - 1.6 - zb, front, Math.min(4, cw / 3)), shape: 'cushion' });
+    } else if (s.headStyle === 'slats') {
       const n = Math.max(3, Math.round(iw / 16));
       for (let k = 0; k < n; k++) out.push(box(-iw / 2 + (iw / n) * (k + 0.5), y, zb, iw / n - 4, 2, top - 8 - zb, body, { grain: 'z' }));
     } else if (s.headStyle === 'upholstered') {
@@ -299,13 +344,15 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
       // cornice del pannello
       out.push(box(0, y + 1.2, zb + 4, iw - 10, 0.6, top - 8 - zb - 8, body, { grain: 'z' }));
     }
-    out.push(box(0, y, zb - s.railH * 0.5, iw, P * 0.8, s.railH * 0.5, body, { grain: 'x' }));
+    if (soft) out.push(rbox(0, y, zb - s.railH * 0.5, iw, P * 0.8, s.railH * 0.5, front, 1.5));
+    else out.push(box(0, y, zb - s.railH * 0.5, iw, P * 0.8, s.railH * 0.5, body, { grain: 'x' }));
   };
   panel(headY, s.headH);
   panel(footY, s.footH);
   // longheroni laterali
   const railZ = s.deckZ - s.railH + 3;
-  for (const sx of [-1, 1]) out.push(box(sx * (w / 2 - P / 2), 0, railZ, 2.4, d - 2 * P, s.railH, body, { grain: 'x' }));
+  for (const sx of [-1, 1])
+    out.push(soft ? rbox(sx * (w / 2 - P / 2), 0, railZ, 3, d - 2 * P, s.railH, front, 1.2) : box(sx * (w / 2 - P / 2), 0, railZ, 2.4, d - 2 * P, s.railH, body, { grain: 'x' }));
   // doghe
   const iw = w - 2 * P;
   const L = d - 2 * P;
@@ -318,10 +365,25 @@ function bedFrame(s: BedFrame, m: Dims, body: MaterialKey, front: MaterialKey): 
     const top = s.deckZ + s.mattressH;
     out.push({ ...rbox(0, -(L - ml) / 2, s.deckZ, mw, ml, s.mattressH, 'materasso', 4), shape: 'cushion' });
     const two = mw > 120;
-    const pw = two ? mw / 2 - 8 : mw - 16;
-    const py = -L / 2 + 18;
-    for (const x of two ? [-mw / 4, mw / 4] : [0]) out.push({ ...rbox(x, py, top, pw, 30, 11, 'biancheria', 5), shape: 'cushion' });
-    out.push(rbox(0, -L / 2 + (L - ml) / 2 + 48 + (ml - 50) / 2 - (L - ml) / 2, top, mw, ml - 50, 4, 'biancheria', 2));
+    const y0 = -L / 2; // testa del materasso
+    // guanciali appoggiati alla testiera, e davanti i cuscini decorativi più piccoli
+    const pw = two ? mw / 2 - 7 : mw - 14;
+    for (const x of two ? [-mw / 4, mw / 4] : [0]) {
+      out.push({ ...rbox(x, y0 + 9, top - 1.5, pw, 12, 34, 'biancheria', 6), shape: 'cushion', tilt: 20 });
+      if (pw > 45) out.push({ ...rbox(x, y0 + 24, top - 1, Math.min(42, pw * 0.65), 11, 30, 'lana', 5), shape: 'cushion', tilt: 14 });
+    }
+    // piumone: copre il letto dai cuscini in giù, ricade sui fianchi e ha il risvolto in testa
+    const dy0 = y0 + 46;
+    const dl = ml - 46;
+    if (dl > 60) {
+      out.push({ ...rbox(0, dy0 + dl / 2, top - 2, mw + 2, dl, 7, 'biancheria', 3), shape: 'cushion' });
+      out.push({ ...box(0, dy0 + 2, top + 1, mw + 1, 8, 8, 'biancheria'), shape: 'cyl', axis: 'x' });
+      const drop = Math.min(s.mattressH + 6, top - 4);
+      for (const sx of [-1, 1]) out.push(rbox(sx * (mw / 2 + 1), dy0 + dl / 2, top - drop, 2, dl - 1, drop - 1, 'biancheria', 0.9));
+      out.push(rbox(0, dy0 + dl + 1, top - drop, mw + 2, 2, drop - 1, 'biancheria', 0.9));
+      // plaid in lana piegato ai piedi del letto
+      out.push({ ...rbox(0, dy0 + dl - 26, top + 4, mw + 3, 40, 2.4, 'lana', 1), shape: 'cushion' });
+    }
   }
   return out;
 }
@@ -342,7 +404,7 @@ function custom(s: Custom, m: Dims, mats: Record<'body' | 'front' | 'detail', Ma
       ...(q.axis ? { axis: q.axis } : {}),
       ...(q.prof ? { prof: q.prof, open: q.open } : {}),
       ...(q.leaf ? { leaf: q.leaf, seed: q.seed } : {}),
-      ...(q.tilt ? { tilt: q.tilt } : {}),
+      ...(q.tilt ? { tilt: q.tilt, tiltDir: q.tiltDir } : {}),
       ...(q.shape === 'rbox' ? { r: q.r ?? 1 } : q.shape === 'taper' ? { taper: q.r ?? 0.6 } : {}),
     }));
   if (!raw.length) return [box(0, 0, 0, m.w, m.d, m.h, mats.body)];

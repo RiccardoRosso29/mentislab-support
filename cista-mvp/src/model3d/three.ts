@@ -53,6 +53,16 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'legno-grigio': { label: 'Legno invecchiato', color: '#8b8479', rough: 0.8, tex: 'wood' },
   brace: { label: 'Fuoco', color: '#ff8a2a', rough: 0.9 },
   specchio: { label: 'Specchio', color: '#e8ecec', rough: 0.02, metal: 1 },
+  boucle: { label: 'Bouclé', color: '#ece6da', rough: 1, tex: 'fabric' },
+  'velluto-coste': { label: 'Velluto a coste', color: '#7a6a4f', rough: 0.9, tex: 'fabric' },
+  jacquard: { label: 'Jacquard', color: '#b9a98c', rough: 0.95, tex: 'fabric' },
+  'pelle-cognac': { label: 'Pelle cognac', color: '#a8673a', rough: 0.5 },
+  'pelle-marrone': { label: 'Pelle marrone', color: '#6b4128', rough: 0.5 },
+  spugna: { label: 'Spugna', color: '#f2f0ea', rough: 1, tex: 'fabric' },
+  frassino: { label: 'Frassino', color: '#d8c3a0', rough: 0.6, tex: 'wood' },
+  ciliegio: { label: 'Ciliegio', color: '#b06f48', rough: 0.55, tex: 'wood' },
+  'rovere-nero': { label: 'Rovere tinto nero', color: '#2c2926', rough: 0.6, tex: 'wood' },
+  bambu: { label: 'Bambù', color: '#d6b77e', rough: 0.6, tex: 'wood' },
 };
 
 /** ripetizione della texture in cm */
@@ -252,6 +262,11 @@ function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
     const r = (Math.min(p.w, p.h) / 2) * M;
     return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, d, 32).rotateX(Math.PI / 2);
   }
+  if (p.axis === 'x' && (p.shape === 'cyl' || p.shape === 'taper')) {
+    // rullo coricato lungo la larghezza (bracciolo a rullo, poggiapiedi, risvolto del piumone)
+    const r = (Math.min(p.d, p.h) / 2 - e) * M;
+    return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, w, 28).rotateZ(Math.PI / 2);
+  }
   if (p.shape === 'cyl' || p.shape === 'taper') {
     const r = (Math.min(p.w, p.d) / 2) * M;
     return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, h, 24);
@@ -312,10 +327,13 @@ export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string }
     const mesh = new THREE.Mesh(geometryFor(p, insets[i]), p.shape === 'leaves' ? leafMaterial(base) : p.open ? twoSided(base) : base);
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
     if (p.tilt) {
-      // inclinato all'indietro attorno alla base: la cima va verso il retro (-z)
+      // inclinato attorno alla base: la cima va verso tiltDir (0 = retro, 90 = destra, 180 = fronte, 270 = sinistra)
       const a = (p.tilt * Math.PI) / 180;
-      mesh.rotation.x = -a;
-      mesh.position.set(p.x * M, (p.z + (p.h / 2) * Math.cos(a)) * M, (p.y - (p.h / 2) * Math.sin(a)) * M);
+      const dir = ((p.tiltDir ?? 0) * Math.PI) / 180;
+      // direzione della cima in scena: x = destra, z = fronte
+      const top = new THREE.Vector3(Math.sin(dir) * Math.sin(a), Math.cos(a), -Math.cos(dir) * Math.sin(a));
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top);
+      mesh.position.set(p.x * M + top.x * (p.h / 2) * M, p.z * M + top.y * (p.h / 2) * M, p.y * M + top.z * (p.h / 2) * M);
     }
     mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro';
     mesh.receiveShadow = true;
