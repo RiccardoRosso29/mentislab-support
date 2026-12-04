@@ -41,12 +41,8 @@ function lounge({ w, d, h }: Item, arms = true): P[] {
 }
 
 function crown(w: number, d: number, z: number, h: number, name = 'chioma'): P[] {
-  return [
-    part(name, 'rbox', 0, 0, z, w, d, h * 0.62, 'body', { r: 50 }),
-    part(name, 'rbox', -w * 0.18, d * 0.12, z + h * 0.3, w * 0.62, d * 0.62, h * 0.55, 'body', { r: 50 }),
-    part(name, 'rbox', w * 0.16, -d * 0.12, z + h * 0.38, w * 0.58, d * 0.58, h * 0.5, 'body', { r: 50 }),
-    part(name, 'rbox', 0, 0, z + h * 0.6, w * 0.45, d * 0.45, h * 0.4, 'body', { r: 50 }),
-  ];
+  // centinaia di foglie su un guscio, con un nucleo scuro: si legge come una vera chioma
+  return [part(name, 'leaves', 0, 0, z, w, d, h, 'body', { leaf: 'crown', seed: Math.round(w * 3 + d * 7 + h) })];
 }
 
 export function moreSpec(it: Item): ModelSpec | null {
@@ -84,11 +80,25 @@ export function moreSpec(it: Item): ModelSpec | null {
       );
     }
     case 'mirror':
-      return custom([part('cornice', 'rbox', 0, 0, 0, w, d, h, 'body', { r: 1 }), part('specchio', 'box', 0, d / 2 - 0.4, 3, w - 6, 0.6, h - 6, 'detail', { mat: 'vetro' })], 'ottone', undefined, 'vetro');
+      // cornice sottile arrotondata, fondo e lastra a specchio vera (riflette la stanza nel render)
+      return custom(
+        [
+          part('fondo', 'box', 0, -0.8, 1, w - 2, d - 1.6, h - 2, 'detail', { mat: 'marrone-nero' }),
+          part('cornice sx', 'rbox', -w / 2 + 1.5, 0, 0, 3, d, h, 'body', { r: 1.2 }),
+          part('cornice dx', 'rbox', w / 2 - 1.5, 0, 0, 3, d, h, 'body', { r: 1.2 }),
+          part('cornice su', 'rbox', 0, 0, h - 3, w, d, 3, 'body', { r: 1.2 }),
+          part('cornice giù', 'rbox', 0, 0, 0, w, d, 3, 'body', { r: 1.2 }),
+          part('specchio', 'box', 0, d / 2 - 1.2, 3, w - 6, 0.4, h - 6, 'detail', { mat: 'specchio' }),
+        ],
+        'ottone',
+        undefined,
+        'specchio',
+      );
     case 'pouf':
       return custom([part('pouf', 'cushion', 0, 0, 0, w, d, h, 'body')], 'velluto-blu');
     case 'basket':
-      return custom([part('cesta', 'taper', 0, 0, 0, w * 0.85, d * 0.85, h, 'body', { r: 1.18 }), part('bordo', 'cyl', 0, 0, h - 3, w, d, 3, 'detail')], 'rattan', undefined, 'rattan');
+      // cesto intrecciato tornito, con il bordo arrotolato
+      return custom([part('cesta', 'lathe', 0, 0, 0, w * 0.96, d * 0.96, h - 2, 'body', { prof: [0.78, 0.86, 0.93, 0.98, 1], open: true }), part('bordo', 'lathe', 0, 0, h - 3.5, w, d, 3.5, 'detail', { prof: [0.96, 1, 0.96], open: true })], 'rattan', undefined, 'rattan');
     case 'side-table':
       return custom([part('base', 'cyl', 0, 0, 0, w * 0.55, d * 0.55, 1.5, 'detail'), part('stelo', 'cyl', 0, 0, 1.5, 3, 3, h - 4, 'detail'), part('piano', 'cyl', 0, 0, h - 2.5, w, d, 2.5, 'body')], 'rovere-chiaro', undefined, 'metallo-nero');
     case 'dining-round':
@@ -168,7 +178,10 @@ export function moreSpec(it: Item): ModelSpec | null {
         [
           part('zoccolo', 'box', 0, -over / 2, 0, w - 2, cd - 6, 10, 'detail', { mat: 'plastica-nera' }),
           part('scocca', 'box', 0, -over / 2, 10, w, cd, h - 14, 'body'),
-          ...doors(w, Math.max(2, Math.round(w / 60))).map((x) => part('anta', 'box', x.x, -d / 2 - 0.4, 10.5, x.w, 1.2, h - 15, 'front')),
+          ...doors(w, Math.max(2, Math.round(w / 60))).flatMap((x) => [
+            part('anta', 'box', x.x, -d / 2 - 0.4, 10.5, x.w, 1.2, h - 15, 'front'),
+            part('maniglia', 'rbox', x.x, -d / 2 - 1.6, h - 12, Math.min(x.w * 0.5, 28), 1.2, 1.3, 'detail', { r: 0.5, mat: 'metallo-cromo' }),
+          ]),
           part('piano', 'rbox', 0, 0, h - 4, w, d, 4, 'detail', { r: 0.4, mat: 'ceramica' }),
           part('lavello', 'box', -w * 0.2, -over / 2, h - 0.4, 50, 38, 0.4, 'detail', { mat: 'metallo-cromo' }),
         ],
@@ -199,7 +212,24 @@ export function moreSpec(it: Item): ModelSpec | null {
       return { family: 'drawer-chest', cols, rows, side: 1.6, plinth: it.type === 'drawer-unit' ? 4 : 6, handle: 'bar', mats: { body: 'laminato-bianco', detail: 'metallo-nero' }, source: src };
     }
     case 'wall-art':
-      return custom([part('cornice', 'box', 0, 0, 0, w, d, h, 'body'), part('passepartout', 'box', 0, d / 2 - 0.4, 3, w - 6, 0.6, h - 6, 'detail', { mat: 'similpelle-bianca' }), part('stampa', 'box', 0, d / 2, 9, w - 18, 0.4, h - 18, 'front')], 'marrone-nero', 'tessuto-verde', 'similpelle-bianca');
+      // stampa astratta: fondo carta, un cerchio e due campiture, dietro un passe-partout bianco
+      return custom(
+        [
+          part('fondo', 'box', 0, -d / 2 + 0.4, 0.5, w - 1, 0.8, h - 1, 'body'),
+          part('cornice sx', 'rbox', -w / 2 + 1.25, 0, 0, 2.5, d, h, 'body', { r: 0.5 }),
+          part('cornice dx', 'rbox', w / 2 - 1.25, 0, 0, 2.5, d, h, 'body', { r: 0.5 }),
+          part('cornice su', 'rbox', 0, 0, h - 2.5, w, d, 2.5, 'body', { r: 0.5 }),
+          part('cornice giù', 'rbox', 0, 0, 0, w, d, 2.5, 'body', { r: 0.5 }),
+          part('passepartout', 'box', 0, d / 2 - 1.2, 3, w - 6, 0.6, h - 6, 'detail', { mat: 'similpelle-bianca' }),
+          part('carta', 'box', 0, d / 2 - 0.75, 9, w - 18, 0.3, h - 18, 'detail', { mat: 'materasso' }),
+          part('campitura', 'box', -(w - 18) * 0.12, d / 2 - 0.45, 9 + (h - 18) * 0.08, (w - 18) * 0.55, 0.2, (h - 18) * 0.45, 'front'),
+          part('sole', 'cyl', (w - 18) * 0.16, d / 2 - 0.25, 9 + (h - 18) * 0.45, (w - 18) * 0.42, 0.2, (w - 18) * 0.42, 'detail', { axis: 'y', mat: 'terracotta' }),
+          part('linea', 'box', 0, d / 2 - 0.1, 9 + (h - 18) * 0.2, (w - 18) * 0.8, 0.2, 0.8, 'detail', { mat: 'marrone-nero' }),
+        ],
+        'marrone-nero',
+        'tessuto-verde',
+        'similpelle-bianca',
+      );
     case 'curtain': {
       const n = Math.max(4, Math.round(w / 12));
       return custom(
@@ -358,7 +388,7 @@ export function moreSpec(it: Item): ModelSpec | null {
         [
           part('pannello', 'box', 0, -d / 2 + 1.5, 0, w, 3, h, 'detail'),
           ...Array.from({ length: rows }, (_, k) => part('tasca', 'rbox', 0, 1, (h * k) / rows + 2, w - 4, d - 4, 10, 'detail', { r: 1, mat: 'tessuto-grigio-scuro' })),
-          ...Array.from({ length: rows }, (_, k) => part('foglie', 'rbox', 0, 2, (h * k) / rows + 8, w - 2, d - 2, h / rows - 4, 'body', { r: 50 })),
+          ...Array.from({ length: rows }, (_, k) => part('foglie', 'leaves', 0, 2, (h * k) / rows + 8, w - 2, d - 2, h / rows - 4, 'body', { leaf: 'crown' })),
         ],
         'foglie',
         undefined,

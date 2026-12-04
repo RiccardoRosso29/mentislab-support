@@ -489,7 +489,7 @@ function ViewControls({ is3d, onLevels }: { is3d: boolean; onLevels: () => void 
   );
 }
 
-type RingAction = { id: string; icon: IconName; label: string; run: () => void; tone?: 'brand' | 'danger'; pressed?: boolean };
+type RingAction = { id: string; icon: IconName; label: string; run: () => void; tone?: 'brand' | 'danger' | 'ok'; pressed?: boolean };
 
 /** pulsanti delle azioni disposti ad arco intorno al mobile selezionato: seguono il mobile nella pianta e nel 3D */
 function ItemRing({ actions }: { actions: RingAction[] }) {
@@ -500,6 +500,8 @@ function ItemRing({ actions }: { actions: RingAction[] }) {
   const vh = innerHeight;
   const top = 128;
   const bottom = vh - 190;
+  // primo tasto, sempre: la spunta verde che chiude la selezione
+  actions = [{ id: 'm-done', icon: 'done', label: 'Fatto', tone: 'ok', run: () => useStore.getState().select(null) }, ...actions];
   const n = actions.length;
   // raggio: abbastanza largo da non coprire il mobile e da tenere i tasti distanziati (≥ 56 px fra i centri)
   const arc = (160 * Math.PI) / 180;
@@ -1055,7 +1057,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
             { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
             { id: 'm-replace', icon: 'replace', label: 'Sostituisci', run: () => setSheet('replace') },
             ...(item.productId && prod ? [{ id: 'm-info', icon: 'info' as const, label: 'Scheda del prodotto', run: () => openProduct(prod.id, item.id) }] : []),
-            ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'check' as const, label: 'Ci sta? Scegli un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
+            ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'tag' as const, label: 'Ci sta? Scegli un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
             {
               id: 'm-lock',
               icon: item.fixed ? 'lock' : 'unlock',

@@ -16,12 +16,8 @@ const spread = (n: number, a: number, b: number) => range(n).map((k) => (n === 1
 
 /** chioma di foglie: grandi masse arrotondate sovrapposte, alta esattamente h a partire da z */
 function crown(w: number, d: number, z: number, h: number, mat: MaterialKey = 'foglie'): P[] {
-  return [
-    part('chioma', 'rbox', 0, 0, z, w, d, h * 0.62, 'body', { r: 50, mat }),
-    part('chioma', 'rbox', -w * 0.18, d * 0.12, z + h * 0.3, w * 0.62, d * 0.62, h * 0.55, 'body', { r: 50, mat }),
-    part('chioma', 'rbox', w * 0.16, -d * 0.12, z + h * 0.38, w * 0.58, d * 0.58, h * 0.5, 'body', { r: 50, mat }),
-    part('chioma', 'rbox', 0, 0, z + h * 0.6, w * 0.45, d * 0.45, h * 0.4, 'body', { r: 50, mat }),
-  ];
+  // centinaia di foglie su un guscio, con un nucleo scuro: si legge come una vera chioma
+  return [part('chioma', 'leaves', 0, 0, z, w, d, h, 'body', { mat, leaf: 'crown', seed: Math.round(w * 3 + d * 7 + h) })];
 }
 /** cornice di quattro bordi (bordo piscina, sabbiera, aiuola) */
 function frame(w: number, d: number, b: number, z: number, h: number, name: string, role: P['role'] = 'body', extra: Partial<P> = {}): P[] {
@@ -217,7 +213,7 @@ export function gardenSpec(it: Item): ModelSpec | null {
           ...[-1, 0, 1].map((s) => part('traverso', 'box', 0, s * (d / 2 - 2), 168, w, 4, 4, 'detail')),
           part('tetto', 'taper', 0, 0, 170, w, d, h - 170, 'body', { r: 0.1 }),
           part('bancone', 'box', -w / 2 + 25, 0, 10, 40, d - 30, 65, 'front'),
-          ...range(Math.max(3, Math.round((d - 40) / 40))).map((k, _i, a) => part('piantina', 'rbox', -w / 2 + 25, -(d - 40) / 2 + 20 + ((d - 80) * k) / Math.max(1, a.length - 1), 75, 30, 30, 26, 'detail', { r: 50, mat: 'foglie' })),
+          ...range(Math.max(3, Math.round((d - 40) / 40))).map((k, _i, a) => part('piantina', 'leaves', -w / 2 + 25, -(d - 40) / 2 + 20 + ((d - 80) * k) / Math.max(1, a.length - 1), 75, 30, 30, 26, 'detail', { leaf: 'crown', mat: 'foglie' })),
         ],
         'vetro',
         'teak',
@@ -275,7 +271,7 @@ export function gardenSpec(it: Item): ModelSpec | null {
             range(ny).map((iy) => {
               const k = ix + iy * nx;
               const ph = k === 0 ? h - 13 : (h - 13) * (0.65 + 0.35 * (((k * 37) % 10) / 10));
-              return part('pianta', 'rbox', -w / 2 + b + pw * (ix + 0.5), -d / 2 + b + pd * (iy + 0.5), 13, pw * 0.92, pd * 0.92, ph, 'body', { r: 50, mat: k % 3 === 1 ? 'foglie' : 'fiori' });
+              return part('pianta', 'leaves', -w / 2 + b + pw * (ix + 0.5), -d / 2 + b + pd * (iy + 0.5), 13, pw * 0.92, pd * 0.92, ph, 'body', { leaf: 'crown', mat: k % 3 === 1 ? 'foglie' : 'fiori' });
             }),
           ),
         ],
@@ -309,8 +305,7 @@ export function gardenSpec(it: Item): ModelSpec | null {
     case 'low-hedge':
       return custom(
         [
-          part('siepe', 'rbox', 0, 0, 0, w, d, h - 15, 'body', { r: 12 }),
-          ...spread(3, -w / 3, w / 3).map((x) => part('ciuffo', 'rbox', x, 0, h - 30, w / 3, d * 0.9, 30, 'body', { r: 50 })),
+          part('siepe', 'leaves', 0, 0, 0, w, d, h, 'body', { leaf: 'hedge', seed: 2 }),
         ],
         'foglie',
       );
@@ -330,7 +325,7 @@ export function gardenSpec(it: Item): ModelSpec | null {
             [0.25, 0.62],
             [-0.2, 0.78],
             [0.1, 0.86],
-          ].map(([fx, fz], k) => part('foglie', 'rbox', fx * w, -d / 2 + 8, 40 + fz * (top - 36), 34, 10, 34, 'body', { r: 50, mat: k % 3 === 2 ? 'fiori' : 'foglie' })),
+          ].map(([fx, fz], k) => part('foglie', 'leaves', fx * w, -d / 2 + 8, 40 + fz * (top - 36), 34, 10, 34, 'body', { leaf: 'crown', mat: k % 3 === 2 ? 'fiori' : 'foglie' })),
         ],
         'foglie',
         'teak',
@@ -395,8 +390,7 @@ export function gardenSpec(it: Item): ModelSpec | null {
       return custom(
         [
           part('tronco', 'cyl', 0, 0, 0, 12, 12, 40, 'detail'),
-          part('chioma', 'rbox', 0, 0, 25, w * 0.85, d * 0.85, (h - 25) * 0.4, 'body', { r: 30 }),
-          part('chioma', 'taper', 0, 0, 25 + (h - 25) * 0.25, w, d, (h - 25) * 0.75, 'body', { r: 0.12 }),
+          part('chioma', 'leaves', 0, 0, 22, w, d, h - 22, 'body', { leaf: 'crown', seed: 5 }),
         ],
         'foglie',
         undefined,
@@ -427,7 +421,7 @@ export function gardenSpec(it: Item): ModelSpec | null {
     case 'lavender': {
       const n = Math.max(3, Math.round(w / 22));
       return custom(
-        [part('cespi', 'rbox', 0, 0, 0, w, d, h * 0.55, 'body', { r: 15 }), ...spread(n, -w / 2 + 10, w / 2 - 10).map((x) => part('spighe', 'rbox', x, 0, h * 0.45, 20, d * 0.9, h * 0.55, 'front', { r: 50 }))],
+        [part('cespi', 'leaves', 0, 0, 0, w, d, h * 0.6, 'body', { leaf: 'grass', seed: 3 }), ...spread(n, -w / 2 + 10, w / 2 - 10).map((x) => part('spighe', 'leaves', x, 0, h * 0.25, 24, d * 0.9, h * 0.75, 'front', { leaf: 'spike', seed: Math.round(x) }))],
         'foglie',
         'fiori-lavanda',
       );

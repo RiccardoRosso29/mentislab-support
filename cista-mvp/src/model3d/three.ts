@@ -3,6 +3,8 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildPieces, type Dims, type Piece } from './build';
 import type { MaterialKey, ModelSpec } from './spec';
+import { MAT_TEX, pbrMaps } from './texlib';
+import { latheGeometry, leavesGeometry } from './organic';
 
 const M = 0.01; // cm → m
 
@@ -50,6 +52,7 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'plastica-colorata': { label: 'Plastica colorata', color: '#e2b23a', rough: 0.4 },
   'legno-grigio': { label: 'Legno invecchiato', color: '#8b8479', rough: 0.8, tex: 'wood' },
   brace: { label: 'Fuoco', color: '#ff8a2a', rough: 0.9 },
+  specchio: { label: 'Specchio', color: '#e8ecec', rough: 0.02, metal: 1 },
 };
 
 /** ripetizione della texture in cm */
@@ -125,19 +128,29 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
   const ck = `${key}:${color}`;
   const hit = matCache.get(ck);
   if (hit) return hit;
-  const map = look.tex ? texture(look.tex, color) : null;
+  const pbr = MAT_TEX[key];
   const fabric = look.tex === 'fabric' || key === 'materasso' || key === 'biancheria';
   // laccati e laminati lucidi: un velo trasparente sopra (clearcoat) come la vernice vera; tessuti: sheen
   const glossy = !fabric && !look.metal && look.rough < 0.4;
+  // texture fotografica (Poly Haven, CC0): colore, rilievo e ruvidezza veri; intanto la trama disegnata
+  const photo = pbr ? pbrMaps(pbr, look.tex ? texture(look.tex, color) : null, tint) : null;
+  const tinted = !!photo && (pbr!.mode === 'tint' || !!tint);
+  const map = photo ? photo.map : look.tex ? texture(look.tex, color) : null;
   const m = new THREE.MeshPhysicalMaterial({
-    color: map ? '#ffffff' : color,
-    roughness: look.rough,
+    color: map && !tinted ? '#ffffff' : color,
+    roughness: photo ? Math.min(1, look.rough + 0.35) : look.rough,
     metalness: look.metal ?? 0,
     ...(fabric ? { sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.2) } : {}),
     ...(glossy ? { clearcoat: 0.4, clearcoatRoughness: 0.25 } : {}),
     ...(look.opacity ? { transparent: true, opacity: look.opacity, depthWrite: false } : {}),
   });
-  if (map) {
+  if (photo) {
+    m.map = photo.map;
+    m.normalMap = photo.normalMap;
+    const k = pbr!.bump ?? 0.8;
+    m.normalScale.set(k, k);
+    m.roughnessMap = photo.roughnessMap;
+  } else if (map) {
     m.map = map;
     // rilievo dalla stessa trama: la trama del tessuto e le venature catturano la luce radente
     m.bumpMap = map;
@@ -231,7 +244,7 @@ function geometryFor(p: Piece): THREE.BufferGeometry {
   const h = Math.max(p.h, 0.05) * M;
   const d = Math.max(p.d, 0.05) * M;
   const look = LOOKS[p.mat];
-  const rep = look.tex ? REP[look.tex] : 100;
+  const rep = MAT_TEX[p.mat]?.cm ?? (look.tex ? REP[look.tex] : 100);
   if (p.axis === 'y' && (p.shape === 'cyl' || p.shape === 'taper')) {
     // disco rivolto in avanti: diametro su larghezza e altezza, spessore sulla profondità
     const r = (Math.min(p.w, p.h) / 2) * M;
@@ -241,6 +254,8 @@ function geometryFor(p: Piece): THREE.BufferGeometry {
     const r = (Math.min(p.w, p.d) / 2) * M;
     return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, h, 24);
   }
+  if (p.shape === 'lathe') return latheGeometry(w, h, d, p.prof ?? [1, 1], !!p.open);
+  if (p.shape === 'leaves') return leavesGeometry(w, h, d, p.leaf ?? 'crown', p.seed ?? 1);
   if (p.shape === 'cushion') return cushionGeometry(w, h, d, Math.max(0.001, (p.r ?? 4) * M), rep * M);
   if (p.shape === 'rbox') {
     const g = new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, (p.r ?? 1) * M));
@@ -255,13 +270,49 @@ function geometryFor(p: Piece): THREE.BufferGeometry {
   return g;
 }
 
+/** foglie: due facce e colore per foglia (la tinta del materiale resta quella scelta) */
+const leafMats = new Map<THREE.Material, THREE.Material>();
+function leafMaterial(m: THREE.MeshStandardMaterial) {
+  let x = leafMats.get(m);
+  if (!x) {
+    const c = m.clone();
+    c.vertexColors = true;
+    c.side = THREE.DoubleSide;
+    c.roughness = 0.62;
+    if (c instanceof THREE.MeshPhysicalMaterial) {
+      c.sheen = 0.4;
+      c.sheenColor = new THREE.Color('#d9f0a8');
+    }
+    leafMats.set(m, (x = c));
+  }
+  return x;
+}
+/** pezzi torniti cavi (vasi, paralumi): l'interno si vede */
+const twoMats = new Map<THREE.Material, THREE.Material>();
+function twoSided(m: THREE.MeshStandardMaterial) {
+  let x = twoMats.get(m);
+  if (!x) {
+    const c = m.clone();
+    c.side = THREE.DoubleSide;
+    twoMats.set(m, (x = c));
+  }
+  return x;
+}
+
 /** costruisce il modello 3D: gruppo con origine al centro della base, fronte verso +z (come il resto della scena) */
 export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string } = {}): THREE.Group {
   const g = new THREE.Group();
   for (const p of buildPieces(spec, dims)) {
     const tint = opts.tint && (p.mat === spec.mats.body || p.mat === spec.mats.front) ? opts.tint : undefined;
-    const mesh = new THREE.Mesh(geometryFor(p), materialFor(p.mat, tint));
+    const base = materialFor(p.mat, tint);
+    const mesh = new THREE.Mesh(geometryFor(p), p.shape === 'leaves' ? leafMaterial(base) : p.open ? twoSided(base) : base);
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
+    if (p.tilt) {
+      // inclinato all'indietro attorno alla base: la cima va verso il retro (-z)
+      const a = (p.tilt * Math.PI) / 180;
+      mesh.rotation.x = -a;
+      mesh.position.set(p.x * M, (p.z + (p.h / 2) * Math.cos(a)) * M, (p.y - (p.h / 2) * Math.sin(a)) * M);
+    }
     mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro';
     mesh.receiveShadow = true;
     g.add(mesh);

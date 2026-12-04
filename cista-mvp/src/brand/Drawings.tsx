@@ -134,7 +134,7 @@ export function Elevation({ product, className }: { product: Product; className?
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
   | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
-  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side' | 'walls-low' | 'clock' | 'info' | 'outdoor';
+  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side' | 'walls-low' | 'clock' | 'info' | 'outdoor' | 'done' | 'tag';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
@@ -383,10 +383,18 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     ),
     replace: (
       <>
-        <path d="M4 9.5a7.5 7.5 0 0 1 13.5-3.8L20 8" />
-        <path d="M20 3.5V8h-4.5" />
-        <path d="M20 14.5a7.5 7.5 0 0 1-13.5 3.8L4 16" />
-        <path d="M4 20.5V16h4.5" />
+        {/* due frecce opposte: scambia un oggetto con un altro */}
+        <path d="M4 8.5h14.5" />
+        <path d="m15 5 3.5 3.5L15 12" />
+        <path d="M20 15.5H5.5" />
+        <path d="M9 12 5.5 15.5 9 19" />
+      </>
+    ),
+    done: <path d="m5 12.5 4.5 4.5L19 7.5" strokeWidth="2.6" />,
+    tag: (
+      <>
+        <path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-7 7a1.5 1.5 0 0 1-2.1 0z" />
+        <circle cx="8" cy="8" r="1.4" />
       </>
     ),
     plus: <path d="M12 5v14M5 12h14" />,

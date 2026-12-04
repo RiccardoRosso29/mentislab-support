@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildObject, disposeObject } from './three';
+import { texturesSettled } from './texlib';
 import type { ModelSpec } from './spec';
 import type { Dims } from './build';
 
@@ -89,6 +90,12 @@ export function productShot(key: string, spec: ModelSpec, dims: Dims): Promise<s
   const hit = cache.get(key);
   if (hit) return hit;
   const job = queue.then(
+    async () => {
+      // prima i materiali (fanno partire le texture fotografiche), poi la foto quando sono arrivate
+      disposeObject(buildObject(spec, dims));
+      await Promise.race([texturesSettled(), new Promise((r) => setTimeout(r, 4000))]);
+    },
+  ).then(
     () =>
       new Promise<string>((res, rej) =>
         // una foto per fotogramma: la pagina resta fluida mentre le foto arrivano

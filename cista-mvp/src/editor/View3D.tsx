@@ -16,6 +16,7 @@ import { collisions, dragTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
+import { onTexLoad } from '../model3d/texlib';
 import { DEFAULT_WALL, DOOR_STYLES, WINDOW_STYLES } from '../model/finishes';
 import { finishMaterial, FINISH_REP } from '../model3d/walls';
 import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
@@ -230,6 +231,13 @@ function grassTexture() {
 }
 /** Sole con ombre. Riquadro d'ombra stretto sulla casa, puntato al suo centro, e bias:
  *  senza, sulle superfici compaiono righe chiaro/scuro (shadow acne) che cambiano muovendo la camera. */
+/** le texture fotografiche arrivano dopo: quando una è pronta, si ridisegna (la vista disegna solo su richiesta) */
+function TexRefresh() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => onTexLoad(invalidate), [invalidate]);
+  return null;
+}
+
 function SunLight({ center, span, night }: { center: THREE.Vector3; span: number; night: boolean }) {
   const ref = useRef<THREE.DirectionalLight>(null);
   const sh = Math.max(8, span * 0.75 + 3);
@@ -857,7 +865,7 @@ function Floors({ p }: { p: Project }) {
               useStore.getState().select({ kind: 'room', id: r.id });
             }}
           >
-            <meshStandardMaterial map={maps.map} roughnessMap={maps.roughnessMap} roughness={FLOOR_ROUGH[r.floor] * 1.6} side={THREE.DoubleSide} />
+            <meshStandardMaterial map={maps.map} roughnessMap={maps.roughnessMap} normalMap={maps.normalMap} normalScale={new THREE.Vector2(0.6, 0.6)} roughness={maps.photo ? 0.95 : FLOOR_ROUGH[r.floor] * 1.6} side={THREE.DoubleSide} />
           </mesh>
         );
       })}
@@ -1342,6 +1350,7 @@ export default function View3D() {
         <SelAnchor />
         <hemisphereLight args={night ? ['#3a4a7a', '#1c2a1c', 0.18] : ['#dff1ff', '#a9b98f', 0.8]} />
         <SunLight center={center} span={span} night={night} />
+        <TexRefresh />
         <ambientLight intensity={night ? 0.04 : 0.25} />
         {!low && <Ceilings p={project} walk={cam === 'walk'} />}
         <Lamps p={project} on={night} high={!low} />

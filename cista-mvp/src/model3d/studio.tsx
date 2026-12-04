@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { texturesSettled } from './texlib';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -53,7 +54,8 @@ export function RenderCapture() {
       if (req.quality === 'photo') {
         const phone = Math.min(screen.width, screen.height) < 600;
         // la scena si «fotografa» adesso: poi si può continuare a lavorare mentre il render calcola
-        const snap = import('./pathtrace').then((m) => {
+        // prima che arrivino le texture fotografiche (al massimo qualche secondo), poi la scena si congela
+        const snap = Promise.all([import('./pathtrace'), Promise.race([texturesSettled(), new Promise((r) => setTimeout(r, 6000))])]).then(([m]) => {
           let cam = camera;
           if (req.shot) {
             // foto della stanza: una fotocamera vera, ad altezza d'occhi, con le verticali dritte

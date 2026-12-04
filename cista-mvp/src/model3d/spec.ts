@@ -46,6 +46,7 @@ export const MATERIAL_KEYS = [
   'plastica-colorata',
   'legno-grigio',
   'brace',
+  'specchio',
 ] as const;
 export type MaterialKey = (typeof MATERIAL_KEYS)[number];
 
@@ -147,7 +148,17 @@ export type BedFrame = {
 export type CustomPart = {
   /** cosa rappresenta (es. «gamba anteriore sinistra»): serve a chi controlla */
   name: string;
-  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion';
+  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion' | 'lathe' | 'leaves';
+  /** lathe: raggi del profilo (frazioni del mezzo lato) dal basso all'alto */
+  prof?: number[];
+  /** lathe cavo in cima (vasi, paralumi) */
+  open?: boolean;
+  /** leaves: tipo di fogliame */
+  leaf?: 'broad' | 'crown' | 'hedge' | 'spike' | 'grass';
+  /** leaves: variante (piante uguali affiancate non sono identiche) */
+  seed?: number;
+  /** inclinazione all'indietro in gradi, attorno alla base del pezzo (schienali, gambe divaricate) */
+  tilt?: number;
   x: number;
   y: number;
   z: number;

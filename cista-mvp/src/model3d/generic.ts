@@ -24,7 +24,7 @@ function chair(it: Item): CustomPart[] {
     { name: 'telaio seduta', shape: 'rbox', r: 0.6, x: 0, y: 0, z: seatZ - 5, w: w - 2, d: d - 2, h: 3, role: 'detail' },
     { name: 'seduta', shape: 'cushion', x: 0, y: 0.5, z: seatZ - 2, w: w - 1, d: d - 2, h: 4.5, role: 'front' },
     ...[-1, 1].map<CustomPart>((sx) => ({ name: `montante ${sx < 0 ? 'sx' : 'dx'}`, shape: 'rbox', r: 0.6, x: sx * lx, y: -ly, z: seatZ - 3, w: leg, d: leg, h: h - seatZ + 3, role: 'detail' })),
-    { name: 'schienale', shape: 'rbox', r: 1, x: 0, y: -ly, z: h - Math.min(22, (h - seatZ) * 0.6), w: w - 1, d: 2.2, h: Math.min(22, (h - seatZ) * 0.6), role: 'body' },
+    { name: 'schienale', shape: 'rbox', r: 1, x: 0, y: -ly, z: h - Math.min(22, (h - seatZ) * 0.6), w: w - 1, d: 2.2, h: Math.min(22, (h - seatZ) * 0.6), role: 'body', tilt: 6 },
   ];
 }
 
@@ -206,16 +206,13 @@ function rack({ w, d, h }: Item): P[] {
 }
 
 function plant({ w, d, h }: Item): P[] {
-  const potH = Math.min(30, h * 0.26);
-  const stemTop = h * 0.45;
+  // vaso tornito con bordo, terra, e una pianta fatta di foglie vere su piccioli (come una pianta d'appartamento)
+  const potH = Math.min(32, h * 0.27);
+  const potW = Math.min(w, d) * 0.52;
   return [
-    part('vaso', 'taper', 0, 0, 0, w * 0.5, d * 0.5, potH, 'detail', { r: 1.25, mat: 'terracotta' }),
-    part('terra', 'cyl', 0, 0, potH - 2, w * 0.56, d * 0.56, 2, 'detail', { mat: 'marrone-nero' }),
-    part('fusto', 'cyl', 0, 0, potH, 2.2, 2.2, stemTop - potH + 4, 'detail', { mat: 'noce' }),
-    part('chioma', 'rbox', 0, 0, stemTop, w, d, (h - stemTop) * 0.55, 'body', { r: 50 }),
-    part('chioma', 'rbox', -w * 0.15, d * 0.1, stemTop + (h - stemTop) * 0.3, w * 0.65, d * 0.65, (h - stemTop) * 0.5, 'body', { r: 50 }),
-    part('chioma', 'rbox', w * 0.14, -d * 0.12, stemTop + (h - stemTop) * 0.4, w * 0.6, d * 0.6, (h - stemTop) * 0.45, 'body', { r: 50 }),
-    part('chioma', 'rbox', 0, 0, h - (h - stemTop) * 0.35, w * 0.45, d * 0.45, (h - stemTop) * 0.35, 'body', { r: 50 }),
+    part('vaso', 'lathe', 0, 0, 0, potW, potW, potH, 'detail', { mat: 'terracotta', prof: [0.7, 0.76, 0.84, 0.92, 0.97, 1], open: true }),
+    part('terra', 'cyl', 0, 0, potH * 0.86, potW * 0.88, potW * 0.88, 1.2, 'detail', { mat: 'marrone-nero' }),
+    part('foglie', 'leaves', 0, 0, potH * 0.8, w, d, h - potH * 0.8, 'body', { leaf: 'broad', seed: Math.round(w + d) }),
   ];
 }
 
@@ -224,16 +221,17 @@ function floorLamp({ w, d, h }: Item): P[] {
   return [
     part('base', 'cyl', 0, 0, 0, w * 0.75, d * 0.75, 2.5, 'detail'),
     part('stelo', 'cyl', 0, 0, 2.5, 2, 2, h - shade - 2.5 + 6, 'detail', { mat: 'metallo-cromo' }),
-    part('paralume', 'taper', 0, 0, h - shade, w, d, shade, 'body', { r: 0.78 }),
+    part('paralume', 'lathe', 0, 0, h - shade, w, d, shade, 'body', { prof: [1, 0.92, 0.85, 0.79], open: true }),
   ];
 }
 
 function tableLamp({ w, d, h }: Item): P[] {
   const shade = h * 0.42;
   return [
-    part('base', 'cyl', 0, 0, 0, w * 0.55, d * 0.55, 3, 'detail'),
-    part('stelo', 'cyl', 0, 0, 3, 1.6, 1.6, h - shade - 3 + 4, 'detail', { mat: 'metallo-cromo' }),
-    part('paralume', 'taper', 0, 0, h - shade, w, d, shade, 'body', { r: 0.72 }),
+    // base tornita in ceramica a forma di vaso, paralume tronco-conico aperto
+    part('base', 'lathe', 0, 0, 0, w * 0.5, d * 0.5, (h - shade) * 0.82, 'detail', { mat: 'ceramica', prof: [0.55, 0.85, 1, 0.92, 0.6, 0.3, 0.22] }),
+    part('stelo', 'cyl', 0, 0, (h - shade) * 0.8, 1.4, 1.4, (h - shade) * 0.2 + 4, 'detail', { mat: 'ottone' }),
+    part('paralume', 'lathe', 0, 0, h - shade, w, d, shade, 'body', { prof: [1, 0.9, 0.8, 0.72], open: true }),
   ];
 }
 
@@ -256,7 +254,7 @@ function pendant({ w, d, h }: Item): P[] {
   return [
     part('rosone', 'cyl', 0, 0, h - 3, 12, 12, 3, 'detail'),
     part('cavo', 'cyl', 0, 0, shade - 2, 0.6, 0.6, h - shade, 'detail'),
-    part('paralume', 'taper', 0, 0, 0, w, d, shade, 'body', { r: 0.35 }),
+    part('paralume', 'lathe', 0, 0, 0, w, d, shade, 'body', { prof: [1, 0.93, 0.7, 0.42, 0.24, 0.16, 0.14], open: true }),
     part('lampadina', 'cyl', 0, 0, 1, w * 0.3, d * 0.3, 3, 'front'),
   ];
 }
@@ -400,7 +398,20 @@ export function genericSpec(it: Item): ModelSpec | null {
     case 'shelf':
       return { family: 'custom', parts: [part('ripiano', 'rbox', 0, 0, 0, it.w, it.d, it.h, 'body', { r: 0.5 })], mats: { body: 'rovere-chiaro' }, source: src };
     case 'rug':
-      return { family: 'custom', parts: [part('tappeto', 'box', 0, 0, 0, it.w, it.d, it.h, 'body')], mats: { body: 'lana' }, source: src };
+      // tappeto in lana con un bordo a contrasto e le frange sui lati corti
+      return {
+        family: 'custom',
+        parts: [
+          part('tappeto', 'rbox', 0, 0, 0, it.w, it.d - 6, it.h - 0.15, 'body', { r: Math.min(0.6, it.h / 2 - 0.1) }),
+          ...[-1, 1].flatMap((sx) => [part('bordo', 'box', sx * (it.w / 2 - 4), 0, it.h - 0.15, 3, it.d - 14, 0.15, 'front'), part('bordo', 'box', 0, sx * (it.d / 2 - 10), it.h - 0.15, it.w - 5, 3, 0.15, 'front')]),
+          ...[-1, 1].flatMap((sy) => {
+            const n = Math.min(36, Math.max(6, Math.round(it.w / 3)));
+            return Array.from({ length: n }, (_, k) => part('frangia', 'box', -it.w / 2 + 1.5 + ((it.w - 3) * k) / (n - 1), sy * (it.d / 2 - 1.5), 0, Math.min(1.2, (it.w / n) * 0.35), 3, 0.4, 'detail'));
+          }),
+        ],
+        mats: { body: 'lana', front: 'tessuto-grigio-scuro', detail: 'materasso' },
+        source: src,
+      };
     case 'plant':
       return { family: 'custom', parts: plant(it), mats: { body: 'foglie', detail: 'terracotta' }, source: src };
     case 'floor-lamp':

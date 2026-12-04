@@ -1,3 +1,4 @@
+import { FLOOR_TEX, pbrMaps } from './texlib';
 import * as THREE from 'three';
 
 /**
@@ -8,6 +9,9 @@ import * as THREE from 'three';
  */
 import type { FloorMaterial } from '../model/types';
 export type FloorKind = FloorMaterial;
+
+/** lato reale delle texture fotografiche, in metri (vince sulla tabella qui sotto) */
+const PHOTO_REPEAT = Object.fromEntries(Object.entries(FLOOR_TEX).map(([k, t]) => [k, t.cm / 100]));
 
 /** quanti metri copre una ripetizione della texture */
 export const FLOOR_REPEAT_M: Record<FloorKind, number> = {
@@ -35,6 +39,7 @@ export const FLOOR_REPEAT_M: Record<FloorKind, number> = {
   porphyry: 0.8,
   grass: 1.5,
   gravel: 1,
+  ...PHOTO_REPEAT,
 };
 /** ruvidità media: moltiplicata per la mappa */
 export const FLOOR_ROUGH: Record<FloorKind, number> = {
@@ -603,7 +608,7 @@ function gravel() {
   return { col, rough };
 }
 
-const cache = new Map<FloorKind, { map: THREE.Texture; roughnessMap: THREE.Texture }>();
+const cache = new Map<FloorKind, { map: THREE.Texture; roughnessMap: THREE.Texture; normalMap: THREE.Texture | null; photo: boolean }>();
 
 export function floorMaps(kind: FloorKind) {
   const hit = cache.get(kind);
@@ -663,7 +668,11 @@ export function floorMaps(kind: FloorKind) {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  const res = { map: mk(c.col, true), roughnessMap: mk(c.rough, false) };
+  // pavimenti fotografici (Poly Haven, CC0): finché la foto non arriva si vede quello disegnato
+  const ph = FLOOR_TEX[kind] ? pbrMaps(FLOOR_TEX[kind], mk(c.col, true)) : null;
+  const res = ph
+    ? { map: ph.map, roughnessMap: ph.roughnessMap, normalMap: ph.normalMap, photo: true }
+    : { map: mk(c.col, true), roughnessMap: mk(c.rough, false), normalMap: null, photo: false };
   cache.set(kind, res);
   return res;
 }

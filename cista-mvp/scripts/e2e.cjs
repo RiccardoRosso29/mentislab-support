@@ -296,6 +296,11 @@ const check = (name, ok, detail = '') => {
     const afterP = await proj();
     const after = afterP.items.find((i) => i.id === before.id);
     check('Telefono: «Sostituisci» cambia il mobile e lo lascia al suo posto', repl && after && after.productId !== before.productId && afterP.items.length === 3);
+    // spunta verde: chiude la selezione, l'anello sparisce
+    const doneBg = await m.locator('[data-testid=m-done]').evaluate((e) => getComputedStyle(e).backgroundColor).catch(() => '');
+    await m.click('[data-testid=m-done]');
+    await m.waitForTimeout(300);
+    check('Telefono: la spunta verde «Fatto» chiude la selezione', ((c) => c && c[1] > c[0] + 60 && c[1] > c[2] + 30)(doneBg.match(/\d+/g)?.map(Number)) && !(await m.locator('[data-testid=m-ring]').count()), doneBg);
     // stanza: pavimento e pittura dall'anello di azioni
     await m.locator('polygon[data-k=room]').first().click({ position: { x: 12, y: 12 } });
     await m.waitForSelector('[data-testid=m-floor]', { timeout: 3000 }).catch(() => null);

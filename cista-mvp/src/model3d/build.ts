@@ -13,7 +13,17 @@ export type Piece = {
   h: number;
   mat: MaterialKey;
   /** cushion: imbottito, spigoli morbidi e facce bombate (ingombro identico alla scatola) */
-  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion';
+  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion' | 'lathe' | 'leaves';
+  /** lathe: raggi del profilo (frazioni del mezzo lato) dal basso all'alto */
+  prof?: number[];
+  /** lathe cavo in cima (vasi, paralumi) */
+  open?: boolean;
+  /** leaves: tipo di fogliame */
+  leaf?: 'broad' | 'crown' | 'hedge' | 'spike' | 'grass';
+  /** leaves: variante (piante uguali affiancate non sono identiche) */
+  seed?: number;
+  /** inclinazione all'indietro in gradi, attorno alla base del pezzo (schienali, gambe divaricate) */
+  tilt?: number;
   /** raggio dello smusso (rbox) */
   r?: number;
   /** cilindri: rapporto raggio in alto / in basso */
@@ -210,7 +220,8 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   const bw = (w - armL - armR) / Math.max(1, s.backCushions);
   const bD = 16;
   for (let k = 0; k < s.backCushions; k++) {
-    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 - 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 6), shape: 'cushion' });
+    // cuscini dello schienale appoggiati, leggermente inclinati all'indietro come quelli veri
+    out.push({ ...rbox(-w / 2 + armL + bw * (k + 0.5), -d / 2 + s.backD + bD / 2 + 1, s.seatH, bw - 1, bD, Math.max(10, h - s.seatH - 4), front, 6), shape: 'cushion', tilt: 9 });
   }
   // gambe
   if (legH > 0) {
@@ -329,6 +340,9 @@ function custom(s: Custom, m: Dims, mats: Record<'body' | 'front' | 'detail', Ma
       mat: q.mat ?? mats[q.role] ?? mats.body,
       shape: q.shape,
       ...(q.axis ? { axis: q.axis } : {}),
+      ...(q.prof ? { prof: q.prof, open: q.open } : {}),
+      ...(q.leaf ? { leaf: q.leaf, seed: q.seed } : {}),
+      ...(q.tilt ? { tilt: q.tilt } : {}),
       ...(q.shape === 'rbox' ? { r: q.r ?? 1 } : q.shape === 'taper' ? { taper: q.r ?? 0.6 } : {}),
     }));
   if (!raw.length) return [box(0, 0, 0, m.w, m.d, m.h, mats.body)];

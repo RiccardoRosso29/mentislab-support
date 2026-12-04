@@ -1,0 +1,171 @@
+{
+ "white_oak_veneer": {
+  "cm": 50.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "White Oak Veneer"
+ },
+ "oak_veneer_01": {
+  "cm": 183.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Oak Veneer 01"
+ },
+ "walnut_veneer": {
+  "cm": 180.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Walnut Veneer"
+ },
+ "smoked_walnut_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Smoked Walnut Veneer"
+ },
+ "teak_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Teak Veneer"
+ },
+ "washed_grey_oak_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "Washed Grey Oak Veneer"
+ },
+ "white_maple_veneer": {
+  "cm": 100.0,
+  "authors": [
+   "Jenelle van Heerden"
+  ],
+  "name": "White Maple Veneer"
+ },
+ "rough_linen": {
+  "cm": 27.1,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Rough Linen"
+ },
+ "waffle_pique_cotton": {
+  "cm": 28.1,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Waffle Pique Cotton"
+ },
+ "stretch_poplin": {
+  "cm": 29.1,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Stretch Poplin"
+ },
+ "poly_wool_herringbone": {
+  "cm": 27.0,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Poly Wool Herringbone"
+ },
+ "velour_velvet": {
+  "cm": 28.4,
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "name": "Velour Velvet"
+ },
+ "brown_leather": {
+  "cm": 40.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Brown Leather"
+ },
+ "leather_white": {
+  "cm": 30.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Leather White"
+ },
+ "concrete_floor_01": {
+  "cm": 200.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Concrete Floor 01"
+ },
+ "clay_plaster": {
+  "cm": 200.0,
+  "authors": [
+   "Amal Kumar"
+  ],
+  "name": "Clay Plaster"
+ },
+ "tatami_mat": {
+  "cm": 180.0,
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "name": "Tatami Mat"
+ },
+ "wood_floor": {
+  "cm": 170.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Wood Floor"
+ },
+ "laminate_floor_02": {
+  "cm": 170.0,
+  "authors": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ],
+  "name": "Laminate Floor 02"
+ },
+ "herringbone_parquet": {
+  "cm": 340.0,
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "name": "Herringbone Parquet"
+ },
+ "marble_01": {
+  "cm": 150.0,
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "name": "Marble 01"
+ },
+ "terracotta_floor_tiles": {
+  "cm": 208.0,
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "name": "Terracotta Floor Tiles"
+ },
+ "gravel_floor_02": {
+  "cm": 200.0,
+  "authors": [
+   "Jenelle van Heerden",
+   "Dimitrios Savva"
+  ],
+  "name": "Gravel Floor 02"
+ }
+}
