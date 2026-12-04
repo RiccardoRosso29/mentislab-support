@@ -229,10 +229,20 @@ function grassTexture() {
   return grassTex;
 }
 function Lawn({ center, span }: { center: THREE.Vector3; span: number }) {
+  // abbastanza grande da non vederne il bordo neppure dall'alto con la casa intera nell'inquadratura
+  const r = Math.max(40, span * 6);
+  const map = useMemo(() => {
+    const t = grassTexture().clone();
+    // stessa grana dell'erba (una piastrella ogni ~1,5 m) qualunque sia la grandezza del prato
+    t.repeat.set((2 * r) / 1.5, (2 * r) / 1.5);
+    t.needsUpdate = true;
+    return t;
+  }, [r]);
+  useEffect(() => () => map.dispose(), [map]);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, -0.012, center.z]} receiveShadow>
-      <circleGeometry args={[Math.max(30, span * 3), 64]} />
-      <meshStandardMaterial map={grassTexture()} roughness={0.95} />
+      <circleGeometry args={[r, 96]} />
+      <meshStandardMaterial map={map} roughness={0.95} />
     </mesh>
   );
 }
@@ -1017,8 +1027,8 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
 
   // solo in sviluppo: i test e2e proiettano i mobili sullo schermo per trascinarli
   useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as { __cista3d: unknown }).__cista3d = { camera, gl };
-  }, [camera, gl]);
+    if (import.meta.env.DEV) (window as unknown as { __cista3d: unknown }).__cista3d = { camera, gl, scene, invalidate, get controls() { return ctl.current; } };
+  }, [camera, gl, scene, invalidate]);
 
   /*
    * spostare i mobili nel 3D senza toglierti la vista:

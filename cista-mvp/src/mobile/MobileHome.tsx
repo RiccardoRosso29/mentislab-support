@@ -98,10 +98,8 @@ export default function MobileHome() {
             </a>
           )}
           {demos.map(({ d, p }) => (
-            <a key={d.id} className="h-proj" href={`#${d.route}`} data-testid={`m-demo-${d.route}`}>
-              <span className="h-proj-img">
-                <ProjectThumb p={p} />
-              </span>
+            <a key={d.id} className="h-proj h-demo" href={`#${d.route}`} data-testid={`m-demo-${d.route}`}>
+              <img className="h-demo-img" src={d.img} alt="" loading="lazy" width={1600} height={900} />
               <span>
                 <b>{d.title}</b>
                 <span>

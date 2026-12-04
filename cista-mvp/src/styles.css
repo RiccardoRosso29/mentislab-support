@@ -1004,4 +1004,8 @@ button.l-line-what { padding: 0; border: 0; background: none; color: inherit; fo
 .roofp .m-wide { width: 100%; justify-content: center; }
 .lib .roofp .m-swatch-img { height: 60px; }
 .lib-sub { margin: 10px 0 0; font-weight: 650; }
+.demo-card .demo-img { display: block; width: calc(100% + 32px); max-width: none; margin: -16px -16px 12px; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: #b9c9a3; }
+.h-proj.h-demo { grid-template-columns: 1fr; gap: 10px; padding: 0 0 12px; overflow: hidden; }
+.h-proj.h-demo > span { padding: 0 14px; }
+.h-demo-img { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; background: #b9c9a3; }
 .demo-card { text-decoration: none; color: inherit; transition: transform .12s; } .demo-card:hover { transform: translateY(-2px); }

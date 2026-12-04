@@ -49,6 +49,7 @@ export default function Home() {
         <div className="steps demos">
           {DEMOS.map((d) => (
             <a key={d.id} className="step demo-card" href={`#${d.route}`} data-testid={`cta-${d.route}`}>
+              <img className="demo-img" src={d.img} alt={`${d.title}: render 3D dall'alto`} loading="lazy" width={1600} height={900} />
               <h3>{d.title}</h3>
               <p className="note">{d.hint}</p>
             </a>

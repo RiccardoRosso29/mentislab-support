@@ -1,0 +1,141 @@
+<title>Loghi CiSta!</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&family=Space+Grotesk:wght@700&family=Manrope:wght@800&family=Outfit:wght@700;800&family=Saira+Stencil+One&family=Unbounded:wght@700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: una tavola di proposte di marchio, da confrontare a colpo d'occhio
+   IDEA il foglio di presentazione di uno studio: ogni proposta su chiaro, su scuro e come icona vera
+   PICTURE la schermata Home di un telefono con le 10 icone affiancate, più le favicon in una scheda del browser
+   COLOUR bianco carta, inchiostro #16181d, giallo nastro #ffc21a del marchio attuale
+   TYPE Barlow 600 per titoli e testo (la voce dell'app); ogni logo usa il suo carattere
+   LAYOUT laptop: titolo sopra, telefono a sinistra e favicon a destra, poi schede a due colonne; telefono: una colonna */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1114);--ink:light-dark(#16181d,#eef0f2);--muted:light-dark(#5b6068,#a4a9b1);--line:light-dark(#e4e5e8,#2a2d33);--panel:light-dark(#f6f6f4,#181b20);--y:#ffc21a;--k:#16181d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,4.4vw,48px)/1.05 Barlow,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.lead{max-width:62ch;color:var(--muted);margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:stretch}
+.phone{align-self:start;background:linear-gradient(160deg,#2b3a55,#7a5c7e 55%,#e0a36b);border-radius:34px;padding:34px 22px 26px;border:8px solid #0b0c0e;max-width:440px;width:100%;justify-self:center}
+.home{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px}
+.app{display:grid;justify-items:center;gap:5px;color:#fff;font:600 12px/1.1 Barlow,sans-serif;text-align:center;text-shadow:0 1px 2px rgb(0 0 0/.4)}
+.app svg{width:100%;max-width:62px;height:auto;filter:drop-shadow(0 2px 4px rgb(0 0 0/.25))}
+.side{display:grid;gap:18px;align-content:start}
+.tabs{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.tab{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;white-space:nowrap;overflow:hidden}
+.tab svg{width:16px;height:16px;flex:none}
+.tab span{overflow:hidden;text-overflow:ellipsis}
+.note{color:var(--muted);font-size:15px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg);display:grid}
+.light{background:#fbfaf7;display:grid;place-items:center;min-height:190px;padding:28px 18px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border-top:1px solid var(--line)}
+.dark{background:#16181d;display:grid;place-items:center;padding:20px 12px;min-height:120px}
+.icons{display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:16px 12px;background:var(--panel)}
+.icons svg{display:block}
+.meta{padding:14px 18px 18px;border-top:1px solid var(--line)}
+.meta h2{font:600 22px/1.2 Barlow,sans-serif;margin:0 0 4px;letter-spacing:-.01em}
+.meta p{margin:0;color:var(--muted);font-size:15px}
+.wm{display:inline-flex;align-items:center;white-space:nowrap;line-height:1}
+.wm svg{display:block}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.row{grid-template-columns:minmax(0,1fr)}.light{min-height:150px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>Dieci loghi per CiSta!</h1>
+  <p class="lead">Ogni proposta in versione estesa, su chiaro e su scuro, e come icona dell'app: grande, sulla schermata Home e a 29 px, la misura più piccola di iOS. Sotto, le stesse icone come favicon di una scheda del browser.</p>
+  <div class="top">
+    <div class="phone" aria-label="Le dieci icone sulla schermata Home"><div class="home" id="home"></div></div>
+    <div class="side">
+      <div class="tabs" id="tabs" aria-label="Favicon a 16 px"></div>
+      <p class="note">Tutte le proposte tengono il giallo del metro e il nero dell'app attuale, così si possono provare senza rifare i colori dell'interfaccia. Quella scelta si ridisegna in vettoriale pulito, con il carattere convertito in tracciati, per l'icona iOS a 1024 px e per la favicon.</p>
+    </div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap grid" id="grid"></div></div>
+
+<script>
+{
+const Y = '#ffc21a', K = '#16181d', W = '#fbf8f3', G = '#3fae6a', R = '#c8553d', GR = '#8b8f96';
+
+// il «!» a metro del marchio attuale, nel riquadro 14 × 36
+const tape = (ink = K, t = Y, outline = true) => `<rect x="3.6" y="2.2" width="6.8" height="19.6" fill="${t}" ${outline ? `stroke="${ink}" stroke-width="1.2"` : ''}/><path d="${[0,1,2,3,4,5,6].map(i => `M3.6 ${(5 + i * 2.4).toFixed(1)}h${i % 2 ? 2 : 3.6}`).join('')}" stroke="${ink}" stroke-width="1.1"/><rect x="2.6" y=".6" width="8.8" height="2.6" rx=".8" fill="${ink}"/><rect x="1" y="24.4" width="12" height="10.8" rx="3.4" fill="${t}" stroke="${ink}" stroke-width="1.3"/><circle cx="7" cy="29.8" r="3" fill="${ink}"/><circle cx="7" cy="29.8" r="1.05" fill="${t}"/>`;
+const svg = (vb, body, h) => `<svg viewBox="${vb}" style="height:${h};width:auto" aria-hidden="true">${body}</svg>`;
+const tile = (bg, body) => `<rect width="100" height="100" rx="22.4" fill="${bg}"/>${body}`;
+
+// alfabeto a quadretti 5 × 7 per la proposta «millimetrata»
+const PX = { C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'], I: ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###'], S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'], T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'], A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'], '!': ['#', '#', '#', '#', '#', '.', '#'] };
+const pixels = (word, x0, y0, c, colorOf) => { let x = x0, out = ''; for (const ch of word) { const g = PX[ch]; g.forEach((row, j) => [...row].forEach((v, i) => { if (v === '#') out += `<rect x="${x + i * c}" y="${y0 + j * c}" width="${c}" height="${c}" fill="${colorOf(ch)}"/>`; })); x += (g[0].length + 1) * c; } return { out, w: x - x0 - c }; };
+const grid = (w, h, s, col) => { let d = ''; for (let x = 0; x <= w; x += s) d += `M${x} 0V${h}`; for (let y = 0; y <= h; y += s) d += `M0 ${y}H${w}`; return `<path d="${d}" stroke="${col}" stroke-width=".5"/>`; };
+
+const C = [
+  {
+    name: 'Metro', idea: 'Il marchio di oggi, ripulito: il punto esclamativo è un metro a nastro. Sull\'icona resta solo il metro, grande e leggibile anche a 29 px.',
+    word: (dark) => `<span class="wm" style="font:700 64px 'Barlow Condensed';color:${dark ? W : K};gap:4px">CiSta${svg('0 0 14 36', tape(K, Y, true), '54px')}</span>`,
+    icon: () => tile(K, `<g transform="translate(36.5 14) scale(1.95)">${tape(K, Y, false)}</g>`),
+  },
+  {
+    name: 'Quota', idea: 'Una quota da disegno tecnico: il mobile entra esattamente tra le due linee di riferimento. È l\'idea del prodotto detta senza parole.',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="flex-direction:column;align-items:stretch;gap:8px"><span style="font:700 56px 'Space Grotesk';letter-spacing:-.03em;color:${c}">ci sta</span><svg viewBox="0 0 200 14" preserveAspectRatio="none" style="height:14px;width:100%"><path d="M1 0V14M199 0V14" stroke="${c}" stroke-width="2"/><path d="M2 7H198" stroke="${Y}" stroke-width="3"/><path d="M2 7l9-5v10zM198 7l-9-5v10z" fill="${Y}"/></svg></span>`; },
+    icon: () => tile(Y, `<path d="M24 18V82M76 18V82" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M27 28H73" stroke="${K}" stroke-width="4"/><path d="M27 28l9-6v12zM73 28l-9-6v12z" fill="${K}"/><rect x="26.5" y="52" width="9" height="26" rx="3.5" fill="${K}"/><rect x="64.5" y="52" width="9" height="26" rx="3.5" fill="${K}"/><rect x="33" y="42" width="34" height="20" rx="4" fill="${K}"/><rect x="33" y="63" width="34" height="15" rx="3" fill="${K}"/>`),
+  },
+  {
+    name: 'Pianta', idea: 'La stanza vista dalla planimetria: muri pieni, la porta con il suo arco d\'apertura in giallo. Parla subito di casa e di misure.',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="gap:14px">${svg('0 0 60 60', `<path d="M6 34V6H54V54H34" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="square"/><path d="M14 54A20 20 0 0 1 34 34" fill="none" stroke="${Y}" stroke-width="3"/><path d="M14 54H6V46" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="square"/><path d="M34 34V54" stroke="${Y}" stroke-width="3"/>`, '54px')}<span style="font:800 52px Manrope;letter-spacing:-.03em;color:${c}">cista</span></span>`; },
+    icon: () => tile(W, `<path d="M18 54V18H82V82H54" fill="none" stroke="${K}" stroke-width="10"/><path d="M18 70V82H30" fill="none" stroke="${K}" stroke-width="10"/><path d="M30 82A24 24 0 0 1 54 58" fill="none" stroke="${Y}" stroke-width="4"/><path d="M54 58V82" stroke="${Y}" stroke-width="4"/><rect x="28" y="28" width="26" height="18" rx="3" fill="${GR}" opacity=".55"/>`),
+  },
+  {
+    name: 'Casa', idea: 'Una casetta con il metro come porta: il marchio dice «casa» prima ancora del nome, utile tra le icone di un telefono.',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="gap:6px;font:800 58px Outfit;letter-spacing:-.02em;color:${c}">CiSta${svg('0 0 40 44', `<path d="M3 20L20 5L37 20V42H3Z" fill="${c}"/><g transform="translate(13.6 14) scale(.9)">${tape(c, Y, false)}</g>`, '46px')}</span>`; },
+    icon: () => tile(Y, `<path d="M16 48L50 18L84 48V84H16Z" fill="${K}"/><path d="M10 50L50 14L90 50" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round"/><g transform="translate(40.5 36) scale(1.35)">${tape(K, Y, false)}</g>`),
+  },
+  {
+    name: 'Livella', idea: 'La bolla della livella in mezzo alle tacche: tutto a posto, ci sta. La bolla diventa anche il puntino della «i».',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="font:700 60px Outfit;letter-spacing:-.02em;color:${c}">c<span style="position:relative">ı${svg('0 0 34 16', `<rect x="1" y="1" width="32" height="14" rx="7" fill="${G}" stroke="${c}" stroke-width="2"/><ellipse cx="17" cy="8" rx="6" ry="4" fill="${W}"/><path d="M9 3V13M25 3V13" stroke="${c}" stroke-width="1.6"/>`, '15px').replace('<svg', '<svg style="position:absolute;left:50%;top:15px;transform:translateX(-50%);height:15px;width:auto"')}</span>sta</span>`; },
+    icon: () => tile(K, `<rect x="8" y="36" width="84" height="28" rx="6" fill="${Y}"/><rect x="30" y="41" width="40" height="18" rx="9" fill="${G}" stroke="${K}" stroke-width="2.5"/><ellipse cx="50" cy="50" rx="8" ry="5" fill="${W}"/><path d="M39 42V58M61 42V58" stroke="${K}" stroke-width="2.2"/><circle cx="17" cy="50" r="3" fill="${K}"/><circle cx="83" cy="50" r="3" fill="${K}"/>`),
+  },
+  {
+    name: 'Millimetrata', idea: 'Lettere fatte di quadretti, come su un foglio a quadretti: precise al centimetro. Il «!» giallo è l\'unico accento.',
+    word: (dark) => { const c = 7, p = pixels('CISTA!', 0, 0, c, (ch) => ch === '!' ? Y : (dark ? W : K)); return svg(`-7 -7 ${p.w + 14} ${7 * c + 14}`, grid(p.w + 14, 7 * c + 14, 7, dark ? '#3a3e46' : '#e3dccb').replace('<path', '<path transform="translate(-7 -7)"') + p.out, '62px'); },
+    icon: () => { const c = 8, p = pixels('C!', 0, 0, c, (ch) => ch === '!' ? Y : K); const x0 = (100 - p.w) / 2; return tile(W, `<g opacity=".9">${grid(100, 100, 4, '#eadfc6')}</g>${grid(100, 100, 8, '#dccfae')}<g transform="translate(${x0} 22)">${p.out}</g>`); },
+  },
+  {
+    name: 'Cantiere', idea: 'Lettere a stencil e la fascia gialla e nera del cantiere: il tono del fai-da-te e dei lavori in casa, forte e riconoscibile.',
+    word: (dark) => `<span class="wm" style="flex-direction:column;align-items:stretch;gap:6px"><span style="font:400 60px 'Saira Stencil One';color:${dark ? W : K}">CI STA!</span><svg viewBox="0 0 220 10" preserveAspectRatio="none" style="height:10px;width:100%"><defs><pattern id="hz${dark ? 1 : 0}" width="14" height="10" patternUnits="userSpaceOnUse"><rect width="14" height="10" fill="${Y}"/><path d="M0 10L7 0H14L7 10Z" fill="${K}"/></pattern></defs><rect width="220" height="10" fill="url(#hz${dark ? 1 : 0})"/></svg></span>`,
+    icon: () => tile(Y, `<defs><clipPath id="ic7"><rect width="100" height="100" rx="22.4"/></clipPath></defs><g clip-path="url(#ic7)"><path d="${[...Array(8)].map((_, i) => `M${-20 + i * 20} 100L${-6 + i * 20} 80H${4 + i * 20}L${-10 + i * 20} 100Z`).join('')}" fill="${K}"/></g><text x="50" y="62" text-anchor="middle" font-family="Saira Stencil One" font-size="42" fill="${K}">CS!</text>`),
+  },
+  {
+    name: 'Isometrico', idea: 'Un blocco in assonometria che scivola nel suo incavo: richiama il 3D dell\'app e l\'idea che il pezzo combaci.',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="gap:14px">${svg('0 0 52 56', `<path d="M26 4L48 16L26 28L4 16Z" fill="${Y}"/><path d="M4 16L26 28V52L4 40Z" fill="${c}"/><path d="M48 16L26 28V52L48 40Z" fill="${GR}"/>`, '52px')}<span style="font:700 46px Unbounded;letter-spacing:-.03em;color:${c}">cista</span></span>`; },
+    icon: () => tile(K, `<path d="M14 58L50 78L86 58" fill="none" stroke="${GR}" stroke-width="3" stroke-dasharray="4 4"/><path d="M50 18L80 35L50 52L20 35Z" fill="${Y}"/><path d="M20 35L50 52V82L20 65Z" fill="${W}"/><path d="M80 35L50 52V82L80 65Z" fill="${GR}"/>`),
+  },
+  {
+    name: 'Spunta', idea: 'Una spunta il cui tratto lungo è un righello: «misurato e verificato». Funziona anche come badge accanto ai prodotti che ci stanno.',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="gap:12px"><span style="font:800 54px Manrope;letter-spacing:-.03em;color:${c}">ci sta</span>${svg('0 0 50 50', `<rect width="50" height="50" rx="12" fill="${Y}"/><path d="M12 26L21 35L39 14" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`, '46px')}</span>`; },
+    icon: () => tile(Y, `<path d="M22 52L42 72" stroke="${K}" stroke-width="13" stroke-linecap="round"/><path d="M42 72L80 28" stroke="${K}" stroke-width="13" stroke-linecap="round"/><path d="${[0,1,2,3,4].map(i => { const t = .2 + i * .15, x = 42 + 38 * t, y = 72 - 44 * t; return `M${x.toFixed(1)} ${y.toFixed(1)}l${i % 2 ? 3 : 5} ${i % 2 ? 2.6 : 4.3}`; }).join('')}" stroke="${Y}" stroke-width="2.2" stroke-linecap="round"/>`),
+  },
+  {
+    name: 'Monogramma', idea: 'Un carattere con le grazie e un punto quadrato giallo dentro la «C»: tono da rivista d\'arredo, elegante, senza illustrazioni.',
+    word: (dark) => { const c = dark ? W : K; return `<span class="wm" style="font:400 66px 'DM Serif Display';color:${c};gap:2px">Cista<span style="display:inline-block;width:13px;height:13px;background:${Y};align-self:flex-end;margin-bottom:12px;margin-left:3px"></span></span>`; },
+    icon: () => tile(K, `<text x="47" y="74" text-anchor="middle" font-family="DM Serif Display" font-size="78" fill="${W}">C</text><rect x="53" y="49" width="9" height="9" fill="${Y}"/>`),
+  },
+];
+
+const icon = (c, i, px) => `<svg viewBox="0 0 100 100" width="${px}" height="${px}" role="img" aria-label="Icona ${c.name}">${c.icon().replaceAll('id="ic7"', `id="ic7-${px}"`).replaceAll('url(#ic7)', `url(#ic7-${px})`)}</svg>`;
+document.getElementById('home').innerHTML = C.map((c, i) => `<div class="app">${icon(c, i, 62)}<span>${c.name}</span></div>`).join('') + `<div class="app" style="grid-column:span 2;align-self:end;opacity:.85;text-shadow:none;font-weight:400">Schermata Home, icone a 62 px</div>`;
+document.getElementById('tabs').innerHTML = C.map((c, i) => `<div class="tab">${icon(c, i, 16).replace('width="16"', 'width="16" data-fav')}<span>${c.name} · CiSta!</span></div>`).join('');
+document.getElementById('grid').innerHTML = C.map((c, i) => `
+  <article class="card">
+    <div class="light">${c.word(false)}</div>
+    <div class="row">
+      <div class="dark">${c.word(true).replace(/(\d+)px/g, (m, n) => Math.round(n * .62) + 'px')}</div>
+      <div class="icons">${icon(c, i, 96)}${icon(c, i, 48)}${icon(c, i, 29)}</div>
+    </div>
+    <div class="meta"><h2>${c.name}</h2><p>${c.idea}</p></div>
+  </article>`).join('');
+}
+</script>
