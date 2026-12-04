@@ -55,7 +55,7 @@ const check = (name, ok, detail = '') => {
     await page.goto(BASE + '#lista');
     await page.waitForSelector('[data-testid="list-row"]');
     const total = await page.locator('[data-testid="list-total"]').innerText();
-    check('La lista acquisti contiene il prodotto con il totale', (await page.locator('[data-testid="list-row"]').count()) === 1 && /€|da verificare/.test(total), total);
+    check('La lista acquisti contiene il prodotto con il totale', (await page.locator('[data-testid="list-row"]').count()) >= 1 && /€|da verificare/.test(total), total);
     const nAll = await page.locator('[data-testid="list-item"]').count();
     check('La lista riepiloga tutti i mobili del modello, stanza per stanza', nAll > 10 && (await page.locator('[data-testid="list-room"]').count()) > 2, `${nAll} righe`);
     // segna un mobile come già acquistato e uno come già in casa
@@ -237,7 +237,6 @@ const check = (name, ok, detail = '') => {
     const tvIt = hp.items.find((i) => i.type === 'tv');
     const unitIt = hp.items.find((i) => i.type === 'tv-unit');
     check('Telefono: la TV si appoggia sul mobile TV, centrata e alla sua altezza', tvIt?.on === unitIt?.id && tvIt.z === unitIt.h && Math.hypot(tvIt.x - unitIt.x, tvIt.y - unitIt.y) < unitIt.d / 2, `z ${tvIt?.z}`);
-    check('Telefono: la barra dice dove è appoggiata', /Appoggiato sul mobile TV/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-delete]');
     const ub = await m.locator('[data-testid=item-tv-unit]').first().boundingBox();
     await m.touchscreen.tap(ub.x + ub.width / 2, ub.y + ub.height / 2);
@@ -245,7 +244,6 @@ const check = (name, ok, detail = '') => {
     await m.waitForTimeout(1200);
     await m.locator('[data-testid=item-desk], [data-testid^=item-]').last().click({ force: true }).catch(() => null);
     check('Telefono: la barra del mobile selezionato mostra il prodotto', /LAGKAPTEN/.test(await m.locator('[data-testid=m-selbar]').innerText()));
-    check('Telefono: il mobile selezionato dice che si può spostare', /Trascinalo/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-lock]');
     check('Telefono: «Blocca» lo blocca e lo dice', /Bloccato/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-lock]');
@@ -363,7 +361,9 @@ const check = (name, ok, detail = '') => {
     await n.locator('[data-testid=usage-row]').first().click();
     check('Telefono: toccando l’avviso si seleziona il mobile e la barra spiega quanto manca', /Mancano \d+ cm/.test(await n.locator('[data-testid=m-item-issue]').innerText()));
     await n.click('[data-testid=m-tab-list]');
-    await n.fill('[data-testid=list-budget-total]', '3000');
+    const euros = (t) => Number(t.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+    const spent0 = euros(await n.locator('[data-testid=list-total]').innerText());
+    await n.fill('[data-testid=list-budget-total]', '5000');
     await n.press('[data-testid=list-budget-total]', 'Enter');
     await n.locator('[data-testid=list-item]').filter({ hasNot: n.locator('.l-prod') }).first().locator('[data-testid=list-edit]').click();
     await n.fill('[data-testid=list-price]', '500');
@@ -372,7 +372,7 @@ const check = (name, ok, detail = '') => {
     await n.press('[data-testid=list-note]', 'Enter');
     await n.waitForTimeout(200);
     const left = await n.locator('[data-testid=list-budget-left]').innerText();
-    check('Lista: budget e prezzo scritto a mano → quanto resta', /2500/.test(left.replace(/\D/g, '')), left);
+    check('Lista: budget e prezzo scritto a mano → quanto resta', Math.abs(euros(left) - (5000 - spent0 - 500)) < 1, `${left} (da spendere prima ${spent0})`);
     check('Lista: il mobile con prezzo scritto a mano è tra quelli da comprare', (await n.locator('[data-testid=list-row-own]').count()) === 1);
     await n.evaluate(() => {
       delete Navigator.prototype.share;

@@ -1,5 +1,7 @@
 import type { Dimension, Fixture, Item, Opening, Project, Room, Vec } from '../model/types';
 import { addWall } from '../model/project';
+import seed from '../../data/seed-products.json';
+import type { Product } from '../model/types';
 
 /**
  * Appartamento demo (trilocale reale, ≈ 63 m²). Le coordinate sono state ricostruite dalla planimetria
@@ -63,6 +65,41 @@ function fx(kind: Fixture['kind'], label: string, x0: number, y0: number, x1: nu
 /** mobile dato il centro in px di pianta e la rotazione (fronte: 0 giù, 90 sinistra, 180 su, 270 destra) */
 function it(type: string, cxPx: number, cyPx: number, rot: number, w: number, d: number, h: number, extra: Partial<Item> = {}): Item {
   return { id: id('i'), type, x: X(cxPx), y: Y(cyPx), rot, w, d, h, ...extra };
+}
+
+const SEED = seed as Product[];
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * Mette un prodotto vero al posto del mobile generico, come fa «Sostituisci»:
+ * misure del negozio, retro fermo contro il muro, nella lista da comprare.
+ */
+function real(i: Item, productId: string, extra: Partial<Item> = {}): Item {
+  const pr = SEED.find((p) => p.id === productId);
+  if (!pr || pr.w == null || pr.d == null || pr.h == null) return { ...i, ...extra };
+  const a = (i.rot * Math.PI) / 180;
+  const shift = (pr.d - i.d) / 2;
+  return {
+    ...i,
+    w: pr.w,
+    d: pr.d,
+    h: pr.h,
+    x: r1(i.x - Math.sin(a) * shift),
+    y: r1(i.y + Math.cos(a) * shift),
+    productId,
+    chosen: true,
+    params: { ...(i.params ?? {}), ...(pr.openDepth ? { openDepth: pr.openDepth } : {}) },
+    ...extra,
+  };
+}
+
+/** comodini ai lati del letto (letto con la testata a muro, largo lungo y) */
+function besideBed(bed: Item, ns: Item, side: 1 | -1): Item {
+  const a = (bed.rot * Math.PI) / 180;
+  // il retro del letto e del comodino stanno sullo stesso muro
+  const back = { x: bed.x + Math.sin(a) * (bed.d / 2), y: bed.y - Math.cos(a) * (bed.d / 2) };
+  const along = side * (bed.w / 2 + ns.w / 2 + 3);
+  return { ...ns, rot: bed.rot, x: r1(back.x - Math.sin(a) * (ns.d / 2) + Math.cos(a) * along), y: r1(back.y + Math.cos(a) * (ns.d / 2) + Math.sin(a) * along) };
 }
 
 export function demoProject(): Project {
@@ -149,34 +186,37 @@ export function demoProject(): Project {
     ...[1164.9, 1174.6].map((y) => fx('outlet', 'Presa', 338.73, y - 3, 339.7, y + 3, 28, 36, { measured: true })),
   ];
 
+  // arredata con prodotti veri dei negozi (dove ci sono): bagno, lavatrice e TV restano generici
+  const bed = real(it('bed', 195.6, 1043.9, 270, 160, 200, 105), 'az-it-b0fkbgxbkm'); // BS COM 160 × 190 (Amazon)
+  const ns = it('nightstand', 132.2, 974.9, 270, 25, 30, 50);
   p.items = [
-    it('sofa-chaise', 373, 965, 270, 228, 88, 86, { params: { chaiseDepth: 160, chaiseWidth: 84, chaiseSide: 1 } }),
-    it('coffee-table', 445, 995, 270, 107, 56, 40),
-    it('tv-unit', 568.2, 998.6, 90, 123, 35, 49),
-    it('tv', 567.4, 998.6, 90, 123, 8, 76, { z: 50 }),
-    it('dining-table', 507.5, 1126, 0, 140, 80, 75),
-    it('chair', 482, 1080.2, 0, 43, 45, 90),
-    it('chair', 533, 1080.2, 0, 43, 45, 90),
-    it('chair', 482, 1174.8, 180, 43, 45, 90),
-    it('chair', 533, 1174.8, 180, 43, 45, 90),
-    it('desk', 362.5, 1145, 270, 120, 60, 75),
-    it('office-chair', 401.4, 1145, 90, 65, 65, 116),
-    it('wardrobe', 611.4, 950.3, 270, 100, 60, 200),
-    it('desk', 611.4, 1058.25, 270, 140, 60, 75),
-    it('office-chair', 650.2, 1058.25, 90, 65, 65, 116),
-    it('sofa-bed', 771.3, 1051.2, 90, 230, 85, 84, { params: { openDepth: 220 } }),
-    it('bed', 195.6, 1043.9, 270, 160, 200, 105),
-    it('nightstand', 132.2, 974.9, 270, 25, 30, 50),
-    it('nightstand', 132.2, 1112.97, 270, 25, 30, 50),
-    it('dresser', 318, 1043.5, 90, 100, 35, 83),
-    it('shoe-cabinet', 790, 743.64, 90, 58, 35, 186),
-    it('shoe-cabinet', 790, 787.44, 90, 58, 35, 186),
-    it('washing-machine', 288.5, 749.2, 270, 60, 60, 85, { fixed: true }),
-    it('drying-rack', 288.1, 696.8, 270, 70, 60, 137),
-    it('toilet', 145, 769.85, 270, 40, 64, 80, { fixed: true }),
-    it('bidet', 143.5, 730, 270, 36, 60, 40, { fixed: true }),
-    it('vanity', 142, 833.5, 270, 80, 56, 88, { fixed: true }),
-    it('shower', 230.1, 709, 0, 75, 75, 190, { fixed: true }),
+    real(it('sofa-chaise', 373, 965, 270, 228, 88, 86, { params: { chaiseDepth: 160, chaiseWidth: 84, chaiseSide: 1 } }), 'ikea-it-s39443054'), // KIVIK
+    real(it('coffee-table', 450, 995, 270, 107, 56, 40), 'ikea-it-90449905', { buy: 'bought' }), // LACK
+    real(it('tv-unit', 568.2, 998.6, 90, 123, 35, 49), 'ikea-it-80294503', { buy: 'bought' }), // BESTÅ
+    it('tv', 567.4, 998.6, 90, 123, 8, 76, { z: 50, buy: 'have' }),
+    real(it('dining-table', 507.5, 1126, 0, 140, 80, 75), 'ikea-it-30592755'), // VIHALS
+    real(it('chair', 482, 1080.2, 0, 43, 45, 90), 'ikea-it-80512087'), // STEFAN
+    real(it('chair', 533, 1080.2, 0, 43, 45, 90), 'ikea-it-80512087'),
+    real(it('chair', 482, 1174.8, 180, 43, 45, 90), 'ikea-it-80512087'),
+    real(it('chair', 533, 1174.8, 180, 43, 45, 90), 'ikea-it-80512087'),
+    real(it('desk', 362.5, 1145, 270, 120, 60, 75), 'ikea-it-s49416776'), // LAGKAPTEN / KRILLE
+    real(it('office-chair', 401.4, 1145, 90, 65, 65, 116), 'ikea-it-s49416012'), // ÖRFJÄLL
+    real(it('wardrobe', 611.4, 950.3, 270, 100, 60, 200), 'ikea-it-80437234'), // KLEPPSTAD
+    real(it('desk', 611.4, 1058.25, 270, 140, 60, 75), 'ikea-it-s19417174'), // LAGKAPTEN / KRILLE 140
+    real(it('office-chair', 650.2, 1058.25, 90, 65, 65, 116), 'ikea-it-60493546'), // RENBERGET
+    real(it('sofa-bed', 771.3, 1051.2, 90, 230, 85, 84, { params: { openDepth: 220 } }), 'ikea-it-50341148'), // FRIHETEN
+    bed,
+    besideBed(bed, real(ns, 'ikea-it-00576318'), -1), // KNARREVIK
+    besideBed(bed, real({ ...ns, id: id('i') }, 'ikea-it-00576318'), 1),
+    real(it('dresser', 318, 1043.5, 90, 100, 35, 83), 'az-it-b0dnlx3zfd'), // HOMCOM 4 cassetti (Amazon)
+    real(it('shoe-cabinet', 790, 743.64, 90, 58, 35, 186), 'ikea-it-70530256'), // BISSA
+    real(it('shoe-cabinet', 790, 787.44, 90, 58, 35, 186), 'ikea-it-70530256'),
+    it('washing-machine', 288.5, 749.2, 270, 60, 60, 85, { fixed: true, buy: 'have' }),
+    real(it('drying-rack', 288.1, 696.8, 270, 70, 60, 137), 'az-it-b008ow48bi'), // Gimi Modular 3
+    it('toilet', 145, 769.85, 270, 40, 64, 80, { fixed: true, buy: 'have' }),
+    it('bidet', 143.5, 730, 270, 36, 60, 40, { fixed: true, buy: 'have' }),
+    it('vanity', 142, 833.5, 270, 80, 56, 88, { fixed: true, buy: 'have' }),
+    it('shower', 230.1, 709, 0, 75, 75, 190, { fixed: true, buy: 'have' }),
   ];
 
   // quote: in blu (measured) le misure prese in casa, in grigio con ≈ quelle stimate dal disegno

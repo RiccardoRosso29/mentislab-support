@@ -18,7 +18,7 @@ import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
 import ListPage from '../pages/ListPage';
 import UsageList, { issueSummary, useIssues } from '../editor/UsageList';
-import { autoHost, isOnTop } from '../model/hosts';
+import { autoHost } from '../model/hosts';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { FLOORS } from '../model/finishes';
@@ -35,62 +35,6 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 const View3D = lazy(() => import('../editor/View3D'));
 
 type SheetId = 'wallpaint' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
-
-/** stato del mobile selezionato: si può spostare? e mentre lo sposti, a cosa si aggancia */
-function MoveHint({ locked, item }: { locked: boolean; item?: Item }) {
-  const lift = useStore((s) => s.lift);
-  const project = useStore((s) => s.project);
-  if (locked) return <span className="m-move locked" data-testid="m-move">Bloccato: tocca «Sblocca» per spostarlo</span>;
-  const nameOf = (id: string) => {
-    const it = project.items.find((i) => i.id === id);
-    if (it) return (it.label ?? defOf(it.type).label).toLowerCase();
-    return project.fixtures.find((f) => f.id === id)?.label.toLowerCase() ?? '';
-  };
-  // agganciato a un altro mobile: lo dice con le parole giuste (sopra, al tavolo, accanto al letto…)
-  const cur = item ? project.items.find((i) => i.id === item.id) : undefined;
-  const host = cur?.on ? project.items.find((i) => i.id === cur.on) : undefined;
-  const guests = cur ? project.items.filter((i) => i.on === cur.id).length : 0;
-  if (cur && host) {
-    const h = nameOf(host.id);
-    const how = isOnTop(cur)
-      ? `Appoggiato ${SU[host.type] ?? `su ${h}`}, alla sua altezza`
-      : SEAT_TYPES.has(cur.type)
-        ? host.type === 'desk'
-          ? 'Sotto la scrivania, centrata'
-          : 'Al tavolo, al suo posto'
-        : cur.type === 'nightstand'
-          ? 'Accanto al letto, allineato alla testata'
-          : 'Davanti al divano, centrato';
-    return (
-      <span className={`m-move${lift ? ' live' : ''}`} data-testid="m-move">
-        {how}
-        {lift ? '' : ': segue il mobile quando lo sposti'}
-      </span>
-    );
-  }
-  if (!lift)
-    return (
-      <span className="m-move" data-testid="m-move">
-        {guests ? `Trascinalo per spostarlo: ${guests === 1 ? 'il mobile agganciato lo segue' : `i ${guests} mobili agganciati lo seguono`}` : 'Trascinalo per spostarlo: si aggancia a muri e mobili'}
-      </span>
-    );
-  const names = lift.snapTo.map(nameOf);
-  const parts = [lift.wall ? 'al muro' : '', names.length ? `a ${names.join(' e ')}` : ''].filter(Boolean);
-  return (
-    <span className="m-move live" data-testid="m-move">
-      {parts.length ? `Agganciato ${parts.join(' e ')}` : 'Libero'}
-    </span>
-  );
-}
-const SEAT_TYPES = new Set(['chair', 'office-chair', 'stool']);
-const SU: Record<string, string> = {
-  'tv-unit': 'sul mobile TV',
-  sideboard: 'sulla credenza',
-  dresser: 'sul cassettone',
-  desk: 'sulla scrivania',
-  nightstand: 'sul comodino',
-  'coffee-table': 'sul tavolino',
-};
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -761,34 +705,6 @@ const insidePoly = (pt: Vec, poly: Vec[]) => {
   return c;
 };
 
-/** la prima volta in 3D: come si muove la vista, poi sparisce da solo */
-function GestureHint() {
-  const [show, setShow] = useState(() => {
-    try {
-      return !localStorage.getItem('cista:gestures3d');
-    } catch {
-      return true;
-    }
-  });
-  useEffect(() => {
-    if (!show) return;
-    try {
-      localStorage.setItem('cista:gestures3d', '1');
-    } catch {
-      /* niente */
-    }
-    const t = setTimeout(() => setShow(false), 5000);
-    return () => clearTimeout(t);
-  }, [show]);
-  if (!show) return null;
-  return (
-    <div className="m-gesture" role="status" onClick={() => setShow(false)} data-testid="m-gesture">
-      <span>☝️ Un dito: sposta la vista</span>
-      <span>✌️ Due dita: gira e avvicina</span>
-    </div>
-  );
-}
-
 const BUILD: [Tool, string, string][] = [
   ['room', 'Stanza', 'Trascina da un angolo all’altro'],
   ['wall', 'Muri', 'Tocca ogni angolo, poi Fine'],
@@ -811,7 +727,6 @@ const TOOL_HINT = {
 export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { readOnlyHint?: boolean; pane?: 'model' | 'list' }) {
   const project = useStore((s) => s.project);
   const view = useStore((s) => s.view);
-  const cam = useStore((s) => s.cam);
   const sel = useStore((s) => s.sel);
   const tool = useStore((s) => s.tool);
   const past = useStore((s) => s.past);
@@ -974,7 +889,6 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
             {issueSummary(issues)}
           </button>
         )}
-        {is3d && cam !== 'walk' && !sel && <GestureHint />}
         {tool !== 'select' && (
           <div className="m-toolbar" role="status">
             <span>{TOOL_HINT[tool] ?? 'Tocca nella pianta'}</span>
@@ -998,7 +912,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                   {fmtCm(item.w)} × {fmtCm(item.d)} × h {fmtCm(item.h)} cm
                 </span>
               )}
-              {item && <MoveHint locked={!!item.fixed} item={item} />}
+              {item?.fixed && <span className="m-move locked" data-testid="m-move">Bloccato</span>}
               {itemIssue ? (
                 <button className={`m-warn m-warn-btn ${itemIssue.level}`} onClick={() => setSheet('usage')} data-testid="m-item-issue">
                   {itemIssue.text}
