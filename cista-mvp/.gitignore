@@ -8,3 +8,5 @@ data/cache
 dist-artifact-src
 products/*/confronto-*.png
 products/*/resoconto.json
+products/*/foto-*
+products/*/scheda.json

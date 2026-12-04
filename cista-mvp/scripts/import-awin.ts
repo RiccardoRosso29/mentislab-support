@@ -22,6 +22,13 @@ const pick = (row: Record<string, string>, ...keys: string[]) => {
   return '';
 };
 
+/** tutte le foto della riga del feed (principale, grande, alternative), solo https e senza doppioni */
+export function awinImages(row: Record<string, string>): string[] {
+  const cols = ['large_image', 'merchant_image_url', 'aw_image_url', 'alternate_image', 'alternate_image_two', 'alternate_image_three', 'alternate_image_four'];
+  const urls = cols.map((c) => pick(row, c)).filter((u) => /^https:\/\//.test(u));
+  return [...new Set(urls)];
+}
+
 /** una riga del feed Awin → prodotto del catalogo (null se non è un mobile che sappiamo verificare) */
 export function awinRowToProduct(row: Record<string, string>): Product | null {
   const merchant = pick(row, 'merchant_name', 'advertiser_name') || 'Awin';
@@ -42,6 +49,7 @@ export function awinRowToProduct(row: Record<string, string>): Product | null {
     category: null,
     dimsText,
     image: pick(row, 'merchant_image_url', 'aw_image_url') || undefined,
+    images: awinImages(row),
     source: 'feed',
     fetchedAt: (pick(row, 'last_updated') || new Date().toISOString()).slice(0, 10),
   });

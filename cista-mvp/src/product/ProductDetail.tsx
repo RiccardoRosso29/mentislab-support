@@ -1,6 +1,6 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useStore } from '../model/store';
-import { affiliateUrl, eur, fmtDate, isAffiliate } from '../model/catalog';
+import { affiliateUrl, eur, fmtDate, isAffiliate, photosOf } from '../model/catalog';
 import { evaluateFit } from '../model/compat';
 import { CATALOG_LABEL, defOf, newItem, zonesOf } from '../model/furniture';
 import { fmtCm } from '../model/geometry';
@@ -49,9 +49,7 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
         </span>
       </header>
       <div className="pd-body">
-        <Suspense fallback={<div className="pd-viewer pd-wait">Carico il modello 3D…</div>}>
-          <ProductViewer product={p} />
-        </Suspense>
+        <Media product={p} />
 
         <section className="pd-head">
           <span className="pd-kicker">
@@ -183,6 +181,86 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
           Vedi su {p.retailer} ↗
         </a>
       </footer>
+    </div>
+  );
+}
+
+/**
+ * Foto vere del negozio e modello 3D, uno alla volta. Se ci sono foto si parte da quelle: è ciò che si
+ * guarda prima di comprare. Le foto che non si caricano spariscono; se non ne resta nessuna, resta il 3D.
+ */
+function Media({ product: p }: { product: Product }) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const photos = photosOf(p).filter((u) => !broken.includes(u));
+  const [mode, setMode] = useState<'foto' | '3d'>(photos.length ? 'foto' : '3d');
+  const shown = photos.length ? mode : '3d';
+  return (
+    <>
+      {shown === 'foto' ? (
+        <Gallery photos={photos} title={p.title} credit={p.retailer} onBroken={(u) => setBroken((b) => [...b, u])} />
+      ) : (
+        <Suspense fallback={<div className="pd-viewer pd-wait">Carico il modello 3D…</div>}>
+          <ProductViewer product={p} />
+        </Suspense>
+      )}
+      {photos.length ? (
+        <div className="pd-media-tabs seg" role="tablist" aria-label="Foto o modello 3D">
+          <button role="tab" aria-pressed={shown === 'foto'} onClick={() => setMode('foto')} data-testid="pd-tab-photos">
+            Foto ({photos.length})
+          </button>
+          <button role="tab" aria-pressed={shown === '3d'} onClick={() => setMode('3d')} data-testid="pd-tab-3d">
+            Modello 3D
+          </button>
+        </div>
+      ) : (
+        <p className="pd-nophoto" data-testid="pd-nophoto">
+          Le foto di {p.retailer} non sono ancora nel nostro catalogo: guardale sul sito del negozio prima di comprare.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Gallery({ photos, title, credit, onBroken }: { photos: string[]; title: string; credit: string; onBroken: (u: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const go = (k: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const i = Math.max(0, Math.min(photos.length - 1, k));
+    el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  return (
+    <div className="pd-viewer pd-gallery" data-testid="pd-gallery">
+      <div
+        className="pd-photos"
+        ref={ref}
+        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') go(at + 1);
+          if (e.key === 'ArrowLeft') go(at - 1);
+        }}
+        aria-label={`Foto di ${title}`}
+      >
+        {photos.map((u, i) => (
+          <img key={u} src={u} alt={`${title}, foto ${i + 1} di ${photos.length}`} loading={i ? 'lazy' : 'eager'} referrerPolicy="no-referrer" onError={() => onBroken(u)} data-testid="pd-photo" />
+        ))}
+      </div>
+      {photos.length > 1 && (
+        <>
+          <button className="pd-nav prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Foto precedente">
+            ‹
+          </button>
+          <button className="pd-nav next" onClick={() => go(at + 1)} disabled={at >= photos.length - 1} aria-label="Foto successiva">
+            ›
+          </button>
+          <span className="pd-count">
+            {Math.min(at, photos.length - 1) + 1}/{photos.length}
+          </span>
+        </>
+      )}
+      <span className="pd-badge">Foto: {credit}</span>
     </div>
   );
 }

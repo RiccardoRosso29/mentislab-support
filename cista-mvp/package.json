@@ -17,7 +17,8 @@
     "import:amazon": "tsx scripts/import-amazon.ts",
     "dims:llm": "tsx scripts/llm-dims.ts",
     "build:artifact": "ARTIFACT=1 vite build && node scripts/build-artifact.mjs",
-    "model:photo": "tsx scripts/photo2model.ts"
+    "model:photo": "tsx scripts/photo2model.ts",
+    "catalog:models": "tsx scripts/catalog-models.ts"
   },
   "dependencies": {
     "@react-three/fiber": "8.17.14",

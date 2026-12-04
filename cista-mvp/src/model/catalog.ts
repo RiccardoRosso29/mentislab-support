@@ -40,6 +40,12 @@ export const invalidateCatalog = () => {
 };
 
 export const productById = (id?: string) => (id ? allProducts().find((p) => p.id === id) : undefined);
+/** foto vere del prodotto, senza doppioni e solo https (le foto vengono dal negozio, mai inventate) */
+export function photosOf(p: Pick<Product, 'image' | 'images'>): string[] {
+  const all = [...(p.images ?? []), ...(p.image ? [p.image] : [])].filter((u) => /^https:\/\//.test(u));
+  return [...new Set(all)];
+}
+
 export const productsFor = (category?: string) => (category ? allProducts().filter((p) => p.category === category) : []);
 
 const env = (k: string) => (import.meta.env?.[k] as string | undefined) || '';

@@ -1,6 +1,7 @@
 /**
  * Importa prodotti da un CSV preparato a mano o esportato da un altro programma di affiliazione.
- * Colonne riconosciute: retailer, sku, title, url, price, color, category (opzionale), w, d, h (opzionali), dims (testo).
+ * Colonne riconosciute: retailer, sku, title, url, price, color, category (opzionale), w, d, h (opzionali), dims (testo),
+ * images (link https alle foto, separati da «|»: solo foto che il negozio ci ha dato il permesso di usare).
  *
  *   npm run import:csv -- percorso/prodotti.csv
  */
@@ -31,6 +32,8 @@ for (const r of rows) {
     source: 'manual',
   });
   if (!p) continue;
+  const imgs = (r.images || '').split('|').map((u) => u.trim()).filter((u) => /^https:\/\//.test(u));
+  if (imgs.length) Object.assign(p, { images: imgs, imageSource: 'manual' as const });
   // misure esplicite: prevalgono sul testo
   for (const k of ['w', 'd', 'h'] as const) if (r[k]) p[k] = Number(r[k].replace(',', '.'));
   if (r.w && r.d && r.h) p.dimsConfidence = 1;

@@ -10,7 +10,8 @@ import PlanImport from '../editor/PlanImport';
 import { SaveStatus, VersionsDialog } from '../editor/EditorChrome';
 import { addItemFree, collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { CATALOG_LABEL, defOf, FURNITURE, newItem } from '../model/furniture';
-import { allProducts, eur } from '../model/catalog';
+import { allProducts, eur, photosOf } from '../model/catalog';
+import { modelTrust } from '../model3d/spec';
 import { modelFor, PRODUCT_MODELS } from '../data/productModels';
 import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
@@ -235,7 +236,8 @@ function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; on
           <span className="note">
             {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
           </span>
-          {model && <span className="badge-3d">Modello 3D fedele</span>}
+          {model && <span className="badge-3d">Modello 3D</span>}
+          {photosOf(p).length > 0 && <span className="badge-photo">Foto</span>}
           <span className="m-prod-more">Dettagli e 3D ›</span>
         </span>
       </button>
@@ -904,7 +906,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               {prod && (
                 <span className="note">
                   {prod.retailer}
-                  {real ? ' · modello 3D fedele' : ''}
+                  {real ? ` · modello 3D${modelTrust(real) === 'fedele' ? ' fedele' : ' da verificare'}` : ''}
                 </span>
               )}
               {item && (

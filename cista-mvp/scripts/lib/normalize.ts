@@ -38,6 +38,7 @@ export function toProduct(input: {
   category?: string | null;
   dimsText: string;
   image?: string;
+  images?: string[];
   source: Product['dimsSource'];
   fetchedAt?: string;
 }): Product | null {
@@ -63,6 +64,7 @@ export function toProduct(input: {
     dimsConfidence: Math.round(d.confidence * 100) / 100,
     dimsText: input.dimsText.slice(0, 400),
     image: input.image,
+    ...(input.images?.length ? { images: input.images, imageSource: input.source === 'feed' ? ('feed' as const) : ('api' as const) } : {}),
   };
 }
 

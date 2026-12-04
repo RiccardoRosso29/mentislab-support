@@ -251,7 +251,12 @@ export type Product = {
   dimsText?: string;
   rating?: number;
   ratingCount?: number;
+  /** foto principale (compatibilità con i vecchi import) */
   image?: string;
+  /** foto del prodotto fornite dal negozio (feed di affiliazione o API), la prima è la principale */
+  images?: string[];
+  /** da dove vengono le foto: feed di affiliazione, API del negozio, o caricate a mano con permesso */
+  imageSource?: 'feed' | 'api' | 'manual';
   note?: string;
   /** link già tracciato fornito dal feed di affiliazione (es. aw_deep_link di Awin) */
   affiliateUrl?: string;

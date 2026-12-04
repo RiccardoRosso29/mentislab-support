@@ -162,4 +162,11 @@ export type ProductModel = {
   spec: ModelSpec;
   /** dettagli da controllare guardando la foto del prodotto */
   notes?: string;
+  /** modello generato in serie dalle foto: finché una persona non lo approva è «da verificare» */
+  pipeline?: { from: string; confidence?: number; at?: string; [k: string]: unknown };
+  /** approvato da una persona dopo il confronto con le foto */
+  reviewed?: { by: string; at: string };
 };
+
+/** quanto fidarsi del modello: fatto a mano o approvato = fedele; generato e non ancora rivisto = da verificare */
+export const modelTrust = (m: ProductModel): 'fedele' | 'da-verificare' => (!m.pipeline || m.reviewed ? 'fedele' : 'da-verificare');

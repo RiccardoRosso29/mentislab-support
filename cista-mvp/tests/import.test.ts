@@ -38,3 +38,52 @@ describe('importazione dai feed', () => {
     expect(classify('Divano letto 3 posti')).toBe('sofa-bed');
   });
 });
+
+describe('foto dei prodotti dai feed', () => {
+  it('Awin: prende principale, grande e alternative, solo https e senza doppioni', async () => {
+    const { awinImages, awinRowToProduct } = await import('../scripts/import-awin');
+    const row = {
+      aw_deep_link: 'https://www.awin1.com/pclick.php?p=9',
+      product_name: 'Armadio 2 ante bianco 80 x 50 x 180 cm',
+      merchant_product_id: 'X1',
+      merchant_deep_link: 'https://example.com/x1',
+      merchant_image_url: 'https://img.example.com/a.jpg',
+      large_image: 'https://img.example.com/a-big.jpg',
+      alternate_image: 'https://img.example.com/b.jpg',
+      alternate_image_two: 'http://img.example.com/insicura.jpg',
+      aw_image_url: 'https://img.example.com/a.jpg',
+      merchant_name: 'Negozio IT',
+      search_price: '199,00',
+    };
+    expect(awinImages(row)).toEqual(['https://img.example.com/a-big.jpg', 'https://img.example.com/a.jpg', 'https://img.example.com/b.jpg']);
+    const p = awinRowToProduct(row)!;
+    expect(p.images?.length).toBe(3);
+    expect(p.imageSource).toBe('feed');
+  });
+  it('photosOf: unisce image e images, scarta ciò che non è https', async () => {
+    const { photosOf } = await import('../src/model/catalog');
+    expect(photosOf({ image: 'https://x/1.jpg', images: ['https://x/0.jpg', 'https://x/1.jpg', 'data:image/png;base64,AA'] })).toEqual(['https://x/0.jpg', 'https://x/1.jpg']);
+    expect(photosOf({})).toEqual([]);
+  });
+  it('modello generato dalle foto: «da verificare» finché non è approvato', async () => {
+    const { modelTrust } = await import('../src/model3d/spec');
+    const spec = { family: 'bookcase', mats: {} } as never;
+    expect(modelTrust({ productId: 'a', spec })).toBe('fedele');
+    expect(modelTrust({ productId: 'a', spec, pipeline: { from: 'foto' } })).toBe('da-verificare');
+    expect(modelTrust({ productId: 'a', spec, pipeline: { from: 'foto' }, reviewed: { by: 'R', at: '2026-12-04' } })).toBe('fedele');
+  });
+});
+
+describe('modelli 3D in serie', () => {
+  it('modella solo prodotti con foto, misure affidabili e senza modello', async () => {
+    const { candidates } = await import('../scripts/catalog-models');
+    const base = { retailer: 'X', sku: '1', title: 't', color: '', category: 'desk', w: 120, d: 60, h: 75, price: 1, currency: 'EUR' as const, url: 'https://x', fetchedAt: '2026-12-01', dimsSource: 'feed' as const, dimsConfidence: 0.9 };
+    const ps = [
+      { ...base, id: 'con-foto', images: ['https://x/1.jpg'] },
+      { ...base, id: 'senza-foto' },
+      { ...base, id: 'misure-incerte', images: ['https://x/1.jpg'], dimsConfidence: 0.5 },
+      { ...base, id: 'gia-fatto', images: ['https://x/1.jpg'] },
+    ];
+    expect(candidates(ps, new Set(['gia-fatto'])).map((p) => p.id)).toEqual(['con-foto']);
+  });
+});
