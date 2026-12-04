@@ -1,0 +1,210 @@
+{
+ "giardino-tavoli": [
+  {
+   "id": "20510307",
+   "brand": "IKEA",
+   "name": "NÄMMARÖ tavolo da giardino",
+   "color": "mordente marrone chiaro",
+   "dims": "140 × 75 cm · h 75",
+   "price": 129,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/naemmaroe-tavolo-da-giardino-mordente-marrone-chiaro-20510307/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "50535679",
+   "brand": "IKEA",
+   "name": "ASKHOLMEN tavolo da giardino",
+   "color": "marrone scuro",
+   "dims": "143 × 75 cm · h 73",
+   "price": 99,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/askholmen-tavolo-da-giardino-marrone-scuro-50535679/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "60595724",
+   "brand": "IKEA",
+   "name": "TORPARÖ tavolo da giardino",
+   "color": "bianco, pieghevole",
+   "dims": "130 × 74 cm · h 75",
+   "price": 99,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/torparoe-tavolo-da-giardino-bianco-pieghevole-60595724/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "70557496",
+   "brand": "IKEA",
+   "name": "ASKHOLMEN tavolo da parete, da esterno",
+   "color": "pieghevole, marrone scuro",
+   "dims": "70 × 44 cm · h 71",
+   "price": 25,
+   "note": "Misure dalla scheda IKEA Italia; tavolo ribaltabile fissato al muro, misure da aperto.",
+   "url": "https://www.ikea.com/it/it/p/askholmen-tavolo-da-parete-da-esterno-pieghevole-marrone-scuro-70557496/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  }
+ ],
+ "giardino-sedute": [
+  {
+   "id": "50575811",
+   "brand": "IKEA",
+   "name": "SKARPÖ poltrona da giardino",
+   "color": "beige",
+   "dims": "81 × 79 cm · h 71",
+   "price": 39.95,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/skarpoe-poltrona-da-giardino-beige-50575811/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  }
+ ],
+ "giardino-panche": [
+  {
+   "id": "s09575220",
+   "brand": "IKEA",
+   "name": "NÄMMARÖ panca con schienale e cuscini",
+   "color": "mordente marrone chiaro/Kuddarna grigio chiaro-beige",
+   "dims": "106 × 62 cm · h 78",
+   "price": 123,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/naemmaroe-panca-con-schienale-e-cuscini-mordente-marrone-chiaro-kuddarna-grigio-chiaro-beige-s09575220/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  }
+ ],
+ "giardino-lettini": [
+  {
+   "id": "30503354",
+   "brand": "IKEA",
+   "name": "NÄMMARÖ lettino, da esterno",
+   "color": "mordente marrone chiaro",
+   "dims": "67 × 193 cm · h 78",
+   "price": 139,
+   "note": "Misure dalla scheda IKEA Italia: lunghezza 193, larghezza 67, altezza massima 78 cm.",
+   "url": "https://www.ikea.com/it/it/p/naemmaroe-lettino-da-esterno-mordente-marrone-chiaro-30503354/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "20510798",
+   "brand": "IKEA",
+   "name": "SEGERÖN lettino",
+   "color": "bianco/beige",
+   "dims": "72 × 205 cm · h 38",
+   "price": 169,
+   "note": "Misure dalla scheda IKEA Italia: lunghezza 205, larghezza 72, altezza 38 cm.",
+   "url": "https://www.ikea.com/it/it/p/segeroen-lettino-bianco-beige-20510798/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  }
+ ],
+ "giardino-ombrelloni": [
+  {
+   "id": "s89576206",
+   "brand": "IKEA",
+   "name": "HÖGÖN / IGGÖN ombrellone con base",
+   "color": "grigio/grigio scuro",
+   "dims": "270 × 270 cm · h 240",
+   "price": 99.95,
+   "note": "Diametro 270 cm, altezza 240 cm dalla scheda IKEA Italia.",
+   "url": "https://www.ikea.com/it/it/p/hoegoen-iggoen-ombrellone-con-base-grigio-grigio-scuro-s89576206/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "s39576204",
+   "brand": "IKEA",
+   "name": "LILLEÖ / IGGÖN ombrellone con base",
+   "color": "grigio/grigio scuro",
+   "dims": "150 × 100 cm · h 225",
+   "price": 79.95,
+   "note": "Telo 150 × 100 cm; altezza da 217 a 225 cm: uso la massima.",
+   "url": "https://www.ikea.com/it/it/p/lilleoe-iggoen-ombrellone-con-base-grigio-grigio-scuro-s39576204/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "s29576214",
+   "brand": "IKEA",
+   "name": "HISSÖ / IGGÖN ombrellone a sospensione con base",
+   "color": "antracite/grigio scuro",
+   "dims": "300 × 300 cm · h 265",
+   "price": 184,
+   "note": "Diametro 300 cm, altezza 265 cm dalla scheda IKEA Italia.",
+   "url": "https://www.ikea.com/it/it/p/hissoe-iggoen-ombrellone-a-sospensione-con-base-antracite-grigio-scuro-s29576214/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "s49576213",
+   "brand": "IKEA",
+   "name": "SVALÖN / IGGÖN ombrellone a sospensione con base",
+   "color": "grigio chiaro-beige/grigio scuro",
+   "dims": "300 × 200 cm · h 240",
+   "price": 204,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/svaloen-iggoen-ombrellone-a-sospensione-con-base-grigio-chiaro-beige-grigio-scuro-s49576213/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  },
+  {
+   "id": "s79576221",
+   "brand": "IKEA",
+   "name": "SEGLARÖ / IGGÖN ombrellone a sospensione con base",
+   "color": "antracite/grigio scuro",
+   "dims": "330 × 240 cm · h 260",
+   "price": 264,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/seglaroe-iggoen-ombrellone-a-sospensione-con-base-antracite-grigio-scuro-s79576221/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  }
+ ],
+ "giardino-fioriere": [
+  {
+   "id": "90557508",
+   "brand": "IKEA",
+   "name": "ASKHOLMEN fioriera",
+   "color": "marrone scuro",
+   "dims": "62 × 39 cm · h 38",
+   "price": 39.95,
+   "note": "Misure dalla scheda IKEA Italia (sezione Misure).",
+   "url": "https://www.ikea.com/it/it/p/askholmen-fioriera-marrone-scuro-90557508/",
+   "rating": null,
+   "nrat": null,
+   "qty": null,
+   "seen": "2026-12-04"
+  }
+ ]
+}

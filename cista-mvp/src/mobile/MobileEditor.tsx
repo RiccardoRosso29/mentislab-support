@@ -39,7 +39,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
+type SheetId = 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'outdoor' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -262,11 +262,16 @@ function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; on
  * Catalogo in due passi, come nelle app di arredo: prima la categoria (con il suo disegno), poi i mobili.
  * In alto si sceglie tra prodotti veri dei negozi e mobili generici; la ricerca vale ovunque.
  */
-function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
+type Scope = 'indoor' | 'outdoor';
+/** categorie dei prodotti veri che vanno fuori casa (tavoli da giardino, lettini, ombrelloni…) */
+const OUTDOOR_CATS = new Set(FURNITURE.filter((f) => f.group === 'Esterno' && f.catalog).map((f) => f.catalog!));
+
+function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; replace?: Item; scope?: Scope }) {
   const rdef = replace ? defOf(replace.type) : undefined;
-  const selRoom = useStore((s) => (s.sel?.kind === 'room' ? s.project.rooms.find((r) => r.id === s.sel?.id) : undefined));
-  const [tab, setTab] = useState<'real' | 'generic' | 'outdoor'>(rdef?.group === 'Esterno' || (!replace && selRoom?.outdoor) ? 'outdoor' : replace && !rdef?.catalog ? 'generic' : 'real');
-  const [cat, setCat] = useState<string>(replace ? (rdef?.group === 'Esterno' ? (rdef.sub ?? '') : (rdef?.catalog ?? rdef?.group ?? '')) : '');
+  const scope: Scope = scope0 ?? (rdef?.group === 'Esterno' ? 'outdoor' : 'indoor');
+  const outdoor = scope === 'outdoor';
+  const [tab, setTab] = useState<'real' | 'generic'>(replace && !rdef?.catalog ? 'generic' : 'real');
+  const [cat, setCat] = useState<string>(replace ? (rdef?.catalog ?? (outdoor ? (rdef?.sub ?? '') : (rdef?.group ?? ''))) : '');
   const pickProduct = (p: Product) => {
     if (replace) replaceWithProduct(replace.id, p);
     else addProduct(p);
@@ -279,7 +284,7 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
   };
   const verb = replace ? 'Sostituisci' : 'Aggiungi';
   const [q, setQ] = useState('');
-  const products = useMemo(() => allProducts().filter((p) => p.w && p.d && p.h), []);
+  const products = useMemo(() => allProducts().filter((p) => p.w && p.d && p.h && OUTDOOR_CATS.has(p.category) === outdoor), [outdoor]);
   const withModel = useMemo(() => new Set(PRODUCT_MODELS.map((m) => m.productId)), []);
   const cats = useMemo(() => {
     const n = new Map<string, number>();
@@ -293,8 +298,9 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
     .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === '3d' ? withModel.has(p.id) : cat === 'all' || p.category === cat))
     .sort(byModel)
     .slice(0, 60);
-  const genShown = FURNITURE.filter((f) => (tab === 'outdoor') === (f.group === 'Esterno') && (ql ? `${f.label} ${f.group} ${f.sub ?? ''}`.toLowerCase().includes(ql) : tab === 'outdoor' ? f.sub === cat : f.group === cat));
-  const switchTab = (t: 'real' | 'generic' | 'outdoor') => {
+  const genShown = FURNITURE.filter((f) => outdoor === (f.group === 'Esterno') && (ql ? `${f.label} ${f.group} ${f.sub ?? ''}`.toLowerCase().includes(ql) : outdoor ? f.sub === cat : f.group === cat));
+  const modelsHere = products.filter((p) => withModel.has(p.id)).length;
+  const switchTab = (t: 'real' | 'generic') => {
     setTab(t);
     setCat('');
   };
@@ -316,13 +322,10 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
         <button role="tab" aria-pressed={tab === 'generic'} onClick={() => switchTab('generic')} data-testid="m-tab-generic">
           Generici
         </button>
-        <button role="tab" aria-pressed={tab === 'outdoor'} onClick={() => switchTab('outdoor')} data-testid="m-tab-outdoor">
-          Esterno
-        </button>
       </div>
       <label className="m-searchbox">
         <Icon name="search" size={20} />
-        <input type="search" placeholder={tab === 'real' ? 'Cerca: Billy, divano letto, scrivania…' : tab === 'outdoor' ? 'Cerca: ombrellone, fioriera, lettino…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder={outdoor ? (tab === 'real' ? 'Cerca: ombrellone, lettino, tavolo…' : 'Cerca: piscina, gazebo, siepe…') : tab === 'real' ? 'Cerca: Billy, divano letto, scrivania…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {!ql && cat && (
         <div className="m-cathead">
@@ -335,11 +338,11 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
       {tab === 'real' ? (
         !ql && !cat ? (
           <div className="m-cats">
-            <CatTile pic="sofa" label="Con modello 3D" count={withModel.size} onClick={() => setCat('3d')} testId="m-cat-3d" tone={1} />
+            {modelsHere > 0 && <CatTile pic="sofa" label="Con modello 3D" count={modelsHere} onClick={() => setCat('3d')} testId="m-cat-3d" tone={1} />}
             {cats.map(([c, n], i) => (
-              <CatTile key={c} pic={c} label={CATALOG_LABEL[c]} count={n} onClick={() => setCat(c)} testId={`m-cat-${c}`} tone={(i % 4) + 2} />
+              <CatTile key={c} pic={outdoor ? (FURNITURE.find((f) => f.catalog === c)?.type ?? c) : c} label={CATALOG_LABEL[c]} count={n} onClick={() => setCat(c)} testId={`m-cat-${c}`} tone={(i % 4) + 2} />
             ))}
-            <CatTile pic="bookcase" label="Tutti i prodotti" count={products.length} onClick={() => setCat('all')} testId="m-cat-all" tone={0} />
+            <CatTile pic={outdoor ? "gazebo" : "bookcase"} label="Tutti i prodotti" count={products.length} onClick={() => setCat('all')} testId="m-cat-all" tone={0} />
           </div>
         ) : (
           <>
@@ -353,12 +356,12 @@ function AddSheet({ onDone, replace }: { onDone: () => void; replace?: Item }) {
                 Prova con un’altra parola o tra i mobili generici.
               </EmptyState>
             )}
-            <p className="note">Le misure vengono dal sito del negozio. Dopo averlo aggiunto, «Ci sta?» controlla passaggi, ante e ostacoli.</p>
+            <p className="note">{outdoor ? 'Le misure vengono dal sito del negozio. Per piscine, gazebo e casette ci sono gli elementi generici, da misurare sul posto.' : 'Le misure vengono dal sito del negozio. Dopo averlo aggiunto, «Ci sta?» controlla passaggi, ante e ostacoli.'}</p>
           </>
         )
       ) : !ql && !cat ? (
         <div className="m-cats">
-          {(tab === 'outdoor' ? [...OUTDOOR_SUBS] : groups).map((g, i) => (
+          {(outdoor ? [...OUTDOOR_SUBS] : groups).map((g, i) => (
             <CatTile key={g} pic={GROUP_PIC[g] ?? 'sideboard'} label={g} onClick={() => setCat(g)} testId={`m-group-${i}`} tone={(i % 5) + 1} />
           ))}
         </div>
@@ -669,7 +672,7 @@ function LevelsSheet({ onDone }: { onDone: () => void }) {
           Piano sotto
         </button>
       </div>
-      <p className="note">Per collegare i piani aggiungi una «Scala» da Arreda › Mobili generici › Ingresso e servizio.</p>
+      <p className="note">Per collegare i piani aggiungi una «Scala» da Interni › Generici › Ingresso e servizio.</p>
     </>
   );
 }
@@ -729,13 +732,15 @@ const insidePoly = (pt: Vec, poly: Vec[]) => {
   return c;
 };
 
-const BUILD: [Tool, string, string][] = [
-  ['room', 'Stanza', 'Trascina da un angolo all’altro'],
+const BUILD_OUT: [Tool, string, string][] = [
   ['terrace', 'Terrazzo', 'Trascina dalla facciata verso fuori'],
-  ['wall', 'Muri', 'Tocca ogni angolo, poi Fine'],
-  ['roof', 'Tetto', 'A falde, a padiglione o piano'],
   ['garden', 'Giardino', 'Trascina il prato'],
+  ['roof', 'Tetto', 'A falde, a padiglione o piano'],
   ['fence', 'Recinzione', 'Tocca ogni palo, poi Fine'],
+];
+const BUILD_IN: [Tool, string, string][] = [
+  ['room', 'Stanza', 'Trascina da un angolo all’altro'],
+  ['wall', 'Muri', 'Tocca ogni angolo, poi Fine'],
   ['door', 'Porta', 'Tocca un muro'],
   ['sliding', 'Scorrevole', 'Tocca un muro'],
   ['window', 'Finestra', 'Tocca un muro'],
@@ -747,10 +752,52 @@ const BUILD: [Tool, string, string][] = [
   ['outlet', 'Presa', 'Tocca vicino al muro'],
   ['measure', 'Metro', 'Due tocchi per una quota'],
 ];
+const BUILD = [...BUILD_IN, ...BUILD_OUT];
 const TOOL_HINT = {
   ...Object.fromEntries(BUILD.map(([t, l, h]) => [t, `${l}: ${h.toLowerCase()}`])),
   calibrate: 'Scala: tocca due punti della planimetria di cui conosci la distanza',
 } as Record<string, string>;
+
+/** Costruzione: la casa (muri, porte, finestre, ostacoli) e, sotto, le strutture esterne (terrazzo, giardino, tetto, recinzione) */
+function BuildSheet({ onTool, onCalibrate }: { onTool: (t: Tool) => void; onCalibrate: () => void }) {
+  const project = useStore((s) => s.project);
+  const { apply } = useStore.getState();
+  const tools = (list: [Tool, string, string][]) => (
+    <div className="m-grid m-types">
+      {list.map(([t, l, h]) => (
+        <button key={t} className="m-type" data-testid={`m-tool-${t}`} onClick={() => onTool(t)}>
+          <FurniturePic type={t} tool size={48} />
+          <b>{l}</b>
+          <span>{h}</span>
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <div className="m-banner">
+        <Scene name="build" />
+        <p>Disegna muri, porte e finestre con le misure prese in casa. Gli ostacoli (pilastri, termosifoni) servono a capire cosa ci sta.</p>
+      </div>
+      {project.background && (
+        <div className="m-row2">
+          <button className="btn" onClick={() => apply((p) => (p.background ? { ...p, background: { ...p.background, visible: !p.background.visible } } : p), false)}>
+            {project.background.visible ? 'Nascondi la planimetria' : 'Mostra la planimetria'}
+          </button>
+          <button className="btn" onClick={onCalibrate}>
+            Rifai la scala
+          </button>
+        </div>
+      )}
+      <p className="m-sec-t">Casa</p>
+      {tools(BUILD_IN)}
+      <p className="m-sec-t" style={{ marginTop: 10 }}>
+        Esterno
+      </p>
+      {tools(BUILD_OUT)}
+    </>
+  );
+}
 
 export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { readOnlyHint?: boolean; pane?: 'model' | 'list' }) {
   const project = useStore((s) => s.project);
@@ -1126,18 +1173,22 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         />
       )}
       <nav className="m-tabs" aria-label="Sezioni del progetto">
-        <button onClick={() => toModel()} aria-current={pane === 'model' && (!sheet || (sheet !== 'add' && sheet !== 'build')) ? 'page' : undefined} data-testid="m-tab-home">
+        <button onClick={() => toModel()} aria-current={pane === 'model' && (!sheet || (sheet !== 'add' && sheet !== 'outdoor' && sheet !== 'build')) ? 'page' : undefined} data-testid="m-tab-home">
           <Icon name="house" />
           Casa
         </button>
         <button onClick={() => toModel('add')} aria-current={sheet === 'add' ? 'page' : undefined} data-testid="m-add">
           <Icon name="sofa" />
-          Arreda
+          Interni
+        </button>
+        <button onClick={() => toModel('outdoor')} aria-current={sheet === 'outdoor' ? 'page' : undefined} data-testid="m-outdoor">
+          <Icon name="outdoor" />
+          Esterni
         </button>
         <button onClick={() => toModel('build')} aria-current={sheet === 'build' ? 'page' : undefined} data-testid="m-build">
           <Icon name="build" />
-          Costruisci
-        </button>
+          Costruzione
+</button>
         <button
           onClick={() => {
             select(null);
@@ -1158,55 +1209,34 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         </Sheet>
       )}
       {sheet === 'add' && (
-        <Sheet title="Arreda" onClose={() => setSheet(null)} testId="m-sheet-add">
-          <AddSheet onDone={() => setSheet(null)} />
+        <Sheet title="Interni" onClose={() => setSheet(null)} testId="m-sheet-add">
+          <AddSheet scope="indoor" onDone={() => setSheet(null)} />
+        </Sheet>
+      )}
+      {sheet === 'outdoor' && (
+        <Sheet title="Esterni" onClose={() => setSheet(null)} testId="m-sheet-outdoor">
+          <AddSheet scope="outdoor" onDone={() => setSheet(null)} />
+          <p className="note">Terrazzi, giardini, tetti e recinzioni si disegnano da Costruzione.</p>
         </Sheet>
       )}
       {sheet === 'build' && (
-        <Sheet title="Costruisci" onClose={() => setSheet(null)}>
-          <div className="m-banner">
-            <Scene name="build" />
-            <p>Disegna muri, porte e finestre con le misure prese in casa. Gli ostacoli (pilastri, termosifoni) servono a capire cosa ci sta.</p>
-          </div>
-          {project.background && (
-            <div className="m-row2">
-              <button className="btn" onClick={() => apply((p) => (p.background ? { ...p, background: { ...p.background, visible: !p.background.visible } } : p), false)}>
-                {project.background.visible ? 'Nascondi la planimetria' : 'Mostra la planimetria'}
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  set({ view: '2d' });
-                  setTool('calibrate');
-                  setSheet(null);
-                }}
-              >
-                Rifai la scala
-              </button>
-            </div>
-          )}
-          <div className="m-grid m-types">
-            {BUILD.map(([t, l, h]) => (
-              <button
-                key={t}
-                className="m-type"
-                data-testid={`m-tool-${t}`}
-                onClick={() => {
-                  if (t === 'roof') {
-                    setSheet('roof');
-                    return;
-                  }
-                  set({ view: '2d' });
-                  setTool(t);
-                  setSheet(null);
-                }}
-              >
-                <FurniturePic type={t} tool size={48} />
-                <b>{l}</b>
-                <span>{h}</span>
-              </button>
-            ))}
-          </div>
+        <Sheet title="Costruzione" onClose={() => setSheet(null)} testId="m-sheet-build">
+          <BuildSheet
+            onTool={(t) => {
+              if (t === 'roof') {
+                setSheet('roof');
+                return;
+              }
+              set({ view: '2d' });
+              setTool(t);
+              setSheet(null);
+            }}
+            onCalibrate={() => {
+              set({ view: '2d' });
+              setTool('calibrate');
+              setSheet(null);
+            }}
+          />
         </Sheet>
       )}
       {sheet === 'roof' && (

@@ -1,9 +1,7 @@
 /**
- * Marchio CiSta!: il punto esclamativo è un metro a nastro.
- * Il punto è la cassa del metro (con il perno del nastro arrotolato), l'asta è il nastro giallo
- * con le tacche nere e la linguetta in cima. Colori del metro: giallo nastro e nero.
- *
- * Nell'app si usa solo la versione estesa «CiSta!»; la compatta «CS!» è per favicon e icona.
+ * Marchio CiSta!: il nome (C e S maiuscole, il resto minuscolo) con la spunta-righello gialla al posto
+ * del punto esclamativo. Il tratto lungo della spunta ha le tacche di un metro: misurato e verificato.
+ * Colori: giallo nastro e nero. Nell'app si usa la versione estesa; l'icona (favicon, app) è la sola spunta.
  */
 
 const TAPE = '#ffc21a';
@@ -35,23 +33,65 @@ function TapeBang({ outline = true }: { outline?: boolean }) {
   );
 }
 
-/** versione compatta «CS!»: icona dell'app (piastrella scura) */
+/**
+ * Spunta con il righello: il tratto lungo ha le tacche ritagliate, come un metro. Sostituisce il «!» del nome:
+ * misurato e verificato, ci sta.
+ */
+function checkTicks(x2: number, y2: number, x3: number, y3: number, sw: number, n: number) {
+  const dx = x3 - x2;
+  const dy = y3 - y2;
+  const L = Math.hypot(dx, dy);
+  // normale verso il basso a destra: le tacche partono dal bordo esterno del tratto
+  let nx = -dy / L;
+  let ny = dx / L;
+  if (nx + ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const d: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = 0.3 + (i * 0.55) / (n - 1);
+    const ex = x2 + dx * t + (nx * sw) / 2;
+    const ey = y2 + dy * t + (ny * sw) / 2;
+    const len = sw * (i % 2 ? 0.32 : 0.55);
+    d.push(`M${ex.toFixed(2)} ${ey.toFixed(2)}L${(ex - nx * len).toFixed(2)} ${(ey - ny * len).toFixed(2)}`);
+  }
+  return d.join('');
+}
+
+function RulerCheck({ pts, sw, ink, cut, n }: { pts: [number, number, number, number, number, number]; sw: number; ink: string; cut: string; n: number }) {
+  const [x1, y1, x2, y2, x3, y3] = pts;
+  return (
+    <>
+      <path d={`M${x1} ${y1}L${x2} ${y2}L${x3} ${y3}`} fill="none" stroke={ink} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={checkTicks(x2, y2, x3, y3, sw, n)} stroke={cut} strokeWidth={sw * 0.16} />
+    </>
+  );
+}
+
+/** icona dell'app: piastrella scura con la spunta-righello gialla */
 export function Mark({ size = 30, tile = true }: { size?: number; tile?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="mark">
-      {tile && <rect width="64" height="64" rx="16" fill="#1c2230" />}
-      <g fill="none" stroke="#fbf8f3" strokeWidth="5.8" strokeLinecap="round">
-        <path d="M22.3 25.6A7.6 10 0 1 0 22.3 38.4" />
-        <path d="M39.4 25.4A5.2 5 0 1 0 34.4 32A5.2 5 0 1 1 29.4 38.6" />
-      </g>
-      <g transform="translate(43.6 14.5) scale(.98)">
-        <TapeBang outline={false} />
-      </g>
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className="mark">
+      {tile && <rect width="100" height="100" rx="22.4" fill={INK} />}
+      <RulerCheck pts={[24, 52, 42, 70, 78, 26]} sw={12} ink={TAPE} cut={INK} n={5} />
     </svg>
   );
 }
 
-/** il «!» del nome, alto quanto le maiuscole */
+/**
+ * la spunta al posto del «!»: alta quanto le maiuscole, appoggiata sulla riga di base,
+ * così la punta in alto è allineata con la cima della C, della S e della t
+ */
+export function Check({ className = 'bang' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="2.6 1.6 35.8 43.8" aria-hidden="true">
+      <RulerCheck pts={[7, 30, 16, 41, 34, 6]} sw={8.5} ink={TAPE} cut={INK} n={4} />
+    </svg>
+  );
+}
+
+/** il vecchio «!» a metro (resta per chi lo usa ancora) */
 export function Bang({ className = 'bang' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 14 36" aria-hidden="true">
@@ -60,13 +100,13 @@ export function Bang({ className = 'bang' }: { className?: string }) {
   );
 }
 
-/** versione estesa «CiSta!», l'unica usata dentro l'app */
+/** versione estesa «CiSta✓»: C e S maiuscole, il resto minuscolo, la spunta al posto del «!» */
 export default function Logo(_: { size?: number; tagline?: boolean }) {
   return (
     <span className="logo" aria-label="CiSta!">
       <span className="wordmark" aria-hidden="true">
         CiSta
-        <Bang />
+        <Check />
       </span>
     </span>
   );

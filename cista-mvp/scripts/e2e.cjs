@@ -457,15 +457,22 @@ const check = (name, ok, detail = '') => {
     const lamps = await n.locator('text=Lampadario a sospensione').count() + await n.locator('text=Applique').count() + await n.locator('text=Plafoniera').count();
     check('Telefono: categoria Illuminazione con lampadario, applique e plafoniera', lamps >= 3, `${lamps}`);
     await n.click('[data-testid=m-cat-back]');
-    await n.click('[data-testid=m-tab-outdoor]');
+    await n.click('[data-testid=m-group-0]');
+    const noOut = await n.locator('[data-testid=m-generic-umbrella], [data-testid=m-generic-out-sofa]').count();
+    await n.click('[data-testid=m-sheet-add] header button');
+    const tabs = await n.locator('nav.m-tabs > *').allInnerTexts();
+    await n.click('[data-testid=m-outdoor]');
+    const realOut = await n.locator('[data-testid=m-cat-parasol]').count();
+    await n.click('[data-testid=m-tab-generic]');
     const outCats = await n.locator('.m-cats .m-cat, .m-cats button').count();
     await n.click('text=Ombra e luce');
     const umb = await n.locator('[data-testid=m-generic-umbrella]').count();
-    await n.click('[data-testid=m-cat-back]');
-    await n.click('[data-testid=m-tab-generic]');
-    await n.click('[data-testid=m-group-0]');
-    const noOut = await n.locator('[data-testid=m-generic-umbrella], [data-testid=m-generic-out-sofa]').count();
-    check('Telefono: arredo da esterno in una sezione a parte (Esterno), non tra i generici', outCats === 8 && umb === 1 && noOut === 0, `${outCats} sottogruppi, ombrellone ${umb}, nei generici ${noOut}`);
+    check('Telefono: barra Casa · Interni · Esterni · Costruzione · Lista; Esterni con prodotti veri e generici', tabs.map((t) => t.trim()).join('|') === 'Casa|Interni|Esterni|Costruzione|Lista' && realOut === 1 && outCats === 8 && umb === 1 && noOut === 0, `${tabs.join('|')} · ombrelloni veri ${realOut}, ${outCats} sottogruppi, ombrellone ${umb}, negli interni ${noOut}`);
+    await n.click('[data-testid=m-sheet-outdoor] header button');
+    await n.click('[data-testid=m-build]');
+    const tools = await n.locator('[data-testid=m-tool-wall], [data-testid=m-tool-terrace], [data-testid=m-tool-roof], [data-testid=m-tool-garden], [data-testid=m-tool-fence]').count();
+    check('Telefono: Costruzione con muri e strutture esterne (terrazzo, giardino, tetto, recinzione)', tools === 5, `${tools}`);
+    await n.click('[data-testid=m-sheet-build] header button');
     // stanza a L
     await n.goto(BASE + '#app');
     await n.evaluate(() => localStorage.clear());

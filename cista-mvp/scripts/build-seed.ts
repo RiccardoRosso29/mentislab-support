@@ -41,6 +41,13 @@ const CATEGORY: Record<string, string> = {
   'como-c2': 'dresser',
   scarpiere: 'shoe-cabinet',
   stendino: 'drying-rack',
+  // arredo da esterno (IKEA Italia, dicembre 2026)
+  'giardino-tavoli': 'garden-table',
+  'giardino-sedute': 'garden-chair',
+  'giardino-panche': 'garden-bench',
+  'giardino-lettini': 'sunbed',
+  'giardino-ombrelloni': 'parasol',
+  'giardino-fioriere': 'planter',
 };
 
 // correzioni da fonti verificate durante la ricerca (scheda prodotto o confronto tra più fonti)
@@ -59,6 +66,7 @@ const FETCHED: Record<string, string> = { IKEA: '2026-10-29', 'Leroy Merlin': '2
 const SOURCES: { file: string; market: 'es' | 'it' }[] = [
   { file: 'data/sources/session-products-2026-10.json', market: 'es' },
   { file: 'data/sources/it-products-2026-11.json', market: 'it' },
+  { file: 'data/sources/it-outdoor-2026-12.json', market: 'it' },
 ];
 const out = new Map<string, Product>();
 const skuOf = (r: Raw) =>

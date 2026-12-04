@@ -210,7 +210,7 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
       )}
       {nItems === 0 ? (
         <EmptyState scene="list" title="Non ci sono ancora mobili">
-          {embedded ? 'Tocca «Arreda» e metti i mobili nella casa: qui trovi il riepilogo di tutto quello che c’è nel modello.' : <>Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.</>}
+          {embedded ? 'Tocca «Interni» o «Esterni» e metti i mobili nella casa: qui trovi il riepilogo di tutto quello che c’è nel modello.' : <>Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.</>}
         </EmptyState>
       ) : (
         <>
