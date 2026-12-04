@@ -228,6 +228,26 @@ function grassTexture() {
   grassTex.colorSpace = THREE.SRGBColorSpace;
   return grassTex;
 }
+/** Sole con ombre. Riquadro d'ombra stretto sulla casa, puntato al suo centro, e bias:
+ *  senza, sulle superfici compaiono righe chiaro/scuro (shadow acne) che cambiano muovendo la camera. */
+function SunLight({ center, span, night }: { center: THREE.Vector3; span: number; night: boolean }) {
+  const ref = useRef<THREE.DirectionalLight>(null);
+  const sh = Math.max(8, span * 0.75 + 3);
+  useEffect(() => {
+    const l = ref.current;
+    if (!l) return;
+    l.target.position.set(center.x, 0, center.z);
+    l.target.updateMatrixWorld();
+    const c = l.shadow.camera;
+    c.left = -sh; c.right = sh; c.top = sh; c.bottom = -sh; c.near = 1; c.far = 60;
+    c.updateProjectionMatrix();
+    l.shadow.needsUpdate = true;
+  }, [center, sh]);
+  return (
+    <directionalLight ref={ref} position={[center.x + 6, 12, center.z + 8]} intensity={night ? 0.22 : 1.9} color={night ? '#9fb4ff' : '#fff4e0'} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} />
+  );
+}
+
 function Lawn({ center, span }: { center: THREE.Vector3; span: number }) {
   // abbastanza grande da non vederne il bordo neppure dall'alto con la casa intera nell'inquadratura
   const r = Math.max(40, span * 6);
@@ -1314,14 +1334,14 @@ export default function View3D() {
 
   return (
     <div className="three" data-testid="view3d">
-      <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.05, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
+      <Canvas shadows frameloop="demand" camera={{ fov: 40, near: 0.1, far: 200, position: [8, 8, 12] }} onPointerMissed={() => cam !== 'walk' && useStore.getState().select(null)} gl={{ preserveDrawingBuffer: true }}>
         <color attach="background" args={[night ? '#16203d' : '#d6e6ee']} />
         <SkyDome center={center} night={night} />
         <StudioEnvironment intensity={night ? 0.06 : 0.35} />
         <RenderCapture />
         <SelAnchor />
         <hemisphereLight args={night ? ['#3a4a7a', '#1c2a1c', 0.18] : ['#dff1ff', '#a9b98f', 0.8]} />
-        <directionalLight position={[center.x + 6, 12, center.z + 8]} intensity={night ? 0.22 : 1.9} color={night ? '#9fb4ff' : '#fff4e0'} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />
+        <SunLight center={center} span={span} night={night} />
         <ambientLight intensity={night ? 0.04 : 0.25} />
         {!low && <Ceilings p={project} walk={cam === 'walk'} />}
         <Lamps p={project} on={night} high={!low} />
