@@ -67,7 +67,7 @@ function otsu(L: Uint8Array) {
 }
 
 /** maschera dei pixel di muro: scuri e con uno spessore di tratto di almeno T pixel */
-export function wallMask(img: Raster, opt: { close?: number; light?: boolean } = {}): { mask: Uint8Array; T: number; dark: Uint8Array } {
+export function wallMask(img: Raster, opt: { close?: number; light?: boolean } = {}): { mask: Uint8Array; T: number; dark: Uint8Array; ink: Uint8Array } {
   const { width: W, height: H, data } = img;
   const L = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) {
@@ -134,7 +134,10 @@ export function wallMask(img: Raster, opt: { close?: number; light?: boolean } =
   const T = Math.max(3, Math.round((pMin || MIN) * 0.7));
   const mask = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) mask[i] = dark[i] && Math.min(hr[i], vr[i]) >= T ? 1 : 0;
-  return { mask, T, dark };
+  // qualsiasi tratto visibile, anche grigio chiaro (le righe sottili delle finestre)
+  const ink = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) ink[i] = L[i] < 215 ? 1 : 0;
+  return { mask, T, dark, ink };
 }
 
 /** dilatazione (v=1) o erosione (v=0) con un quadrato di lato 2r+1, separabile */
@@ -301,7 +304,7 @@ export function recognize(img: Raster): PlanGuess | null {
 
 function recognizeWith(img: Raster, opt: { close?: number; light?: boolean }): PlanGuess | null {
   const { width: W, height: H } = img;
-  const { mask, T, dark } = wallMask(img, opt);
+  const { mask, T, ink } = wallMask(img, opt);
   const bs = [...bands(mask, W, H, 'h', T), ...bands(mask, W, H, 'v', T)];
   if (bs.length < 3) return null;
   // scala: i muri esterni (i più spessi, pesati per lunghezza) sono circa 30 cm
@@ -322,7 +325,7 @@ function recognizeWith(img: Raster, opt: { close?: number; light?: boolean }): P
       if (cur) {
         const gap = (a - cur.a1) * cmPerPx;
         if (gap >= OPEN_MIN * 0.7 && gap <= OPEN_MAX) {
-          cur.gaps.push([cur.a1, a, emptyGap(dark, W, H, l.o, l.c, l.t, cur.a1, a)]);
+          cur.gaps.push([cur.a1, a, emptyGap(ink, W, H, l.o, l.c, l.t, cur.a1, a)]);
           cur.a1 = z;
           continue;
         }
@@ -357,7 +360,40 @@ function recognizeWith(img: Raster, opt: { close?: number; light?: boolean }): P
           best = q.c;
         }
       }
-      if (best != null) r[end] = best;
+      // dove guardare per una porta accanto all'angolo: oltre l'estremo, oppure oltre il muro dell'angolo se lì il
+      // muro perpendicolare finisce (angolo a L) e poco più in là ce n'è un altro
+      const dir = end === 'a1' ? 1 : -1;
+      let from = pos;
+      if (best != null) {
+        const q = keep.find((x) => x.o !== r.o && x.c === best)!;
+        const corner = Math.min(Math.abs(q.a0 - r.c), Math.abs(q.a1 - r.c)) <= r.t + T * 2;
+        r[end] = best;
+        if (!corner) continue;
+        from = best + (dir * q.t) / 2;
+      }
+      // solo i tramezzi: un muro esterno che si ferma è un angolo rientrante della casa, non una porta
+      if (r.t >= tExt * 0.7) continue;
+      // porta proprio accanto all'angolo: il muro si ferma a una porta di distanza dal muro perpendicolare.
+      // Si allunga fino a lì e il buco diventa una porta.
+      let hit: Raw | null = null;
+      let hd = Infinity;
+      for (const q of keep) {
+        if (q.o === r.o || q.c === best) continue;
+        if (r.c < q.a0 - r.t || r.c > q.a1 + r.t) continue;
+        const clear = (q.c - from) * dir - q.t / 2;
+        if (clear * cmPerPx < OPEN_MIN * 0.8 || clear * cmPerPx > 130) continue;
+        if (clear < hd) {
+          hd = clear;
+          hit = q;
+        }
+      }
+      if (hit) {
+        const face = hit.c - (dir * hit.t) / 2;
+        const s0 = dir > 0 ? Math.max(from, pos) : face;
+        const s1 = dir > 0 ? face : Math.min(from, pos);
+        r.gaps.push([s0, s1, emptyGap(ink, W, H, r.o, r.c, r.t, s0, s1)]);
+        r[end] = hit.c;
+      }
     }
     if (r.a1 < r.a0) [r.a0, r.a1] = [r.a1, r.a0];
   }
@@ -395,8 +431,8 @@ function recognizeWith(img: Raster, opt: { close?: number; light?: boolean }): P
     const y0 = Math.min(w.a.y, w.b.y) - (w.o === 'h' ? w.t / 2 : 0);
     const y1 = Math.max(w.a.y, w.b.y) + (w.o === 'h' ? w.t / 2 : 0);
     // gli estremi si allungano di mezzo spessore, così gli angoli si chiudono
-    const ex = w.o === 'h' ? w.t / 2 + T : 0;
-    const ey = w.o === 'v' ? w.t / 2 + T : 0;
+    const ex = w.o === 'h' ? w.t / 2 + 1 : 0;
+    const ey = w.o === 'v' ? w.t / 2 + 1 : 0;
     for (let gy = Math.floor((y0 - ey) / g) + 1; gy <= Math.ceil((y1 + ey) / g) + 1; gy++)
       for (let gx = Math.floor((x0 - ex) / g) + 1; gx <= Math.ceil((x1 + ex) / g) + 1; gx++) if (gx >= 0 && gy >= 0 && gx < GW && gy < GH) grid[gy * GW + gx] = -1;
   }
@@ -571,7 +607,12 @@ export function guessToProject(gs: PlanGuess, cmPerPx: number, opts: { name?: st
   const count = new Map<string, number>();
   p.rooms = rooms.map((r, i) => {
     const area = r.area * (k / gs.cmPerPx) ** 2;
-    const base = rooms.length === 1 ? 'Stanza' : i === 0 ? 'Soggiorno' : area < 3 ? 'Ripostiglio' : area < 7 ? 'Bagno' : 'Camera';
+    const xs = r.poly.map((q) => q.x);
+    const ys = r.poly.map((q) => q.y);
+    const bw = Math.max(...xs) - Math.min(...xs);
+    const bh = Math.max(...ys) - Math.min(...ys);
+    const long = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh)) > 2.5;
+    const base = rooms.length === 1 ? 'Stanza' : i === 0 ? 'Soggiorno' : area < 2 ? 'Ripostiglio' : area < 4 && long ? 'Disimpegno' : area < 3 ? 'Ripostiglio' : area < 7 ? 'Bagno' : 'Camera';
     const c = (count.get(base) ?? 0) + 1;
     count.set(base, c);
     return { id: uid('r'), name: c > 1 ? `${base} ${c}` : base, floor: base === 'Bagno' ? ('tiles-light' as const) : ('parquet' as const), poly: r.poly.map(P) };

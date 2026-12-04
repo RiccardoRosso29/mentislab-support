@@ -374,7 +374,7 @@ const check = (name, ok, detail = '') => {
     await n.setInputFiles('[data-testid=plan-file]', { name: 'pianta.png', mimeType: 'image/png', buffer: Buffer.from(planPng, "base64") });
     await n.waitForSelector('[data-testid=plan-found]', { timeout: 15000 });
     const found = await n.locator('[data-testid=plan-found]').innerText();
-    check('Planimetria: muri, stanze e porta riconosciuti nel browser', /3 stanze/.test(found) && /[1-9]\d* aperture/.test(found), found);
+    check('Planimetria: muri, stanze e porta riconosciuti nel browser', /3 stanze/.test(found) && /[1-9]\d* apertur[ae]/.test(found), found);
     await n.fill('[data-testid=plan-width]', '12');
     await n.click('[data-testid=plan-create]');
     await n.waitForTimeout(1200);
