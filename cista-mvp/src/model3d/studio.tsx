@@ -91,6 +91,8 @@ export function RenderCapture() {
               // con il filtro guidato bastano meno campioni: il render arriva prima
               samples: phone ? Math.round(lv.samples * 0.7) : lv.samples,
               maxMs: lv.maxMs,
+              // il telefono calcola al massimo ~1 milione di pixel per volta: HD e 4K si fanno a tasselli
+              tilePixels: phone ? 1.0e6 : 2.6e6,
               onProgress: req.onProgress,
               signal: req.signal,
               // solo per le prove automatiche (GPU emulata): meno campioni
@@ -124,7 +126,8 @@ export function RenderCapture() {
       hidden.forEach((o) => (o.visible = false));
       const phone = Math.min(screen.width, screen.height) < 600;
       const lvl = levelOf(req.level);
-      const maxPx = lvl.w * lvl.h;
+      // render veloce (di riserva): sul telefono non oltre ~2,5 milioni di pixel, che la memoria regge
+      const maxPx = Math.min(lvl.w * lvl.h, phone ? 2.5e6 : 8.3e6);
       const pr = Math.sqrt(maxPx / Math.max(1, size.width * size.height));
       const lights: THREE.DirectionalLight[] = [];
       scene.traverse((o) => {

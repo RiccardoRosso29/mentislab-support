@@ -159,6 +159,14 @@ const check = (name, ok, detail = '') => {
     });
     const ptWarn = [];
     m.on('console', (msg) => /path tracing non disponibile/.test(msg.text()) && ptWarn.push(msg.text()));
+    // dalla home del telefono: un mobile apre la sua scheda a tutto schermo, senza il menu del sito, e si torna indietro
+    await m.goto(BASE + '#');
+    await m.locator('[data-testid^=h-prod-]').first().click();
+    await m.waitForSelector('[data-testid=product-detail]', { timeout: 8000 });
+    const noOldNav = (await m.locator('header.top').count()) === 0;
+    await m.click('[data-testid=pd-close]');
+    await m.waitForTimeout(400);
+    check('Telefono: dalla home la scheda prodotto si apre senza menu vecchio e si torna indietro', noOldNav && (await m.locator('[data-testid^=h-prod-]').count()) > 0, await m.evaluate(() => location.hash));
     await m.goto(BASE + '#app');
     await m.evaluate(() => localStorage.removeItem('cista:project'));
     await m.reload();
@@ -185,6 +193,11 @@ const check = (name, ok, detail = '') => {
     const rows = await m.locator('[data-testid=m-list] [data-testid=list-row]').count();
     check('Telefono: la Lista si apre dentro il progetto, con la barra in basso', inApp, `da comprare ${todo}, ${rows} prodotti`);
     check('Telefono: i prodotti aggiunti dal catalogo sono nella lista da comprare', todo === '3' && rows >= 2, `${todo} / ${rows}`);
+    // scheda prodotto: dalla lista si apre il dettaglio con il modello 3D, e si torna alla lista
+    await m.locator('[data-testid=m-list] [data-testid=list-row-open]').first().click();
+    const pdList = await m.waitForSelector('[data-testid=product-detail] canvas', { timeout: 8000 }).then(() => true, () => false);
+    await m.click('[data-testid=pd-close]');
+    check('Telefono: dalla Lista si apre la scheda del prodotto, con il modello 3D', pdList && (await m.locator('[data-testid=product-detail]').count()) === 0 && (await m.locator('[data-testid=m-list]').count()) === 1);
     await m.goBack();
     await m.waitForTimeout(300);
     check('Telefono: «indietro» dalla Lista torna alla casa, senza uscire dal progetto', (await m.locator('[data-testid=m-editor]').count()) === 1 && (await m.locator('[data-testid=m-list]').count()) === 0);
@@ -192,6 +205,25 @@ const check = (name, ok, detail = '') => {
     await m.goBack();
     await m.waitForTimeout(300);
     check('Telefono: «indietro» chiude il foglio aperto', (await m.locator('[data-testid=m-sheet-add]').count()) === 0 && (await m.locator('[data-testid=m-editor]').count()) === 1);
+    // dal catalogo: «Dettagli» apre la scheda; il suo pulsante principale aggiunge il mobile
+    const nBefore = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.length);
+    await m.click('[data-testid=m-add]');
+    await m.click('[data-testid=m-cat-all]');
+    await m.click('[data-testid=m-detail-ikea-it-20522046]');
+    await m.waitForSelector('[data-testid=product-detail]', { timeout: 8000 });
+    const hasDims = (await m.locator('[data-testid=product-detail] .pd-dims').count()) === 1;
+    await m.click('[data-testid=pd-pick]');
+    await m.waitForTimeout(600);
+    const nAfter = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.length);
+    check('Telefono: dal catalogo la scheda prodotto mostra le misure e aggiunge il mobile', hasDims && nAfter === nBefore + 1 && (await m.locator('[data-testid=product-detail]').count()) === 0, `${nBefore} → ${nAfter}`);
+    // anello del mobile selezionato: «Info» apre la scheda con il giudizio su dove sta
+    const info = await m.locator('[data-testid=m-info]').count();
+    if (info) await m.click('[data-testid=m-info]');
+    const fitShown = info > 0 && (await m.waitForSelector('[data-testid=pd-fit]', { timeout: 8000 }).then(() => true, () => false));
+    if (info) await m.click('[data-testid=pd-close]');
+    check('Telefono: dal mobile nella casa si apre la scheda, con il giudizio «ci sta»', fitShown);
+    await m.click('[data-testid=m-delete]');
+    await m.waitForTimeout(400);
     // agganci intelligenti: la TV aggiunta va sul mobile TV, alla sua altezza
     for (const [t, l] of [['tv-unit', 'Mobile TV'], ['tv', 'Televisore']]) {
       await m.click('[data-testid=m-add]');

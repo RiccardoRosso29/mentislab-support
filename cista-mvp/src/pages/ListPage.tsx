@@ -10,6 +10,7 @@ import { track } from '../model/analytics';
 import { dimsText } from '../editor/ProductPanel';
 import type { Item, Product } from '../model/types';
 import { encodeProject } from '../model/share';
+import { openProduct } from '../product/detail';
 
 type Buy = 'todo' | 'bought' | 'have';
 const BUY: [Buy, string][] = [
@@ -316,12 +317,11 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                           {cm(l.it)}
                           {l.p && (
                             <>
-                              {' · '}
-                              <span className={l.it.chosen ? 'l-prod' : ''}>
+                              <button className={`l-pbtn${l.it.chosen ? ' l-prod' : ''}`} onClick={() => openProduct(l.p!.id, g.active ? l.it.id : undefined)} data-testid="list-product">
                                 {l.it.chosen ? '' : 'in prova: '}
                                 {l.p.retailer} {l.p.title}
                                 {l.p.price != null && l.it.chosen ? ` ${eur(l.p.price)}` : ''}
-                              </span>
+                              </button>
                             </>
                           )}
                         </span>
@@ -415,7 +415,7 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                       .filter((r) => r.p.retailer === x.st)
                       .map((r) => (
                         <li key={r.p.id} className="l-line" data-testid="list-row">
-                          <div className="l-line-what">
+                          <button className="l-line-what" onClick={() => openProduct(r.p.id)} data-testid="list-row-open">
                             <b>
                               {r.qty > 1 && <span className="l-qty">{r.p.pack ? `${units(r)} conf.` : `${r.qty} ×`}</span>}
                               {r.p.title}
@@ -423,7 +423,7 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                             <span className="note">
                               {r.label} · {[...r.rooms].join(', ')} · {dimsText(r.p)}
                             </span>
-                          </div>
+                          </button>
                           <div className="l-line-end">
                             <b>{eur(r.p.price != null ? r.p.price * units(r) : null)}</b>
                             <small className="note">{fmtDate(r.p.fetchedAt)}</small>

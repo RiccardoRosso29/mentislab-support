@@ -40,7 +40,7 @@ function labelSprite(text: string) {
 }
 
 /** quote nel 3D: larghezza sul bordo davanti in basso, profondità sul fianco destro, altezza sullo spigolo */
-function Quotes({ w, d, h }: { w: number; d: number; h: number }) {
+export function Quotes({ w, d, h }: { w: number; d: number; h: number }) {
   const group = useMemo(() => {
     const g = new THREE.Group();
     const mat = new THREE.LineBasicMaterial({ color: '#1f4fd8', depthTest: false });
@@ -93,7 +93,7 @@ export type LabView = keyof typeof LAB_VIEWS;
 type External = { spec: ProductModel['spec']; dims: { w: number; d: number; h: number }; title: string; view?: LabView; quotes?: boolean };
 const external = (): External | undefined => (window as unknown as { __cistaLabSpec?: External }).__cistaLabSpec;
 
-function Orbit({ w, d, h, view }: { w: number; d: number; h: number; view: LabView }) {
+export function Orbit({ w, d, h, view }: { w: number; d: number; h: number; view: LabView }) {
   const { camera, gl, invalidate } = useThree();
   const ref = useRef<OrbitControls>();
   useEffect(() => {

@@ -19,6 +19,11 @@ export type PathTraceOpts = {
   denoise?: boolean;
   /** foto d'interni ad altezza d'occhi: più rimbalzi di luce, sviluppo «fotografico» */
   photo?: boolean;
+  /**
+   * pixel massimi calcolati in una volta: un'immagine più grande (HD, 4K) si calcola a tasselli
+   * e si ricompone, così la memoria grafica del telefono non si esaurisce (Safari altrimenti chiude la pagina)
+   */
+  tilePixels?: number;
 };
 
 /** copia «congelata» della scena: chi la guarda può continuare a modificare mentre il render lavora */
@@ -126,9 +131,22 @@ export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera, opts: { 
 export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }, o: PathTraceOpts): Promise<Blob> {
   const W = Math.round(Math.sqrt(o.maxPixels * o.aspect));
   const H = Math.round(W / o.aspect);
+  // tasselli: righe × colonne di pezzi quasi quadrati, con un bordo in più che poi si scarta (il filtro anti-grana
+  // ha bisogno dei pixel vicini, così le giunture non si vedono)
+  const tileMax = o.tilePixels ?? Infinity;
+  const n = W * H <= tileMax ? 1 : Math.ceil((W * H) / (tileMax * 0.8));
+  const cols = n === 1 ? 1 : Math.max(1, Math.round(Math.sqrt(n * (W / H))));
+  const rows = n === 1 ? 1 : Math.ceil(n / cols);
+  const ov = n === 1 ? 0 : 24;
+  const cw = Math.ceil(W / cols);
+  const ch = Math.ceil(H / rows);
+  const TW = cw + 2 * ov;
+  const TH = ch + 2 * ov;
+  const tiles = cols * rows;
+
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = TW;
+  canvas.height = TH;
   let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -136,7 +154,7 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
   });
   const gl = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   gl.setPixelRatio(1);
-  gl.setSize(W, H, false);
+  gl.setSize(TW, TH, false);
   // AgX: le luci forti (finestre, sole sul pavimento) sfumano come in una foto invece di «bruciare»
   gl.toneMapping = o.photo ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
   gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -144,7 +162,8 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
   const { scene, camera } = source;
   // dentro casa si espone per l'interno, come fa un fotografo
   gl.toneMappingExposure = o.photo ? (scene.userData.night ? 1.9 : 1.45) : scene.userData.inside ? (scene.userData.night ? 1.3 : 1.15) : 1;
-  camera.aspect = o.aspect;
+  camera.aspect = W / H;
+  if (tiles > 1) camera.setViewOffset(W, H, -ov, -ov, TW, TH);
   camera.updateProjectionMatrix();
 
   // luce ambiente: il cielo, se c'è (casa sul prato); altrimenti la «stanza bianca» da studio (laboratorio prodotti)
@@ -159,7 +178,7 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
   }
 
   const pt = new WebGLPathTracer(gl);
-  const phoneish = o.maxPixels < 1.5e6;
+  const phoneish = TW * TH < 1.5e6;
   pt.tiles.set(phoneish ? 3 : 2, phoneish ? 3 : 2);
   if ((window as unknown as { __ptTiles1?: boolean }).__ptTiles1) pt.tiles.set(1, 1); // a riquadri: la GPU non resta bloccata a lungo
   // dentro una stanza la luce arriva quasi tutta di rimbalzo: servono più rimbalzi
@@ -171,68 +190,98 @@ export async function pathTrace(source: { scene: THREE.Scene; camera: THREE.Pers
   pt.fadeDuration = 0;
   pt.dynamicLowRes = false;
   pt.rasterizeScene = false;
-  pt.synchronizeRenderSize = true; // la superficie di calcolo prende le misure del canvas (W×H)
+  pt.synchronizeRenderSize = true; // la superficie di calcolo prende le misure del canvas
   pt.renderScale = 1;
   // ripulitura finale guidata dalla geometria (come i denoiser dei motori di rendering):
   // la scena si «fotografa» anche senza luce, una volta con normali e distanze e una con i colori dei materiali.
   // Il filtro sfuma la grana solo tra pixel della stessa superficie, e la trama dei materiali si rimette alla fine,
   // così spigoli, venature e tessuti restano nitidi.
-  const den = makeDenoiser(gl, W, H);
-  den.captureGuides(scene, camera);
+  const den = makeDenoiser(gl, TW, TH);
   let final = false;
   pt.renderToCanvasCallback = (target: THREE.WebGLRenderTarget, renderer: THREE.WebGLRenderer) => {
     if (!final) return;
     den.run(renderer, target.texture, o.denoise !== false);
   };
+  // l'immagine intera, ricomposta tassello per tassello
+  const full = tiles > 1 ? document.createElement('canvas') : canvas;
+  if (tiles > 1) {
+    full.width = W;
+    full.height = H;
+  }
 
   try {
     pt.setScene(scene, camera);
     const t0 = performance.now();
-    let last = performance.now();
-    let lastSamples = 0;
     const ctx = gl.getContext() as WebGL2RenderingContext;
-    await new Promise<void>((resolve, reject) => {
-      // un pezzo di calcolo alla volta, e il successivo solo quando la GPU l'ha finito:
-      // la GPU non si ingolfa e l'app (pianta, 3D, menu) continua a disegnarsi fluida mentre il render lavora.
-      const step = () => {
-        if (o.signal?.aborted) return reject(new DOMException('render annullato', 'AbortError'));
-        if (lost) return reject(new Error('memoria grafica esaurita'));
-        const t = performance.now();
-        pt.renderSample();
-        const sync = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        ctx.flush();
-        const wait = () => {
-          if (o.signal?.aborted) {
+    for (let k = 0; k < tiles; k++) {
+      const tx = (k % cols) * cw;
+      const ty = Math.floor(k / cols) * ch;
+      if (tiles > 1) {
+        camera.setViewOffset(W, H, tx - ov, ty - ov, TW, TH);
+        camera.updateProjectionMatrix();
+        pt.updateCamera();
+      }
+      den.captureGuides(scene, camera);
+      final = false;
+      // il tempo che resta si divide fra i tasselli che mancano (la preparazione della scena non conta)
+      const tileStart = performance.now();
+      const tileEnd = tileStart + Math.max(0, t0 + o.maxMs - tileStart) / (tiles - k);
+      let last = performance.now();
+      let lastSamples = 0;
+      await new Promise<void>((resolve, reject) => {
+        // un pezzo di calcolo alla volta, e il successivo solo quando la GPU l'ha finito:
+        // la GPU non si ingolfa e l'app (pianta, 3D, menu) continua a disegnarsi fluida mentre il render lavora.
+        const step = () => {
+          if (o.signal?.aborted) return reject(new DOMException('render annullato', 'AbortError'));
+          if (lost) return reject(new Error('memoria grafica esaurita'));
+          const t = performance.now();
+          pt.renderSample();
+          const sync = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          ctx.flush();
+          const wait = () => {
+            if (o.signal?.aborted) {
+              if (sync) ctx.deleteSync(sync);
+              return reject(new DOMException('render annullato', 'AbortError'));
+            }
+            const st = sync ? ctx.clientWaitSync(sync, 0, 0) : ctx.ALREADY_SIGNALED;
+            if (st === ctx.TIMEOUT_EXPIRED) return void setTimeout(wait, 2);
             if (sync) ctx.deleteSync(sync);
-            return reject(new DOMException('render annullato', 'AbortError'));
-          }
-          const st = sync ? ctx.clientWaitSync(sync, 0, 0) : ctx.ALREADY_SIGNALED;
-          if (st === ctx.TIMEOUT_EXPIRED) return void setTimeout(wait, 2);
-          if (sync) ctx.deleteSync(sync);
-          if (st === ctx.WAIT_FAILED || lost) return reject(new Error('memoria grafica esaurita'));
-          const gpu = performance.now() - t;
-          if (pt.samples !== lastSamples) {
-            lastSamples = pt.samples;
-            last = performance.now();
-          } else if (performance.now() - last > 20000) return reject(new Error('il render non avanza'));
-          o.onProgress?.(Math.min(0.99, pt.samples / o.samples));
-          if (pt.samples >= o.samples || performance.now() - t0 > o.maxMs) return resolve();
-          // pausa proporzionata al lavoro appena fatto: metà del tempo della GPU resta all'interfaccia
-          setTimeout(step, Math.min(40, gpu * (phoneish ? 1 : 0.5)));
+            if (st === ctx.WAIT_FAILED || lost) return reject(new Error('memoria grafica esaurita'));
+            const gpu = performance.now() - t;
+            if (pt.samples !== lastSamples) {
+              lastSamples = pt.samples;
+              last = performance.now();
+            } else if (performance.now() - last > 20000) return reject(new Error('il render non avanza'));
+            o.onProgress?.(Math.min(0.99, (k + Math.min(1, pt.samples / o.samples)) / tiles));
+            // a tempo scaduto si consegna, ma ogni tassello ha almeno qualche campione: tasselli con meno
+            // campioni verrebbero più scuri degli altri
+            if (pt.samples >= o.samples || (performance.now() > tileEnd && pt.samples >= Math.min(o.samples, tiles > 1 ? 8 : 1))) return resolve();
+            // pausa proporzionata al lavoro appena fatto: metà del tempo della GPU resta all'interfaccia
+            setTimeout(step, Math.min(40, gpu * (phoneish ? 1 : 0.5)));
+          };
+          wait();
         };
-        wait();
-      };
-      step();
-    });
-    final = true;
-    pt.renderSample();
-    if (lost) throw new Error('memoria grafica esaurita');
-    const out = develop(canvas, { photo: !!o.photo, night: !!scene.userData.night });
+        step();
+      });
+      final = true;
+      pt.renderSample();
+      if (lost) throw new Error('memoria grafica esaurita');
+      if (tiles > 1) {
+        // si tiene solo il centro del tassello: il bordo in più serviva al filtro
+        const c2 = full.getContext('2d')!;
+        const w = Math.min(cw, W - tx);
+        const h = Math.min(ch, H - ty);
+        c2.drawImage(canvas, ov, ov, w, h, tx, ty, w, h);
+        pt.reset();
+      }
+    }
+    const out = develop(full, { photo: !!o.photo, night: !!scene.userData.night });
     const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/jpeg', 0.92));
     if (!blob || blob.size < 2000) throw new Error('immagine vuota');
     o.onProgress?.(1);
     return blob;
   } finally {
+    camera.clearViewOffset();
     // dispose() della libreria (0.0.23) cerca un campo che non esiste: si libera a mano
     const priv = pt as unknown as { _quad?: FullScreenQuad; _pathTracer?: { dispose(): void }; _lowResPathTracer?: { dispose(): void } };
     priv._quad?.dispose();

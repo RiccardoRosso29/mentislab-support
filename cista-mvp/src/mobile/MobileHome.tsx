@@ -137,14 +137,14 @@ export default function MobileHome() {
         <section className="h-sec">
           <div className="h-sec-head">
             <h2>Mobili veri, in 3D</h2>
-            <a href="#modelli">Tutti i modelli</a>
+            <a href="#mobili">Tutti i modelli</a>
           </div>
           <div className="h-rail">
             {PRODUCT_MODELS.map((m) => {
               const p = productById(m.productId);
               if (!p) return null;
               return (
-                <a key={p.id} className="h-prod" href="#modelli">
+                <a key={p.id} className="h-prod" href={`#prodotto-${p.id}`} data-testid={`h-prod-${p.id}`}>
                   <span className="h-prod-img">
                     <ProductShot product={p} />
                   </span>
@@ -205,7 +205,7 @@ export default function MobileHome() {
         <footer className="h-foot">
           <a href="#come-funziona">Come funziona</a>
           <a href="#lista">Lista acquisti</a>
-          <a href="#modelli">Modelli 3D</a>
+          <a href="#mobili">Modelli 3D</a>
           <span>I progetti restano in questo browser, senza registrazione.</span>
         </footer>
       </main>

@@ -134,7 +134,7 @@ export function Elevation({ product, className }: { product: Product; className?
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
   | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
-  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side' | 'walls-low' | 'clock';
+  | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side' | 'walls-low' | 'clock' | 'info';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
     add: (
@@ -296,6 +296,13 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
         <path d="M2.5 16.5 12 21l9.5-4.5L12 12z" opacity=".5" />
         <path d="M2.5 16.5v-4.5L12 7.5V12zM12 12V7.5l9.5 4.5v4.5z" fill="currentColor" fillOpacity=".22" />
         <path d="M2.5 9V6L12 1.5 21.5 6v3M12 1.5v3" strokeDasharray="1.5 2" opacity=".6" />
+      </>
+    ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 11v5.5" />
+        <path d="M12 7.6h.01" strokeWidth="2.6" />
       </>
     ),
     clock: (

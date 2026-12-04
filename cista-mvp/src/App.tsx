@@ -14,6 +14,7 @@ const ModelLab = lazy(() => import('./pages/ModelLab'));
 import MobileEditor from './mobile/MobileEditor';
 import MyRenders from './mobile/Renders';
 import MobileHome from './mobile/MobileHome';
+import { ProductPage, ModelsPage } from './product/ProductPage';
 import StartDialog from './editor/StartDialog';
 import Logo from './brand/Logo';
 import { getMarket, MARKETS, setMarket, type Market } from './model/market';
@@ -70,6 +71,9 @@ export default function App() {
   // sul telefono: app a tutto schermo, con i progetti come schermata iniziale
   if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;
   if (r === 'render') return <MyRenders />;
+  // scheda di un prodotto e catalogo dei modelli 3D: pagine a sé, con il pulsante per tornare indietro
+  if (r.startsWith('prodotto-')) return <ProductPage id={r.slice('prodotto-'.length)} />;
+  if (r === 'mobili') return <ModelsPage />;
   if (isEditor && phone) return <MobileEditor key={project.id} readOnlyHint={r.startsWith('progetto-')} />;
   // la lista sul telefono fa parte dell'app: si apre dentro il progetto, con la barra in basso
   if (r === 'lista' && phone) return <MobileEditor key={project.id} pane="list" />;

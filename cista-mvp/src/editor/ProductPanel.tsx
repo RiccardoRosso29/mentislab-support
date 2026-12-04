@@ -6,6 +6,7 @@ import { affiliateUrl, eur, fmtDate, isAffiliate, productsFor } from '../model/c
 import { fmtCm } from '../model/geometry';
 import { track } from '../model/analytics';
 import type { FitStatus, Item, Product } from '../model/types';
+import { closeProduct, openProduct } from '../product/detail';
 
 const LABEL: Record<FitStatus, string> = { ok: 'Ci sta', warn: 'Ci sta, con riserva', no: 'Non ci sta' };
 const RANK: Record<FitStatus, number> = { ok: 0, warn: 1, no: 2 };
@@ -29,7 +30,20 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
           </span>
         ) : null}
       </div>
-      <h4>{p.title}</h4>
+      <h4>
+        <button
+          className="pcard-open"
+          onClick={() =>
+            openProduct(p.id, slot?.id, [
+              ...(onTry && fit?.status !== 'no' ? [{ id: 'try', label: trying ? 'In prova nel 3D' : 'Prova nel 3D', run: () => { closeProduct(); onTry(); } }] : []),
+              ...(onChoose ? [{ id: 'choose', label: chosen ? 'Togli dalla lista' : 'Scegli questo', primary: !chosen, run: () => { closeProduct(); onChoose(); } }] : []),
+            ])
+          }
+          data-testid="product-detail-open"
+        >
+          {p.title} <span className="pcard-more">Dettagli ›</span>
+        </button>
+      </h4>
       {p.color && <p className="note">{p.color}</p>}
       <div className="pdims">
         {dimsText(p)} {p.dimsConfidence < 0.8 && <small>· misure da verificare</small>}

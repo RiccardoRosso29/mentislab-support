@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { closeProduct, openProduct } from '../product/detail';
 import { RENDER_LEVELS, etaOf, type RenderLevel } from '../model3d/renderRequest';
 import { useStore, type Tool } from '../model/store';
 import Plan2D from '../editor/Plan2D';
@@ -278,14 +279,22 @@ function CatTile({ pic, label, count, onClick, testId, tone }: { pic: string; la
 function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; onPick: (p: Product) => void; verb: string }) {
   return (
     <li>
-      <ProductShot product={p} className="m-elev" />
-      <div className="m-prod-txt">
-        <b>{p.title}</b>
-        <span className="note">
-          {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
+      <button
+        className="m-prod-open"
+        onClick={() => openProduct(p.id, undefined, [{ id: 'pick', label: verb, primary: true, run: () => { closeProduct(); onPick(p); } }])}
+        aria-label={`Dettagli di ${p.title}`}
+        data-testid={`m-detail-${p.id}`}
+      >
+        <ProductShot product={p} className="m-elev" />
+        <span className="m-prod-txt">
+          <b>{p.title}</b>
+          <span className="note">
+            {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
+          </span>
+          {model && <span className="badge-3d">Modello 3D fedele</span>}
+          <span className="m-prod-more">Dettagli e 3D ›</span>
         </span>
-        {model && <span className="badge-3d">Modello 3D fedele</span>}
-      </div>
+      </button>
       <button
         className="btn primary small"
         data-testid={`m-add-${p.id}`}
@@ -1046,6 +1055,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
             },
             { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
             { id: 'm-replace', icon: 'replace', label: 'Sostituisci', run: () => setSheet('replace') },
+            ...(item.productId && prod ? [{ id: 'm-info', icon: 'info' as const, label: 'Scheda del prodotto', run: () => openProduct(prod.id, item.id) }] : []),
             ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'check' as const, label: 'Ci sta? Scegli un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
             {
               id: 'm-lock',
