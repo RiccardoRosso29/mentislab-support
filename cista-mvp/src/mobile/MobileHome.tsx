@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { loadSaved, useStore } from '../model/store';
 import { emptyProject, roomArea } from '../model/project';
 import Logo from '../brand/Logo';
 import { Icon, ProjectThumb } from '../brand/Drawings';
@@ -8,10 +7,11 @@ import { ProductShot } from '../brand/ProductShot';
 import { TEMPLATES } from '../data/templates';
 import { PRODUCT_MODELS } from '../data/productModels';
 import { productById, eur } from '../model/catalog';
-import { DEMOS } from '../data/demos';
 import { allItems, allLevels } from '../model/levels';
 import { loadRenders, renderUrl, useRenders } from '../model/renders';
-import { RenderPill, RenderToasts } from './Renders';
+import { RenderPill } from './Renders';
+import { listProjects, openProject, startProject } from '../model/projects';
+import { greeting, useProfile } from '../model/profile';
 import heroImg from '../assets/hero.jpg';
 import type { Project } from '../model/types';
 
@@ -21,12 +21,18 @@ const sqmAll = (p: Project) =>
   allLevels(p)
     .reduce((s, l) => s + l.data.rooms.reduce((a, r) => a + (r.outdoor ? 0 : roomArea({ ...p, ...l.data }, r)), 0), 0)
     .toLocaleString('it-IT', { maximumFractionDigits: 0 });
-const sqm = (p: Project) => p.rooms.reduce((s, r) => s + (r.outdoor ? 0 : roomArea(p, r)), 0).toLocaleString('it-IT', { maximumFractionDigits: 0 });
 
-function open(p: Project) {
-  useStore.getState().load(p);
-  location.hash = '#editor';
+/** un progetto nuovo: «La mia casa», «La mia casa 2»… così nell'elenco si distinguono */
+export function newProject(p?: Project) {
+  const names = new Set(listProjects().map((x) => x.meta.name));
+  let name = 'La mia casa';
+  for (let i = 2; names.has(name); i++) name = `La mia casa ${i}`;
+  startProject(p ? { ...p, name: p.name && p.name !== 'Nuova casa' ? p.name : name } : emptyProject(name));
 }
+
+/** «3 stanze · 64 m² · 21 mobili» */
+export const statsOf = (p: Project) => `${n(roomsOf(p), 'stanza', 'stanze')} · ${sqmAll(p)} m² · ${n(allItems(p).length, 'mobile', 'mobili')}`;
+export { when };
 
 function RenderThumb({ id }: { id: string }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -36,13 +42,12 @@ function RenderThumb({ id }: { id: string }) {
   return src ? <img src={src} alt="" /> : <span className="g-shot-ph" />;
 }
 
-/** schermata iniziale dell'app: copertina, i tuoi progetti, stanze da cui partire, mobili veri, render */
-export default function MobileHome() {
-  const saved = loadSaved();
-  const hasSaved = !!saved && (saved.walls.length > 0 || saved.items.length > 0);
-  const savedAt = useStore((s) => s.savedAt);
+/** schermata Home dell'app: riprendi l'ultimo progetto, azioni rapide, piante pronte, mobili veri, render */
+export function HomeTab() {
+  const projects = useMemo(() => listProjects(), []);
+  const last = projects[0];
+  const name = useProfile((s) => s.name);
   const renders = useRenders((s) => s.list);
-  const demos = useMemo(() => DEMOS.map((d) => ({ d, p: d.make() })), []);
   useEffect(() => {
     loadRenders();
   }, []);
@@ -57,68 +62,96 @@ export default function MobileHome() {
             <Icon name="gallery" />
             {renders.length > 0 && <i>{renders.length}</i>}
           </a>
+          <a className="h-avatar" href="#profilo" aria-label="Profilo e impostazioni" data-testid="m-avatar">
+            {name ? name.trim()[0].toUpperCase() : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" /></svg>}
+          </a>
         </div>
       </header>
 
       <main className="h-wrap">
-        <section className="h-hero">
-          <img className="h-hero-img" src={heroImg} alt="Il trilocale di esempio in 3D, arredato con mobili veri" />
-          <div className="h-hero-txt">
-            <h1>
-              La tua casa, con mobili che <em>ci stanno davvero.</em>
-            </h1>
-            <p>Disegna le stanze con le tue misure, scegli mobili veri dei negozi e guardali in 3D prima di comprarli.</p>
-            <div className="h-hero-cta">
-              <button className="btn primary" data-testid="m-new" onClick={() => open(emptyProject('La mia casa'))}>
-                Nuovo progetto
+        {last ? (
+          <>
+            <p className="h-hi">
+              {greeting()}
+              {name ? `, ${name}` : ''}
+            </p>
+            <h1 className="h-title">Riprendi da dove eri rimasto</h1>
+            <div className="h-cont">
+              <button className="h-cont-main" onClick={() => openProject(last.meta.id)} data-testid="m-open-saved">
+                <span className="h-cont-img">
+                  <ProjectThumb p={last.project} />
+                </span>
+                <span className="h-cont-txt">
+                  <b>{last.project.name}</b>
+                  <span>{statsOf(last.project)}</span>
+                  <em>Modificato {when(last.meta.updatedAt)}</em>
+                </span>
               </button>
-              <a className="btn" href="#demo">
-                Vedi l’esempio
-              </a>
+              <div className="h-cont-act">
+                <button className="btn primary" onClick={() => openProject(last.meta.id)}>
+                  Apri il progetto
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    openProject(last.meta.id);
+                    location.hash = '#lista';
+                  }}
+                  data-testid="m-open-list"
+                >
+                  Lista acquisti
+                </button>
+              </div>
             </div>
-          </div>
-        </section>
+          </>
+        ) : (
+          <section className="h-hero">
+            <img className="h-hero-img" src={heroImg} alt="Il trilocale di esempio in 3D, arredato con mobili veri" />
+            <div className="h-hero-txt">
+              <h1>
+                La tua casa, con mobili che <em>ci stanno davvero.</em>
+              </h1>
+              <p>Disegna le stanze con le tue misure, scegli mobili veri dei negozi e guardali in 3D prima di comprarli.</p>
+              <div className="h-hero-cta">
+                <button className="btn primary" data-testid="m-new" onClick={() => newProject()}>
+                  Nuovo progetto
+                </button>
+                <a className="btn" href="#demo">
+                  Vedi l’esempio
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
 
-        <section className="h-sec">
-          <div className="h-sec-head">
-            <h2>I tuoi progetti</h2>
-          </div>
-          {hasSaved && saved && (
-            <a className="h-proj" href="#editor" data-testid="m-open-saved">
-              <span className="h-proj-img">
-                <ProjectThumb p={saved} />
+        <div className="h-quick">
+          {last && (
+            <button onClick={() => newProject()} data-testid="m-new">
+              <span className="h-quick-ic is-brand">
+                <Icon name="plus" />
               </span>
-              <span>
-                <b>{saved.name}</b>
-                <span>
-                  {n(saved.rooms.length, 'stanza', 'stanze')} · {sqm(saved)} m² · {n(saved.items.length, 'mobile', 'mobili')}
-                </span>
-                {savedAt && <em>Salvato {when(savedAt)}</em>}
-              </span>
-            </a>
-          )}
-          {demos.map(({ d, p }) => (
-            <a key={d.id} className="h-proj h-demo" href={`#${d.route}`} data-testid={`m-demo-${d.route}`}>
-              <img className="h-demo-img" src={d.img} alt="" loading="lazy" width={1600} height={900} />
-              <span>
-                <b>{d.title}</b>
-                <span>
-                  {n(roomsOf(p), 'stanza', 'stanze')} · {sqmAll(p)} m² · {n(allItems(p).length, 'mobile', 'mobili')}
-                </span>
-                <em>{d.hint}</em>
-              </span>
-            </a>
-          ))}
-          {!hasSaved && (
-            <button className="h-new" style={{ marginTop: 10 }} onClick={() => open(emptyProject('La mia casa'))}>
-              <Scene name="start" className="h-new-ill" />
-              <span>
-                <b>Inizia la tua casa</b>
-                <span>Bastano un metro e cinque minuti</span>
-              </span>
+              Nuovo progetto
             </button>
           )}
-        </section>
+          <a href="#progetti">
+            <span className="h-quick-ic">
+              <Icon name="house" />
+            </span>
+            {projects.length ? `I miei progetti (${projects.length})` : 'Case di esempio'}
+          </a>
+          <a href="#esplora">
+            <span className="h-quick-ic">
+              <Icon name="sofa" />
+            </span>
+            Mobili dei negozi
+          </a>
+          <a href="#render">
+            <span className="h-quick-ic">
+              <Icon name="gallery" />
+            </span>
+            I miei render
+          </a>
+        </div>
 
         <section className="h-sec">
           <div className="h-sec-head">
@@ -128,7 +161,7 @@ export default function MobileHome() {
             {TEMPLATES.map((t) => {
               const p = t.build();
               return (
-                <button key={t.id} className="h-tpl" onClick={() => open(t.build())} data-testid={`h-tpl-${t.id}`}>
+                <button key={t.id} className="h-tpl" onClick={() => newProject(t.build())} data-testid={`h-tpl-${t.id}`}>
                   <span className="h-tpl-img">
                     <ProjectThumb p={p} />
                   </span>
@@ -143,7 +176,7 @@ export default function MobileHome() {
         <section className="h-sec">
           <div className="h-sec-head">
             <h2>Mobili veri, in 3D</h2>
-            <a href="#mobili">Tutti i modelli</a>
+            <a href="#esplora">Esplora tutti</a>
           </div>
           <div className="h-rail">
             {PRODUCT_MODELS.map((m) => {
@@ -207,15 +240,7 @@ export default function MobileHome() {
             </div>
           </div>
         </section>
-
-        <footer className="h-foot">
-          <a href="#come-funziona">Come funziona</a>
-          <a href="#lista">Lista acquisti</a>
-          <a href="#mobili">Modelli 3D</a>
-          <span>I progetti restano in questo browser, senza registrazione.</span>
-        </footer>
       </main>
-      <RenderToasts />
     </div>
   );
 }

@@ -894,7 +894,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   return (
     <div className="m-app" data-testid="m-editor">
       <header className="m-top">
-        <a className="m-icon" href="#app" aria-label="I tuoi progetti">
+        <a className="m-icon" href="#progetti" aria-label="I tuoi progetti">
           <Icon name="back" />
         </a>
         <div className="m-title">

@@ -549,6 +549,38 @@ const check = (name, ok, detail = '') => {
     await n.waitForTimeout(800);
     const lp = await n.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
     check('Telefono: stanza a L già pronta (6 muri)', lp?.walls.length === 6, `${lp?.walls.length} muri`);
+    // app: Home, Progetti, Esplora, Profilo con la barra in basso; più progetti sul dispositivo
+    await n.goto(BASE + '#app');
+    await n.waitForSelector('[data-testid=m-open-saved]');
+    await n.locator('[data-testid^=h-tpl-]').first().click();
+    await n.waitForSelector('[data-testid=m-editor]');
+    await n.waitForTimeout(800);
+    await n.goto(BASE + '#progetti');
+    await n.waitForSelector('[data-testid=project-card]');
+    const nProj = await n.locator('[data-testid=project-card]').count();
+    await n.locator('[data-testid=project-more]').first().click();
+    await n.click('[data-testid=project-duplicate]');
+    const nDup = await n.locator('[data-testid=project-card]').count();
+    await n.locator('[data-testid=project-card]').filter({ hasText: 'copia' }).locator('[data-testid=project-more]').click();
+    await n.click('[data-testid=project-delete]');
+    await n.click('[data-testid=project-delete]');
+    const nDel = await n.locator('[data-testid=project-card]').count();
+    // riapro il progetto con la stanza a L dall'elenco
+    await n.locator('[data-testid=project-card]').filter({ hasNotText: 'copia' }).last().locator('[data-testid=project-open]').click();
+    await n.waitForSelector('[data-testid=m-editor]');
+    const openedWalls = await n.evaluate(() => JSON.parse(localStorage.getItem('cista:project'))?.walls.length);
+    check('App: più progetti salvati, duplica, elimina e riapri dall’elenco', nProj === 2 && nDup === 3 && nDel === 2 && openedWalls === 6, `${nProj} → ${nDup} → ${nDel}, muri ${openedWalls}`);
+    await n.goto(BASE + '#esplora');
+    await n.waitForSelector('[data-testid=explore-item]');
+    const nExAll = Number((await n.locator('[data-testid=explore-count]').innerText()).replace(/\D/g, ''));
+    await n.fill('[data-testid=explore-search]', 'divano');
+    const nSofa = Number((await n.locator('[data-testid=explore-count]').innerText()).replace(/\D/g, ''));
+    await n.click('[data-testid=ab-profilo]');
+    await n.fill('[data-testid=profile-name]', 'Giulia');
+    await n.press('[data-testid=profile-name]', 'Enter');
+    await n.click('[data-testid=ab-home]');
+    const hi = await n.locator('.h-hi').innerText();
+    check('App: Esplora cerca tra i mobili, il Profilo ricorda il nome', nExAll > 50 && nSofa > 0 && nSofa < nExAll && /Giulia/.test(hi), `${nExAll} → ${nSofa} · ${hi}`);
     // planimetria disegnata al volo: casa 600 × 400 px con un tramezzo e una porta
     const planPng = await n.evaluate(() => {
       const c = document.createElement('canvas');

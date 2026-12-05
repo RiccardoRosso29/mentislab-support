@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useStore, loadSaved } from './model/store';
-import { demoByRoute } from './data/demos';
+import { useStore, loadSaved, pKey } from './model/store';
+import { demoByRoute, isDemo } from './data/demos';
+import { lastProject } from './model/projects';
 import { decodeProject } from './model/share';
 import { emptyProject } from './model/project';
 import EditorPage from './editor/EditorPage';
@@ -13,7 +14,10 @@ import Review from './pages/Review';
 const ModelLab = lazy(() => import('./pages/ModelLab'));
 import MobileEditor from './mobile/MobileEditor';
 import MyRenders from './mobile/Renders';
-import MobileHome from './mobile/MobileHome';
+import AppShell, { type AppTab } from './mobile/AppShell';
+import { ProjectsTab } from './mobile/ProjectsTab';
+import { ExploreTab } from './mobile/ExploreTab';
+import { ProfileTab } from './mobile/ProfileTab';
 import { ProductPage, ModelsPage } from './product/ProductPage';
 import StartDialog from './editor/StartDialog';
 import Logo from './brand/Logo';
@@ -41,12 +45,16 @@ export default function App() {
     if (demo) {
       if (st.project.id !== demo.id) st.load(demo.make());
     } else if (r === 'editor') {
-      const saved = loadSaved();
-      if (saved && st.project.id !== saved.id) st.load(saved);
-      else if (!saved) {
-        st.load(emptyProject('La mia casa'));
-        setStart(true);
+      // un progetto dell'utente già aperto (nuovo, da una pianta o scelto tra i progetti) resta quello
+      const id = st.project.id;
+      const mine = !isDemo(id) && !/^(view|shared|deleted)-/.test(id);
+      if (!mine) {
+        const saved = loadSaved() ?? (lastProject() && JSON.parse(localStorage.getItem(pKey(lastProject()!.meta.id)) ?? 'null'));
+        if (saved) st.load(saved);
+        else st.load(emptyProject('La mia casa'));
       }
+      const p = useStore.getState().project;
+      if (!p.walls.length && !p.items.length) setStart(true);
     } else if (r.startsWith('lista-')) {
       decodeProject(r.slice('lista-'.length))
         .then((p) => st.load({ ...p, id: `view-${p.id}` }))
@@ -63,14 +71,17 @@ export default function App() {
   const seo = SEO_PAGES.find((p) => p.id === r);
   const nav: [string, string][] = [
     ['demo', 'Demo'],
-    ['editor', 'La mia casa'],
+    ['progetti', 'Progetti'],
+    ['esplora', 'Esplora'],
     ['lista', 'Lista'],
     ['come-funziona', 'Come funziona'],
   ];
-  const current = isEditor ? (demoByRoute(r) ? 'demo' : 'editor') : r.startsWith('lista-') ? 'lista' : r;
+  const current = isEditor ? (demoByRoute(r) ? 'demo' : 'progetti') : r.startsWith('lista-') ? 'lista' : r;
 
   // sul telefono: app a tutto schermo, con i progetti come schermata iniziale
-  if (r === 'app' || (r === 'home' && phone)) return <MobileHome />;
+  // home, progetti, esplora e profilo: le schermate dell'app con la barra in basso
+  const tab: AppTab | null = r === 'app' || (r === 'home' && phone) ? 'home' : phone && ['progetti', 'esplora', 'profilo'].includes(r) ? (r as AppTab) : null;
+  if (tab) return <AppShell tab={tab} />;
   if (r === 'render') return <MyRenders />;
   // scheda di un prodotto e catalogo dei modelli 3D: pagine a sé, con il pulsante per tornare indietro
   if (r.startsWith('prodotto-')) return <ProductPage id={r.slice('prodotto-'.length)} />;
@@ -100,6 +111,9 @@ export default function App() {
         <div className="page">
           {r === 'home' && <Home />}
           {r === 'lista' && <ListPage />}
+          {r === 'progetti' && <ProjectsTab />}
+          {r === 'esplora' && <ExploreTab />}
+          {r === 'profilo' && <ProfileTab />}
           {r.startsWith('lista-') && (project.id.startsWith('view-') ? <ListPage shared /> : <p className="page-in">Apro la lista…</p>)}
           {r === 'come-funziona' && <HowItWorks />}
           {r === 'come-guadagniamo' && <HowWeEarn />}
@@ -112,7 +126,7 @@ export default function App() {
             </Suspense>
           )}
           {seo && <SeoPage page={seo} />}
-          {!r.startsWith('lista-') && !['home', 'lista', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
+          {!r.startsWith('lista-') && !['home', 'lista', 'progetti', 'esplora', 'profilo', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
             <div className="page-in narrow">
               <h1>Pagina non trovata</h1>
               <p>

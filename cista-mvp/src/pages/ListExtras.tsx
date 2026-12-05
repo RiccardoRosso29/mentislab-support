@@ -323,11 +323,14 @@ export function StatusPicker({ value, name, onPick, prefix }: { value: Buy; name
   // dove aprire la tendina: sotto il tasto, sopra se sotto non c'è posto; sempre dentro lo schermo
   const place = () => {
     const r = btn.current?.getBoundingClientRect();
-    if (!r || r.bottom < 0 || r.top > window.innerHeight) return null;
+    // lo spazio libero è quello tra la barra in alto e la barra in basso dell'app (se ci sono)
+    const lo = Math.min(window.innerHeight, document.querySelector('.m-tabs, .ab-tabs')?.getBoundingClientRect().top ?? Infinity);
+    const hi = Math.max(0, document.querySelector('.m-top, .h-top, header.top')?.getBoundingClientRect().bottom ?? 0);
+    if (!r || r.bottom < hi || r.top > lo) return null;
     const H = 140;
-    const up = window.innerHeight - r.bottom < H + 12 && r.top > H + 12;
-    const top = up ? r.top - 6 : Math.min(r.bottom + 6, window.innerHeight - H - 8);
-    return { top: Math.max(8, top), right: Math.max(8, window.innerWidth - r.right), up };
+    const up = lo - r.bottom < H + 12 && r.top - hi > H + 12;
+    const top = up ? r.top - 6 : Math.min(r.bottom + 6, lo - H - 8);
+    return { top: Math.max(hi + 8, top), right: Math.max(8, window.innerWidth - r.right), up };
   };
   const open = () => setPos(place());
   useEffect(() => {

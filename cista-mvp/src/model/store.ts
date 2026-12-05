@@ -102,9 +102,42 @@ export function readVersions(): Version[] {
   }
 }
 
+/** elenco dei progetti salvati in questo browser: il progetto aperto vive in KEY, gli altri in `cista:p:<id>` */
+export const IKEY = 'cista:projects';
+export const pKey = (id: string) => `cista:p:${id}`;
+export type ProjectMeta = { id: string; name: string; updatedAt: number };
+export function readIndex(): ProjectMeta[] {
+  try {
+    const idx = JSON.parse(localStorage.getItem(IKEY) ?? 'null') as ProjectMeta[] | null;
+    if (idx) return idx;
+    // prima volta: il progetto salvato con le versioni precedenti entra nell'elenco
+    const cur = loadSaved();
+    const first = cur ? [{ id: cur.id, name: cur.name, updatedAt: Date.now() }] : [];
+    localStorage.setItem(IKEY, JSON.stringify(first));
+    return first;
+  } catch {
+    return [];
+  }
+}
+export function writeIndex(idx: ProjectMeta[]) {
+  localStorage.setItem(IKEY, JSON.stringify(idx));
+}
+/** se in KEY c'è un altro progetto, lo sposta al suo posto nell'elenco: così KEY tiene solo quello aperto */
+export function parkCurrent(exceptId?: string) {
+  const cur = loadSaved();
+  if (cur && cur.id !== exceptId) {
+    localStorage.setItem(pKey(cur.id), JSON.stringify(cur));
+    localStorage.removeItem(KEY);
+  }
+}
+
 function persist(p: Project) {
   try {
+    parkCurrent(p.id);
     localStorage.setItem(KEY, JSON.stringify(p));
+    localStorage.removeItem(pKey(p.id));
+    const now0 = Date.now();
+    writeIndex([{ id: p.id, name: p.name, updatedAt: now0 }, ...readIndex().filter((m) => m.id !== p.id)]);
     const now = Date.now();
     const vs = readVersions().filter((v) => v.project.id === p.id);
     if (!vs.length || now - vs[0].at > VERSION_EVERY) {

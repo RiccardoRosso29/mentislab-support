@@ -131,7 +131,7 @@ export default function MyRenders() {
     <div className="m-home g-renders" data-testid="my-renders">
       <header className="m-home-top g-head">
         <a className="btn small" href="#app">
-          ‹ Progetti
+          ‹ Home
         </a>
       </header>
       <h1>I miei render</h1>
