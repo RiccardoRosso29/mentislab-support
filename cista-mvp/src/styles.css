@@ -1205,3 +1205,14 @@ button.l-line-what { padding: 0; border: 0; background: none; color: inherit; fo
 .l-xideas .chip { display: inline-flex; align-items: center; gap: 6px; }
 .l-xcancel { margin-top: 8px; border: 0; background: none; color: var(--muted); font: 600 13px var(--f-body); cursor: pointer; padding: 4px 0; }
 .l-xline-ic { display: inline-grid; vertical-align: -3px; margin-right: 6px; color: var(--muted); }
+
+/* icona: Auto / Scegli, la griglia solo con «Scegli» */
+.l-xicons > div.l-xicon-mode { display: inline-flex; gap: 2px; padding: 3px; margin-top: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); width: max-content; }
+.l-xicon-mode button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 600 13.5px var(--f-body); cursor: pointer; }
+.l-xicon-mode button[aria-checked='true'] { background: var(--ink); color: var(--bg); }
+.l-xicons > small { display: block; margin-top: 6px; }
+.l-xicons > div.l-xicon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; margin-top: 8px; }
+.l-xicon-grid .l-xicon { width: 100%; }
+/* tendina dello stato sopra la pagina: non la taglia il bordo della sezione */
+.l-state-menu.is-float { position: fixed; z-index: 1000; }
+.l-state-menu.is-float.is-up { transform: translateY(-100%); }

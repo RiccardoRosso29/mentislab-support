@@ -69,18 +69,18 @@ const check = (name, ok, detail = '') => {
     const rowA = li.filter({ hasText: 'KIVIK' });
     const rowB = li.filter({ hasText: 'VIHALS' });
     await rowA.locator('[data-testid="list-status"]').click();
-    await rowA.locator('[data-testid="list-buy-bought"]').click();
+    await page.locator('[data-testid="list-buy-bought"]').click();
     await rowB.locator('[data-testid="list-status"]').click();
-    await rowB.locator('[data-testid="list-buy-have"]').click();
+    await page.locator('[data-testid="list-buy-have"]').click();
     const nb = Number(await page.locator('[data-testid="list-n-bought"]').innerText());
     const nh = Number(await page.locator('[data-testid="list-n-have"]').innerText());
     await page.click('[data-testid="list-filter-bought"]');
     const shownBought = await li.count();
     await page.click('[data-testid="list-filter-all"]');
     await rowA.locator('[data-testid="list-status"]').click();
-    await rowA.locator('[data-testid="list-buy-todo"]').click();
+    await page.locator('[data-testid="list-buy-todo"]').click();
     await rowB.locator('[data-testid="list-status"]').click();
-    await rowB.locator('[data-testid="list-buy-todo"]').click();
+    await page.locator('[data-testid="list-buy-todo"]').click();
     check('Nella lista si segna cosa è acquistato e cosa è già in casa', nb === nb0 + 1 && nh === nh0 + 1 && shownBought === nb, `acquistati ${nb}, in casa ${nh}, filtro ${shownBought}`);
 
     // 5. uscita verso il negozio tracciata
@@ -434,7 +434,7 @@ const check = (name, ok, detail = '') => {
     // il televisore è «già in casa»: lo rimetto tra quelli da comprare e gli scrivo un prezzo
     const tvRow = n.locator('[data-testid=list-item]').filter({ hasText: 'Televisore' });
     await tvRow.locator('[data-testid=list-status]').click();
-    await tvRow.locator('[data-testid=list-buy-todo]').click();
+    await n.locator('[data-testid=list-buy-todo]').click();
     await tvRow.locator('[data-testid=list-edit]').click();
     await n.fill('[data-testid=list-price]', '500');
     await n.press('[data-testid=list-price]', 'Enter');
@@ -462,9 +462,19 @@ const check = (name, ok, detail = '') => {
     await calici.locator('[data-testid=list-x-price]').press('Enter');
     await calici.locator('[data-testid=list-x-shop]').fill('Mercato');
     await calici.locator('[data-testid=list-x-shop]').press('Enter');
+    const gridAuto = await calici.locator('[data-testid=list-x-icon-grid]').count();
+    await calici.locator('[data-testid=list-x-icon-choose]').click();
+    await calici.locator('[data-testid=list-x-icon-plant]').click();
+    const picked = await calici.locator('.l-pic').getAttribute('data-icon');
+    await calici.locator('[data-testid=list-x-icon-auto]').click();
+    check('Lista: icona «Auto» senza griglia, «Scegli» apre la griglia', gridAuto === 0 && picked === 'plant' && (await calici.locator('.l-pic').getAttribute('data-icon')) === 'wine' && (await calici.locator('[data-testid=list-x-icon-grid]').count()) === 0, picked);
+    await calici.getByText('Fatto').click();
     const piatti = n.locator('[data-testid=list-extra]').filter({ hasText: 'Piatti' });
     await piatti.locator('[data-testid=list-x-status]').click();
-    await piatti.locator('[data-testid=list-x-buy-have]').click();
+    // la tendina dello stato è tutta visibile anche sull'ultimo oggetto della sezione
+    const menuOk = await n.evaluate(() => [...document.querySelectorAll('.l-state-menu button')].every((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && b.contains(e); }));
+    check('Lista: la tendina dello stato non viene tagliata dalla sezione', menuOk);
+    await n.locator('[data-testid=list-x-buy-have]').click();
     await n.waitForTimeout(200);
     const left2 = euros(await n.locator('[data-testid=list-budget-left]').innerText());
     const icons = await n.locator('[data-testid=list-extra] .l-pic').evaluateAll((e) => e.map((x) => x.dataset.icon).join(','));

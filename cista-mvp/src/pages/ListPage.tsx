@@ -12,7 +12,7 @@ import type { Item, Product } from '../model/types';
 import { encodeProject } from '../model/share';
 import { openProduct } from '../product/detail';
 import { ProductShot } from '../brand/ProductShot';
-import { ListExtras } from './ListExtras';
+import { ListExtras, StatusPicker } from './ListExtras';
 import { extrasOf, extrasTotals, qtyOf } from '../model/extras';
 import { ExtraIcon } from '../brand/ExtraIcons';
 import { iconOf } from '../model/extras';
@@ -30,14 +30,6 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
   const project = useStore((s) => s.project);
   const apply = useStore((s) => s.apply);
   const [editing, setEditing] = useState('');
-  // stato del mobile (da comprare, acquistato, in casa): un solo tasto che apre la tendina
-  const [stateMenu, setStateMenu] = useState('');
-  useEffect(() => {
-    if (!stateMenu) return;
-    const close = (e: PointerEvent) => !(e.target as Element).closest?.('.l-state-wrap') && setStateMenu('');
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [stateMenu]);
   // sul computer «Da abbinare» apre l'editor con il mobile selezionato e la scheda dei prodotti
   const goMatch =
     onMatch ??
@@ -417,39 +409,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                         </span>
                       ) : (
                       <div className="l-side">
-                        <span className="l-state-wrap">
-                          <button
-                            className={`l-state-btn is-${buyOf(l.it)}`}
-                            aria-haspopup="menu"
-                            aria-expanded={stateMenu === l.ids[0]}
-                            aria-label={`Stato: ${BUY.find(([b]) => b === buyOf(l.it))![1]}. Cambia`}
-                            title={BUY.find(([b]) => b === buyOf(l.it))![1]}
-                            onClick={() => setStateMenu(stateMenu === l.ids[0] ? '' : l.ids[0])}
-                            data-testid="list-status"
-                          >
-                            <BuyIcon b={buyOf(l.it)} />
-                          </button>
-                          {stateMenu === l.ids[0] && (
-                            <span className="l-state-menu" role="menu" aria-label={`Stato di ${l.name}`}>
-                              {BUY.map(([b, t]) => (
-                                <button
-                                  key={b}
-                                  role="menuitemradio"
-                                  aria-checked={buyOf(l.it) === b}
-                                  className={`l-buy-${b}`}
-                                  onClick={() => {
-                                    setBuy(l.ids, b);
-                                    setStateMenu('');
-                                  }}
-                                  data-testid={`list-buy-${b}`}
-                                >
-                                  <BuyIcon b={b} />
-                                  {t}
-                                </button>
-                              ))}
-                            </span>
-                          )}
-                        </span>
+                        <StatusPicker value={buyOf(l.it)} name={l.name} onPick={(b) => setBuy(l.ids, b)} prefix="list" />
                         <button
                           className={`l-edit${l.it.note || l.it.url || l.it.price != null ? ' has' : ''}`}
                           aria-expanded={editing === l.ids[0]}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ExtraIcon } from '../brand/ExtraIcons';
 import { track } from '../model/analytics';
 import { eur } from '../model/catalog';
@@ -265,60 +266,124 @@ function AddRow({ onAdd }: { onAdd: (name: string) => void }) {
   );
 }
 
-/** l'icona dell'oggetto: «Automatica» (dal nome) oppure una scelta a mano */
+/** l'icona: «Auto» (dal nome, nessuna griglia) oppure «Scegli», che apre la griglia di tutte le icone */
 function IconPicker({ name, value, onPick }: { name: string; value?: string; onPick: (icon: string | undefined) => void }) {
+  const [choose, setChoose] = useState(!!value);
+  const auto = guessIcon(name);
   return (
     <div className="field wide l-xicons">
       Icona
-      <div role="radiogroup" aria-label="Icona">
-        <button role="radio" aria-checked={!value} className="l-xicon auto" onClick={() => onPick(undefined)} title="Automatica, dal nome" data-testid="list-x-icon-auto">
-          <ExtraIcon id={guessIcon(name)} size={20} />
-          <small>Auto</small>
+      <div className="l-xicon-mode" role="radiogroup" aria-label="Icona">
+        <button
+          role="radio"
+          aria-checked={!choose}
+          onClick={() => {
+            setChoose(false);
+            onPick(undefined);
+          }}
+          data-testid="list-x-icon-auto"
+        >
+          <ExtraIcon id={auto} size={18} />
+          Auto
         </button>
-        {EXTRA_ICONS.map((i) => (
-          <button key={i.id} role="radio" aria-checked={value === i.id} aria-label={i.label} title={i.label} className="l-xicon" onClick={() => onPick(i.id)} data-testid={`list-x-icon-${i.id}`}>
-            <ExtraIcon id={i.id} size={20} />
-          </button>
-        ))}
+        <button
+          role="radio"
+          aria-checked={choose}
+          onClick={() => {
+            setChoose(true);
+            if (!value) onPick(auto);
+          }}
+          data-testid="list-x-icon-choose"
+        >
+          {value && choose ? <ExtraIcon id={value} size={18} /> : null}
+          Scegli
+        </button>
       </div>
+      {!choose && <small className="note">Scelta dal nome «{name}».</small>}
+      {choose && (
+        <div className="l-xicon-grid" role="radiogroup" aria-label="Scegli l'icona" data-testid="list-x-icon-grid">
+          {EXTRA_ICONS.map((i) => (
+            <button key={i.id} role="radio" aria-checked={value === i.id} aria-label={i.label} title={i.label} className="l-xicon" onClick={() => onPick(i.id)} data-testid={`list-x-icon-${i.id}`}>
+              <ExtraIcon id={i.id} size={20} />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-/** stato in una tendina: da comprare, acquistato, già in casa */
-function StatusPicker({ value, name, onPick, prefix }: { value: Buy; name: string; onPick: (b: Buy) => void; prefix: string }) {
-  const [open, setOpen] = useState(false);
+/**
+ * stato in una tendina: da comprare, acquistato, già in casa. La tendina si apre sopra la pagina
+ * (non dentro la sezione), così non viene tagliata dai bordi; se sotto non c'è spazio si apre verso l'alto.
+ */
+export function StatusPicker({ value, name, onPick, prefix }: { value: Buy; name: string; onPick: (b: Buy) => void; prefix: string }) {
+  const [pos, setPos] = useState<{ top: number; right: number; up: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  // dove aprire la tendina: sotto il tasto, sopra se sotto non c'è posto; sempre dentro lo schermo
+  const place = () => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r || r.bottom < 0 || r.top > window.innerHeight) return null;
+    const H = 140;
+    const up = window.innerHeight - r.bottom < H + 12 && r.top > H + 12;
+    const top = up ? r.top - 6 : Math.min(r.bottom + 6, window.innerHeight - H - 8);
+    return { top: Math.max(8, top), right: Math.max(8, window.innerWidth - r.right), up };
+  };
+  const open = () => setPos(place());
   useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => !(e.target as Element).closest?.('.l-state-wrap.is-open') && setOpen(false);
+    if (!pos) return;
+    const close = (e: Event) => {
+      const t = e.target as Element;
+      if (t.closest?.('.l-state-menu') || btn.current?.contains(t)) return;
+      setPos(null);
+    };
+    // scorrendo, la tendina segue il tasto (e si chiude se il tasto esce dallo schermo)
+    const follow = () => setPos(place());
     document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
+    };
+  }, [!!pos]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <span className={`l-state-wrap${open ? ' is-open' : ''}`}>
-      <button className={`l-state-btn is-${value}`} aria-haspopup="menu" aria-expanded={open} aria-label={`Stato: ${labelOf(value)}. Cambia`} title={labelOf(value)} onClick={() => setOpen(!open)} data-testid={`${prefix}-status`}>
+    <span className="l-state-wrap">
+      <button
+        ref={btn}
+        className={`l-state-btn is-${value}`}
+        aria-haspopup="menu"
+        aria-expanded={!!pos}
+        aria-label={`Stato: ${labelOf(value)}. Cambia`}
+        title={labelOf(value)}
+        onClick={() => (pos ? setPos(null) : open())}
+        data-testid={`${prefix}-status`}
+      >
         <BuyIcon b={value} />
       </button>
-      {open && (
-        <span className="l-state-menu" role="menu" aria-label={`Stato di ${name}`}>
-          {BUY.map(([b, t]) => (
-            <button
-              key={b}
-              role="menuitemradio"
-              aria-checked={value === b}
-              className={`l-buy-${b}`}
-              onClick={() => {
-                onPick(b);
-                setOpen(false);
-              }}
-              data-testid={`${prefix}-buy-${b}`}
-            >
-              <BuyIcon b={b} />
-              {t}
-            </button>
-          ))}
-        </span>
-      )}
+      {pos &&
+        createPortal(
+          <span className={`l-state-menu is-float${pos.up ? ' is-up' : ''}`} role="menu" aria-label={`Stato di ${name}`} style={{ top: pos.top, right: pos.right }}>
+            {BUY.map(([b, t]) => (
+              <button
+                key={b}
+                role="menuitemradio"
+                aria-checked={value === b}
+                className={`l-buy-${b}`}
+                onClick={() => {
+                  onPick(b);
+                  setPos(null);
+                }}
+                data-testid={`${prefix}-buy-${b}`}
+              >
+                <BuyIcon b={b} />
+                {t}
+              </button>
+            ))}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }

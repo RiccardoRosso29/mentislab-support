@@ -2,29 +2,54 @@ import type { ListExtra, ListSection, Project } from './types';
 
 /** icone degli oggetti della Lista, con le parole che le fanno scegliere in automatico (senza accenti, minuscole) */
 export const EXTRA_ICONS: { id: string; label: string; words: RegExp }[] = [
+  // cucina e tavola
   { id: 'wine', label: 'Calici', words: /calic|flute|vino|decanter|caraff/ },
-  { id: 'glass', label: 'Bicchieri', words: /bicchier|tumbler|brocc|bottigli/ },
-  { id: 'mug', label: 'Tazze', words: /tazz|mug|teiera|moka|caffettier/ },
-  { id: 'cutlery', label: 'Posate', words: /posat|forchett|coltell|cucchia|mestol|utensil|spatol/ },
+  { id: 'glass', label: 'Bicchieri', words: /bicchier|tumbler|brocc/ },
+  { id: 'coffee', label: 'Caffè', words: /caffe|moka|caffettier|espresso|cialde|capsul/ },
+  { id: 'mug', label: 'Tazze', words: /tazz|mug|teiera|bollitor|tisan/ },
+  { id: 'cutlery', label: 'Posate', words: /posat|forchett|coltell|cucchia|mestol|utensil|spatol|pinz/ },
   { id: 'plate', label: 'Piatti', words: /piatt|scodell|ciotol|vassoi|tovagli|servizio|insalatier|cucina|tavola/ },
   { id: 'pot', label: 'Pentole', words: /pentol|padell|casseruol|wok|tegam|teglie|teglia|stampi/ },
-  { id: 'appliance', label: 'Elettrodomestici', words: /frullat|robot|tostapan|bollitor|microonde|friggitric|macchin|impastatric|estrattor|ferro da stiro|stiro|asciugacapell|phon/ },
-  { id: 'clean', label: 'Pulizia', words: /scop|spazzol|moci|secchi|detersiv|pulizi|aspirapolver|panni|spugn|stracc|pattumier|cestino/ },
+  { id: 'bottle', label: 'Dispensa', words: /bottigli|olio|spezi|dispens|barattol|vasett|borracc|condiment/ },
+  { id: 'fridge', label: 'Frigorifero', words: /frig|congelator|freezer|cantinett/ },
+  { id: 'washer', label: 'Lavatrice', words: /lavatric|asciugatric|lavastovigli|lavasciuga/ },
+  { id: 'iron', label: 'Ferro da stiro', words: /ferro|stiro|stirator|asse da stiro/ },
+  { id: 'vacuum', label: 'Aspirapolvere', words: /aspirapolver|aspirabriciol|lavapaviment|robot aspir|scopa elettric/ },
+  { id: 'appliance', label: 'Elettrodomestici', words: /frullat|robot|tostapan|microonde|friggitric|macchin|impastatric|estrattor|asciugacapell|phon|piastra/ },
+  // pulizia e bagno
+  { id: 'trash', label: 'Rifiuti', words: /pattumier|bidon|cestin|spazzatur|differenziat|sacchi/ },
+  { id: 'clean', label: 'Pulizia', words: /scop|spazzol|moci|secchi|detersiv|pulizi|panni|spugn|stracc|sgrassator|candegg/ },
   { id: 'towel', label: 'Asciugamani', words: /asciugaman|accappatoi|telo|teli|bagno/ },
-  { id: 'soap', label: 'Bagno', words: /sapon|dispenser|spazzolin|bagnoschium|shampoo|portasapon|tappetino bagno/ },
+  { id: 'soap', label: 'Igiene', words: /sapon|dispenser|spazzolin|bagnoschium|shampoo|dentifric|rasoi|trucc|cosmetic/ },
+  { id: 'firstaid', label: 'Pronto soccorso', words: /pronto soccorso|medicin|farmac|cerott|termometr|kit/ },
+  // letto e tessili
   { id: 'bed', label: 'Biancheria letto', words: /lenzuol|biancheri|copripiumin|piumon|federe|federa|copriletto|coprimaterass|materass|letto/ },
   { id: 'pillow', label: 'Cuscini', words: /cuscin|guancial|plaid|copert/ },
-  { id: 'curtain', label: 'Tende', words: /tend|bastone|binario/ },
+  { id: 'curtain', label: 'Tende', words: /tend|bastone|binario|zanzarier/ },
   { id: 'rug', label: 'Tappeti', words: /tappet|zerbin|passatoi/ },
+  { id: 'shoe', label: 'Scarpe', words: /scarp|ciabatte da|pantofol|calzascarp/ },
+  { id: 'hanger', label: 'Grucce', words: /grucc|appendiabit|attaccapann|stendin|vestit|armadio|cappell/ },
+  // casa e decorazione
   { id: 'bulb', label: 'Luci', words: /lampadin|lampad|luce|luci|faretto|led|abat|plafonier|applique/ },
   { id: 'plant', label: 'Piante', words: /piant|vaso|vasi|fiori|fiore|orchide|cactus/ },
-  { id: 'frame', label: 'Quadri', words: /quadr|cornic|poster|stamp|foto|specchi|decor/ },
+  { id: 'mirror', label: 'Specchi', words: /specchi/ },
+  { id: 'frame', label: 'Quadri', words: /quadr|cornic|poster|stamp|foto|decor/ },
   { id: 'candle', label: 'Candele', words: /candel|profum|diffusor|incens/ },
-  { id: 'tv', label: 'Elettronica', words: /\btv\b|televis|monitor|router|wifi|cass[ae]|speaker|computer|stampante|alexa|caricator|ciabatt|prolung|elettronic/ },
+  { id: 'clock', label: 'Orologi', words: /orolog|svegli|timer/ },
+  { id: 'book', label: 'Libri', words: /libr|agend|quadern|cancelleri/ },
+  { id: 'gift', label: 'Regali', words: /regal|bomboni|pacchett|festa|natal/ },
+  { id: 'toy', label: 'Giochi', words: /gioc|giocattol|peluche|bambin|neonat/ },
+  { id: 'pet', label: 'Animali', words: /\bcane\b|cani\b|gatt|cucci|lettier|guinzagl|croccant|animal/ },
+  { id: 'basket', label: 'Contenitori', words: /cest|contenitor|scatol|organizer|portaogg|portadocc|box|valig/ },
+  // elettronica e impianti
+  { id: 'plug', label: 'Prese e cavi', words: /ciabatt|prolung|presa|prese\b|adattator|cav[oi]\b|caricator|multipresa/ },
+  { id: 'tv', label: 'Elettronica', words: /\btv\b|televis|monitor|router|wifi|cass[ae]|speaker|computer|stampante|alexa|elettronic|console/ },
+  { id: 'fan', label: 'Clima', words: /ventilat|condizionat|stufa|termosifon|deumidific|umidific|purificat|clima/ },
+  { id: 'key', label: 'Chiavi e sicurezza', words: /chiav|serratur|cassaforte|lucchett|allarme|telecamer|campanell|citofon|rilevator/ },
+  // lavori e giardino
   { id: 'tools', label: 'Attrezzi', words: /trapan|attrezz|cacciavit|martell|brugol|chiod|tasselli|vit[ei]\b|scala|metro|ganci/ },
-  { id: 'book', label: 'Libri', words: /libr/ },
-  { id: 'hanger', label: 'Grucce', words: /grucc|appendiabit|attaccapann|stendin|vestit|armadio/ },
-  { id: 'basket', label: 'Contenitori', words: /cest|contenitor|scatol|organizer|barattol|portaogg|portadocc|box/ },
+  { id: 'paint', label: 'Pittura', words: /vernic|pennell|pittur|rull|smalt|stucc|colla|silicon/ },
+  { id: 'garden', label: 'Giardino', words: /giardin|annaffi|tubo|terriccio|concim|semi\b|tosaerba|barbecue|bbq|ombrellon|balcon|terrazz/ },
   { id: 'box', label: 'Altro', words: /$^/ },
 ];
 
@@ -39,7 +64,7 @@ export function guessIcon(name: string): string {
 export const iconOf = (x: { name: string; icon?: string }) => x.icon ?? guessIcon(x.name);
 
 /** sezioni proposte quando ne crei una: un tocco e c'è */
-export const SECTION_IDEAS = ['Cucina e tavola', 'Bagno', 'Biancheria', 'Pulizia', 'Elettronica', 'Decorazioni', 'Attrezzi'];
+export const SECTION_IDEAS = ['Cucina e tavola', 'Elettrodomestici', 'Bagno', 'Biancheria', 'Pulizia', 'Elettronica', 'Decorazioni', 'Giardino e balcone', 'Attrezzi'];
 
 export const extrasOf = (p: Pick<Project, 'extras'>): ListSection[] => p.extras ?? [];
 
