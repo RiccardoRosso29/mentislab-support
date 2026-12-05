@@ -68,14 +68,18 @@ const check = (name, ok, detail = '') => {
     const nh0 = Number(await page.locator('[data-testid="list-n-have"]').innerText());
     const rowA = li.filter({ hasText: 'KIVIK' });
     const rowB = li.filter({ hasText: 'VIHALS' });
+    await rowA.locator('[data-testid="list-status"]').click();
     await rowA.locator('[data-testid="list-buy-bought"]').click();
+    await rowB.locator('[data-testid="list-status"]').click();
     await rowB.locator('[data-testid="list-buy-have"]').click();
     const nb = Number(await page.locator('[data-testid="list-n-bought"]').innerText());
     const nh = Number(await page.locator('[data-testid="list-n-have"]').innerText());
     await page.click('[data-testid="list-filter-bought"]');
     const shownBought = await li.count();
     await page.click('[data-testid="list-filter-all"]');
+    await rowA.locator('[data-testid="list-status"]').click();
     await rowA.locator('[data-testid="list-buy-todo"]').click();
+    await rowB.locator('[data-testid="list-status"]').click();
     await rowB.locator('[data-testid="list-buy-todo"]').click();
     check('Nella lista si segna cosa è acquistato e cosa è già in casa', nb === nb0 + 1 && nh === nh0 + 1 && shownBought === nb, `acquistati ${nb}, in casa ${nh}, filtro ${shownBought}`);
 
@@ -429,6 +433,7 @@ const check = (name, ok, detail = '') => {
     const left0 = euros(await n.locator('[data-testid=list-budget-left]').innerText());
     // il televisore è «già in casa»: lo rimetto tra quelli da comprare e gli scrivo un prezzo
     const tvRow = n.locator('[data-testid=list-item]').filter({ hasText: 'Televisore' });
+    await tvRow.locator('[data-testid=list-status]').click();
     await tvRow.locator('[data-testid=list-buy-todo]').click();
     await tvRow.locator('[data-testid=list-edit]').click();
     await n.fill('[data-testid=list-price]', '500');

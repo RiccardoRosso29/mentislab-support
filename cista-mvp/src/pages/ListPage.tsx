@@ -11,6 +11,7 @@ import { dimsText } from '../editor/ProductPanel';
 import type { Item, Product } from '../model/types';
 import { encodeProject } from '../model/share';
 import { openProduct } from '../product/detail';
+import { ProductShot } from '../brand/ProductShot';
 
 type Buy = 'todo' | 'bought' | 'have';
 const BUY: [Buy, string][] = [
@@ -25,6 +26,23 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
   const project = useStore((s) => s.project);
   const apply = useStore((s) => s.apply);
   const [editing, setEditing] = useState('');
+  // stato del mobile (da comprare, acquistato, in casa): un solo tasto che apre la tendina
+  const [stateMenu, setStateMenu] = useState('');
+  useEffect(() => {
+    if (!stateMenu) return;
+    const close = (e: PointerEvent) => !(e.target as Element).closest?.('.l-state-wrap') && setStateMenu('');
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [stateMenu]);
+  // sul computer «Da abbinare» apre l'editor con il mobile selezionato e la scheda dei prodotti
+  const goMatch =
+    onMatch ??
+    ((id: string) => {
+      const st = useStore.getState();
+      st.select({ kind: 'item', id });
+      st.set({ panel: 'products' });
+      location.hash = '#editor';
+    });
   const setInfo = (ids: string[], patch: Partial<Pick<Item, 'price' | 'url' | 'note'>>) => {
     apply((p) => mapItems(p, new Set(ids), (it) => clean({ ...it, ...patch })));
   };
@@ -242,9 +260,9 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
           <section className="l-sum" data-testid="list-budget" aria-label="Riepilogo della spesa">
             <div className="l-sum-top">
               <div className="l-sum-main">
-                <span className="l-sum-k">Da spendere</span>
+                <span className="l-sum-k">Totale della casa</span>
                 <b className="l-sum-v" data-testid="list-total">
-                  {total > 0 ? eur(Math.round(total)) : list.length + ownList.length ? 'da verificare' : eur(0)}
+                  {spent + total > 0 ? eur(Math.round(spent + total)) : list.length + ownList.length ? 'da verificare' : eur(0)}
                 </b>
               </div>
               <div className="l-sum-budget">
@@ -314,7 +332,15 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                 <ul>
                   {g.view.map((l) => (
                     <li key={l.it.id} className={`l-item is-${buyOf(l.it)}`} data-testid="list-item">
-                      <FurniturePic type={l.it.type} size={40} />
+                      {l.p && l.it.chosen ? (
+                        <button className="l-pic" onClick={() => openProduct(l.p!.id, g.active ? l.it.id : undefined)} aria-label={`Scheda di ${l.p.title}`} tabIndex={-1}>
+                          <ProductShot product={l.p} />
+                        </button>
+                      ) : (
+                        <span className="l-pic is-generic">
+                          <FurniturePic type={l.it.type} size={34} />
+                        </span>
+                      )}
                       <div className="l-what">
                         {onShow && g.active ? (
                           <button className="l-show" onClick={() => onShow(l.ids[0])} data-testid="list-show">
@@ -350,9 +376,13 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                             </>
                           )}
                           {defOf(l.it.type).catalog && !(l.p && l.it.chosen) && buyOf(l.it) !== 'have' && (
-                            onMatch && g.active && !shared ? (
-                              <button className="l-tomatch" onClick={() => onMatch(l.ids[0])} data-testid="list-match-open">
-                                Da abbinare ›
+                            g.active && !shared ? (
+                              <button className="l-tomatch" onClick={() => goMatch(l.ids[0])} data-testid="list-match-open">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="M3 12V4h8l9 9-8 8z" />
+                                  <circle cx="7.5" cy="8.5" r="1.4" />
+                                </svg>
+                                {l.p ? 'Scegli il prodotto' : 'Abbina un prodotto'}
                               </button>
                             ) : (
                               <span className="l-tomatch is-tag">Da abbinare</span>
@@ -366,35 +396,52 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                         </span>
                       ) : (
                       <div className="l-side">
-                      <div className="l-buy" role="radiogroup" aria-label={`Stato di ${l.name}`}>
-                        {BUY.map(([b, t]) => (
+                        <span className="l-state-wrap">
                           <button
-                            key={b}
-                            role="radio"
-                            aria-checked={buyOf(l.it) === b}
-                            className={`l-buy-${b}`}
-                            title={t}
-                            onClick={() => setBuy(l.ids, b)}
-                            data-testid={`list-buy-${b}`}
+                            className={`l-state-btn is-${buyOf(l.it)}`}
+                            aria-haspopup="menu"
+                            aria-expanded={stateMenu === l.ids[0]}
+                            aria-label={`Stato: ${BUY.find(([b]) => b === buyOf(l.it))![1]}. Cambia`}
+                            title={BUY.find(([b]) => b === buyOf(l.it))![1]}
+                            onClick={() => setStateMenu(stateMenu === l.ids[0] ? '' : l.ids[0])}
+                            data-testid="list-status"
                           >
-                            <BuyIcon b={b} />
-                            <span>{t}</span>
+                            <BuyIcon b={buyOf(l.it)} />
                           </button>
-                        ))}
-                      </div>
-                      <button
-                        className={`l-edit${l.it.note || l.it.url || l.it.price != null ? ' has' : ''}`}
-                        aria-expanded={editing === l.ids[0]}
-                        aria-label={l.p && l.it.chosen ? 'Aggiungi una nota' : 'Prezzo, link e nota'}
-                        title={l.p && l.it.chosen ? 'Nota' : 'Prezzo, link, nota'}
-                        onClick={() => setEditing(editing === l.ids[0] ? '' : l.ids[0])}
-                        data-testid="list-edit"
-                      >
-                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M4 20h4L19 9l-4-4L4 16z" />
-                          <path d="M13.5 6.5l4 4" />
-                        </svg>
-                      </button>
+                          {stateMenu === l.ids[0] && (
+                            <span className="l-state-menu" role="menu" aria-label={`Stato di ${l.name}`}>
+                              {BUY.map(([b, t]) => (
+                                <button
+                                  key={b}
+                                  role="menuitemradio"
+                                  aria-checked={buyOf(l.it) === b}
+                                  className={`l-buy-${b}`}
+                                  onClick={() => {
+                                    setBuy(l.ids, b);
+                                    setStateMenu('');
+                                  }}
+                                  data-testid={`list-buy-${b}`}
+                                >
+                                  <BuyIcon b={b} />
+                                  {t}
+                                </button>
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                        <button
+                          className={`l-edit${l.it.note || l.it.url || l.it.price != null ? ' has' : ''}`}
+                          aria-expanded={editing === l.ids[0]}
+                          aria-label={l.p && l.it.chosen ? 'Aggiungi una nota' : 'Prezzo, link e nota'}
+                          title={l.p && l.it.chosen ? 'Nota' : 'Prezzo, link, nota'}
+                          onClick={() => setEditing(editing === l.ids[0] ? '' : l.ids[0])}
+                          data-testid="list-edit"
+                        >
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 20h4L19 9l-4-4L4 16z" />
+                            <path d="M13.5 6.5l4 4" />
+                          </svg>
+                        </button>
                       </div>
                       )}
                       {editing === l.ids[0] && !shared && (
