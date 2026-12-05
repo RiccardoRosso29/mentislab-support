@@ -281,22 +281,28 @@ const SNAP_KINDS = new Set(['item', 'fixture', 'pillar', 'radiator']);
 
 /** mobili senza un «davanti» da lasciare libero: ci si può accostare da ogni lato */
 const NO_FRONT = new Set(['coffee-table', 'dining-table', 'stool', 'plant', 'floor-lamp', 'rug', 'drying-rack']);
-/** sedute davanti alle quali si lascia lo spazio per le gambe */
-const SEATING = new Set(['sofa', 'sofa-bed', 'sofa-chaise', 'armchair']);
-/** davanti a una seduta un tavolino non si attacca: si mette a questa distanza (cm) dal fronte */
-export const FRONT_GAP: Record<string, number> = { 'coffee-table': 40, stool: 40 };
 
 /**
- * Come accostare due mobili per un certo lato: 0 = a contatto, un numero = a quella distanza,
- * null = non si aggancia. Il fronte di un mobile (ante, seduta, cassetti) non si chiude con un altro mobile:
- * davanti al divano il tavolino si mette a 40 cm, un armadio non si attacca davanti a un altro.
+ * Si può accostare un mobile a questo lato del vicino? `dir` è la direzione (nel mondo) dal vicino verso il mobile.
+ * No se è il fronte del vicino (seduta, ante, cassetti: lì si lascia lo spazio per usarlo), e no se è un lato
+ * interno di un mobile fatto di più pezzi, come il lato interno della chaise longue o il fronte del divano accanto ad essa.
  */
-export function faceRule(a: { type?: string; front: boolean }, b: { type?: string; front: boolean }): number | null {
-  if (!a.front && !b.front) return 0;
-  const [front, other] = a.front ? [a, b] : [b, a];
-  if (a.front && b.front) return null;
-  if (front.type && SEATING.has(front.type) && other.type && FRONT_GAP[other.type] != null) return FRONT_GAP[other.type];
-  return null;
+export function faceOpen(src: Item, part: number, dir: { x: number; y: number }): boolean {
+  const rs = footprintOf(src);
+  const r = rs[part] ?? rs[0];
+  const th = (src.rot * Math.PI) / 180;
+  const lx = dir.x * Math.cos(th) + dir.y * Math.sin(th);
+  const ly = -dir.x * Math.sin(th) + dir.y * Math.cos(th);
+  const minX = Math.min(...rs.map((q) => q.x - q.w / 2));
+  const maxX = Math.max(...rs.map((q) => q.x + q.w / 2));
+  const minY = Math.min(...rs.map((q) => q.y - q.d / 2));
+  const maxY = Math.max(...rs.map((q) => q.y + q.d / 2));
+  const near = (a: number, b: number) => Math.abs(a - b) < 1;
+  if (Math.abs(ly) >= Math.abs(lx)) {
+    if (ly > 0) return !NO_FRONT.has(src.type) ? false : near(r.y + r.d / 2, maxY);
+    return near(r.y - r.d / 2, minY);
+  }
+  return lx > 0 ? near(r.x + r.w / 2, maxX) : near(r.x - r.w / 2, minX);
 }
 
 /**
@@ -314,10 +320,9 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
   const hw = it.w / 2;
   const hd = it.d / 2;
   const z0 = it.z ?? 0;
-  // fn: direzione del fronte del vicino nel riferimento del mobile (u, v); null se il vicino non ha un davanti
-  type N = { id: string; cu: number; cv: number; ow: number; od: number; type?: string; fn: { u: number; v: number } | null };
-  const hasFront = (type?: string) => !!type && !NO_FRONT.has(type);
-  const meFront = hasFront(it.type);
+  // open(dir): si può accostare al lato del vicino che guarda in quella direzione (vedi faceOpen)
+  type N = { id: string; cu: number; cv: number; ow: number; od: number; open: (dir: { x: number; y: number }) => boolean };
+  const meFront = !NO_FRONT.has(it.type);
   const ns: N[] = [];
   if (it.type !== 'rug') {
     for (const o of collectObstacles(p, { exclude: [it.id] })) {
@@ -337,15 +342,13 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
         cv: dx * vv.x + dy * vv.y,
         ow: (par ? o.obb.w : o.obb.d) / 2,
         od: (par ? o.obb.d : o.obb.w) / 2,
-        type: src?.type,
-        fn:
-          o.kind === 'pillar' || (src && !hasFront(src.type))
-            ? null
-            : (() => {
-                const r = (o.obb.rot * Math.PI) / 180;
-                const f = { x: -Math.sin(r), y: Math.cos(r) };
-                return { u: f.x * u.x + f.y * u.y, v: f.x * vv.x + f.y * vv.y };
-              })(),
+        open: (dir) => {
+          if (src) return faceOpen(src, Number(o.id.split(':').pop()) || 0, dir);
+          if (o.kind === 'pillar') return true;
+          // cucina, armadi a muro, termosifoni: il loro fronte resta libero
+          const r = (o.obb.rot * Math.PI) / 180;
+          return -Math.sin(r) * dir.x + Math.cos(r) * dir.y < 0.7;
+        },
       });
     }
   }
@@ -355,14 +358,12 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
   for (const n of ns) {
     if (overlap(-hd, hd, n.cv - n.od, n.cv + n.od) <= 2) continue;
     for (const side of [-1, 1]) {
-      // il lato del vicino toccato guarda verso il mobile (side lungo u); i fianchi del mobile non sono il suo fronte
-      const gap = faceRule({ type: it.type, front: false }, { type: n.type, front: !!n.fn && n.fn.u * side > 0.7 });
-      if (gap == null) continue;
-      const d = n.cu + side * (n.ow + hw + gap);
-      // vale se è vicino, o se il mobile è entrato nel vicino meno di metà della sua larghezza;
-      // con una distanza da lasciare (tavolino davanti al divano): lo spinge fuori da quello spazio, o lo avvicina se è a pochi cm
+      // il lato del vicino toccato guarda verso il mobile (side lungo u); i fianchi del mobile sono sempre accostabili
+      if (!n.open({ x: u.x * side, y: u.y * side })) continue;
+      const d = n.cu + side * (n.ow + hw);
+      // vale se è vicino, o se il mobile è entrato nel vicino meno di metà della sua larghezza
       const inside = overlap(-hw, hw, n.cu - n.ow, n.cu + n.ow) > 0;
-      const lim = gap ? (d * side > 0 ? gap + Math.min(hw, n.ow) : 10) : inside ? Math.max(tol, Math.min(hw, n.ow)) : tol;
+      const lim = inside ? Math.max(tol, Math.min(hw, n.ow)) : tol;
       if (Math.abs(d) <= lim && (!su || Math.abs(d) < Math.abs(su.d))) su = { d, n };
     }
   }
@@ -373,12 +374,13 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
     for (const n of ns) {
       if (overlap(-hw + du, hw + du, n.cu - n.ow, n.cu + n.ow) <= 2) continue;
       for (const side of [-1, 1]) {
-        // side −1: il mobile sta dalla parte −v del vicino e lo tocca con il suo fronte (+v); side +1: con lo schienale
-        const gap = faceRule({ type: it.type, front: meFront && side === -1 }, { type: n.type, front: !!n.fn && n.fn.v * side > 0.7 });
-        if (gap == null) continue;
-        const d = n.cv + side * (n.od + hd + gap);
+        // side −1: il mobile sta dalla parte −v del vicino e lo tocca con il suo fronte (+v), che resta libero;
+        // side +1: lo tocca con lo schienale
+        if (side === -1 && meFront) continue;
+        if (!n.open({ x: vv.x * side, y: vv.y * side })) continue;
+        const d = n.cv + side * (n.od + hd);
         const inside = overlap(-hd, hd, n.cv - n.od, n.cv + n.od) > 0;
-        const lim = gap ? (d * side > 0 ? gap + Math.min(hd, n.od) : 10) : inside ? Math.max(tol, Math.min(hd, n.od)) : tol;
+        const lim = inside ? Math.max(tol, Math.min(hd, n.od)) : tol;
         if (Math.abs(d) <= lim && (!sv || Math.abs(d) < Math.abs(sv.d))) sv = { d, n };
       }
     }
