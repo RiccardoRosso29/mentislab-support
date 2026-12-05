@@ -212,7 +212,12 @@ export function pbrMaps(spec: TexSpec, placeholder: THREE.Texture | null, tint?:
       map.image = neutralMode ? neutral(c, `${spec.id}|${spec.color ?? ''}`, spec.color) : scaled(c, spec.mul ?? 1, `${spec.id}*${spec.mul}`);
       normalMap.image = n;
       roughnessMap.image = a;
-      for (const t of [map, normalMap, roughnessMap]) t.needsUpdate = true;
+      // la foto ha un'altra misura del segnaposto: si libera la texture già caricata sulla scheda grafica,
+      // altrimenti la foto finisce scritta nello spazio vecchio e restano pezzi del segnaposto (a chiazze)
+      for (const t of [map, normalMap, roughnessMap]) {
+        t.dispose();
+        t.needsUpdate = true;
+      }
       listeners.forEach((f) => f());
     },
     () => undefined,

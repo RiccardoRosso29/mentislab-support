@@ -781,6 +781,8 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
               const isWin = o.kind === 'window' || o.kind === 'window-fixed';
               const top = o.kind === 'gap' ? o.height : o.sill + o.height;
               const parts: (JSX.Element | null)[] = [box(s0, s1, top, w.height, wallMat, w.thickness, 'lintel')];
+              // soglia in pietra nel varco delle porte: tra i pavimenti delle due stanze non resta un buco
+              if (!isWin) parts.push(box(s0, s1, 0, 0.5, sogliaMat, w.thickness + 0.4, 'soglia'));
               if (isWin) {
                 const fm = flatMat(WIN_COLOR[o.style ?? 'antracite'] ?? WIN_COLOR.antracite, o.style === 'legno' ? 0.6 : 0.4, o.style === 'alluminio' ? 0.6 : 0);
                 const mech = o.kind === 'window-fixed' ? 'fixed' : (o.mech ?? 'swing');
@@ -871,6 +873,8 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
     </group>
   );
 }
+
+const sogliaMat = new THREE.MeshStandardMaterial({ color: '#d8d2c6', roughness: 0.45 });
 
 function Floors({ p }: { p: Project }) {
   return (
