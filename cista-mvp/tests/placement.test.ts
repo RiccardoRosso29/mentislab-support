@@ -95,3 +95,38 @@ describe('posare e spostare i mobili', () => {
     expect(back).toBeCloseTo(80, 0);
   });
 });
+
+describe('aggancio: il fronte dei mobili resta libero', () => {
+  // divano al centro della stanza, con il fronte verso +y
+  const sofa: Item = { ...newItem('sofa', 250, 140), w: 140, d: 90, h: 85, rot: 0 };
+  const table = (): Item => ({ ...newItem('coffee-table', 0, 0), w: 100, d: 50, h: 40, rot: 0 });
+
+  it('il tavolino davanti al divano non si attacca: va a 40 cm dal fronte, centrato', () => {
+    const p = { ...room(), items: [sofa] };
+    // appena davanti al divano (a 5 cm) e un po' spostato di lato
+    const s = snapDrag(p, table(), 254, 140 + 45 + 25 + 5);
+    expect(s.item.y - 25 - (140 + 45)).toBeCloseTo(40, 0);
+    expect(s.item.x).toBeCloseTo(250, 0);
+  });
+
+  it('se lo metto quasi a 40 cm lo porta a 40; lontano resta dove lo lascio', () => {
+    const p = { ...room(), items: [sofa] };
+    expect(snapDrag(p, table(), 250, 140 + 45 + 25 + 34).item.y - 25 - 185).toBeCloseTo(40, 0);
+    expect(snapDrag(p, table(), 250, 140 + 45 + 25 + 58).item.y).toBeCloseTo(140 + 45 + 25 + 58, 0);
+  });
+
+  it('dietro lo schienale invece si accosta', () => {
+    const p = { ...room(), items: [sofa] };
+    const s = snapDrag(p, table(), 250, 140 - 45 - 25 - 6);
+    expect(s.item.y + 25).toBeCloseTo(140 - 45, 0);
+  });
+
+  it('un armadio non si attacca davanti a un altro armadio', () => {
+    const w1: Item = { ...newItem('wardrobe', 250, 140), w: 100, d: 60, h: 140, rot: 0 };
+    const w2: Item = { ...newItem('wardrobe', 0, 0), w: 100, d: 60, h: 140, rot: 180 };
+    const p = { ...room(), items: [w1] };
+    // w2 girato verso w1, fronte contro fronte a 8 cm
+    const y = 140 + 30 + 30 + 8;
+    expect(snapDrag(p, w2, 250, y).item.y).toBeCloseTo(y, 0);
+  });
+});

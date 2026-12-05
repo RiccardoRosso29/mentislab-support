@@ -279,6 +279,26 @@ export type Snap = { item: Item; wall: boolean; to: string[] };
 
 const SNAP_KINDS = new Set(['item', 'fixture', 'pillar', 'radiator']);
 
+/** mobili senza un «davanti» da lasciare libero: ci si può accostare da ogni lato */
+const NO_FRONT = new Set(['coffee-table', 'dining-table', 'stool', 'plant', 'floor-lamp', 'rug', 'drying-rack']);
+/** sedute davanti alle quali si lascia lo spazio per le gambe */
+const SEATING = new Set(['sofa', 'sofa-bed', 'sofa-chaise', 'armchair']);
+/** davanti a una seduta un tavolino non si attacca: si mette a questa distanza (cm) dal fronte */
+export const FRONT_GAP: Record<string, number> = { 'coffee-table': 40, stool: 40 };
+
+/**
+ * Come accostare due mobili per un certo lato: 0 = a contatto, un numero = a quella distanza,
+ * null = non si aggancia. Il fronte di un mobile (ante, seduta, cassetti) non si chiude con un altro mobile:
+ * davanti al divano il tavolino si mette a 40 cm, un armadio non si attacca davanti a un altro.
+ */
+export function faceRule(a: { type?: string; front: boolean }, b: { type?: string; front: boolean }): number | null {
+  if (!a.front && !b.front) return 0;
+  const [front, other] = a.front ? [a, b] : [b, a];
+  if (a.front && b.front) return null;
+  if (front.type && SEATING.has(front.type) && other.type && FRONT_GAP[other.type] != null) return FRONT_GAP[other.type];
+  return null;
+}
+
 /**
  * Aggancio ai mobili e agli elementi fissi vicini (armadi a muro, cucina, pilastri…), nel riferimento del mobile:
  * - fianco a fianco: se un fianco arriva entro `tol` cm da quello di un vicino (o ci entra un po' dentro) lo accosta;
@@ -294,7 +314,10 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
   const hw = it.w / 2;
   const hd = it.d / 2;
   const z0 = it.z ?? 0;
-  type N = { id: string; cu: number; cv: number; ow: number; od: number };
+  // fn: direzione del fronte del vicino nel riferimento del mobile (u, v); null se il vicino non ha un davanti
+  type N = { id: string; cu: number; cv: number; ow: number; od: number; type?: string; fn: { u: number; v: number } | null };
+  const hasFront = (type?: string) => !!type && !NO_FRONT.has(type);
+  const meFront = hasFront(it.type);
   const ns: N[] = [];
   if (it.type !== 'rug') {
     for (const o of collectObstacles(p, { exclude: [it.id] })) {
@@ -314,6 +337,15 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
         cv: dx * vv.x + dy * vv.y,
         ow: (par ? o.obb.w : o.obb.d) / 2,
         od: (par ? o.obb.d : o.obb.w) / 2,
+        type: src?.type,
+        fn:
+          o.kind === 'pillar' || (src && !hasFront(src.type))
+            ? null
+            : (() => {
+                const r = (o.obb.rot * Math.PI) / 180;
+                const f = { x: -Math.sin(r), y: Math.cos(r) };
+                return { u: f.x * u.x + f.y * u.y, v: f.x * vv.x + f.y * vv.y };
+              })(),
       });
     }
   }
@@ -322,10 +354,15 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
   let su: { d: number; n: N } | null = null;
   for (const n of ns) {
     if (overlap(-hd, hd, n.cv - n.od, n.cv + n.od) <= 2) continue;
-    for (const d of [n.cu - n.ow - hw, n.cu + n.ow + hw]) {
-      // vale se è vicino, o se il mobile è entrato nel vicino meno di metà della sua larghezza
+    for (const side of [-1, 1]) {
+      // il lato del vicino toccato guarda verso il mobile (side lungo u); i fianchi del mobile non sono il suo fronte
+      const gap = faceRule({ type: it.type, front: false }, { type: n.type, front: !!n.fn && n.fn.u * side > 0.7 });
+      if (gap == null) continue;
+      const d = n.cu + side * (n.ow + hw + gap);
+      // vale se è vicino, o se il mobile è entrato nel vicino meno di metà della sua larghezza;
+      // con una distanza da lasciare (tavolino davanti al divano): lo spinge fuori da quello spazio, o lo avvicina se è a pochi cm
       const inside = overlap(-hw, hw, n.cu - n.ow, n.cu + n.ow) > 0;
-      const lim = inside ? Math.max(tol, Math.min(hw, n.ow)) : tol;
+      const lim = gap ? (d * side > 0 ? gap + Math.min(hw, n.ow) : 10) : inside ? Math.max(tol, Math.min(hw, n.ow)) : tol;
       if (Math.abs(d) <= lim && (!su || Math.abs(d) < Math.abs(su.d))) su = { d, n };
     }
   }
@@ -335,9 +372,13 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
     const du = su?.d ?? 0;
     for (const n of ns) {
       if (overlap(-hw + du, hw + du, n.cu - n.ow, n.cu + n.ow) <= 2) continue;
-      for (const d of [n.cv - n.od - hd, n.cv + n.od + hd]) {
+      for (const side of [-1, 1]) {
+        // side −1: il mobile sta dalla parte −v del vicino e lo tocca con il suo fronte (+v); side +1: con lo schienale
+        const gap = faceRule({ type: it.type, front: meFront && side === -1 }, { type: n.type, front: !!n.fn && n.fn.v * side > 0.7 });
+        if (gap == null) continue;
+        const d = n.cv + side * (n.od + hd + gap);
         const inside = overlap(-hd, hd, n.cv - n.od, n.cv + n.od) > 0;
-        const lim = inside ? Math.max(tol, Math.min(hd, n.od)) : tol;
+        const lim = gap ? (d * side > 0 ? gap + Math.min(hd, n.od) : 10) : inside ? Math.max(tol, Math.min(hd, n.od)) : tol;
         if (Math.abs(d) <= lim && (!sv || Math.abs(d) < Math.abs(sv.d))) sv = { d, n };
       }
     }
