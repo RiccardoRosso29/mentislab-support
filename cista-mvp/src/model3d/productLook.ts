@@ -128,6 +128,58 @@ export function lookFromColor(color: string, category: string): Look {
   return look;
 }
 
+// ---------------------------------------------------------------- struttura dal nome del prodotto
+
+const NUM: Record<string, number> = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8 };
+
+/** quanti elementi di un tipo dice il nome («con 6 cassetti», «a 3 ante», «5 Ripiani», «4 Livelli») */
+export function countIn(title: string, what: RegExp): number | undefined {
+  const re = new RegExp(`(\\d+|${Object.keys(NUM).join('|')})\\s+(?:${what.source})`, 'i');
+  const m = re.exec(title);
+  if (!m) return undefined;
+  const n = /\d/.test(m[1]) ? Number(m[1]) : NUM[m[1].toLowerCase()];
+  return n > 0 && n <= 12 ? n : undefined;
+}
+
+/**
+ * Livello «struttura»: il numero di cassetti, ante, ripiani e scomparti scritto nel nome del prodotto.
+ * Vale per tutti i negozi, senza lavoro a mano; cambia solo la divisione del mobile, mai le misure.
+ */
+export function structureFromTitle(title: string, spec: ModelSpec, m: Dims): { spec: ModelSpec; read: string[] } {
+  const read: string[] = [];
+  const drawers = countIn(title, /cassett[io]|scatole/);
+  const doors = countIn(title, /ante|anta/);
+  const shelves = countIn(title, /ripian[io]|livell[io]/);
+  const comparts = countIn(title, /scomparti/);
+  if (spec.family === 'drawer-chest') {
+    const fronts = spec.rows * spec.cols;
+    let n = drawers ?? comparts ?? (doors && !drawers ? doors : undefined);
+    const mixed = /mobile tv|porta tv/i.test(title) && !!doors && !!drawers;
+    if (/mobile tv|porta tv/i.test(title) && (doors || drawers)) n = (doors ?? 0) + (drawers ?? 0);
+    if (n && n !== fronts) {
+      const usable = m.h - spec.plinth - (spec.legH ?? 0);
+      const wide = m.w > m.h * 1.15;
+      let cols = wide && n % 2 === 0 && n >= 4 ? 2 : wide && n <= 4 ? n : 1;
+      if (m.h < 70 && m.w > 100) cols = n; // mobile basso e largo: tutti in fila
+      let rows = Math.ceil(n / cols);
+      while (usable / rows < 8 && cols < n) rows = Math.ceil(n / ++cols);
+      spec = { ...spec, cols, rows, rowRatios: undefined } as ModelSpec;
+      read.push(mixed ? `${doors} ante e ${drawers} cassetti` : `${n} ${drawers ? 'cassetti' : comparts ? 'scomparti' : 'ante'}`);
+    }
+  } else if (spec.family === 'bookcase') {
+    if (doors && /armadio|guardaroba/i.test(title)) {
+      const dh = drawers ? 20 : 0;
+      const d0 = spec.doors?.h ?? m.h - spec.plinth - 16;
+      spec = { ...spec, doors: { n: doors, h: d0 - dh - (drawers ? spec.shelf : 0) }, ...(drawers ? { drawers: { n: Math.min(drawers, doors), h: dh } } : {}) } as ModelSpec;
+      read.push(`${doors} ante`, ...(drawers ? [`${drawers} cassetti`] : []));
+    } else if (shelves && !spec.doors) {
+      spec = { ...spec, shelves: Math.max(0, shelves - 1) } as ModelSpec;
+      read.push(`${shelves} ripiani`);
+    }
+  }
+  return { spec, read };
+}
+
 // ---------------------------------------------------------------- schede forma per linea di prodotto
 
 export type ShapeSheet = {
@@ -140,6 +192,8 @@ export type ShapeSheet = {
   source: string;
   /** modifiche al modello del tipo: ricevono le misure vere */
   sofa?: (m: Dims) => Partial<Sofa>;
+  /** per gli altri mobili: il modello intero o le sue modifiche, dalle misure vere */
+  patch?: (m: Dims, spec: ModelSpec) => Partial<ModelSpec> | ModelSpec;
 };
 
 /**
@@ -178,7 +232,61 @@ const KIVIK: ShapeSheet = {
   },
 };
 
-export const SHAPE_SHEETS: ShapeSheet[] = [KIVIK];
+
+/*
+ * Le schede che seguono descrivono la forma NOTA e caratteristica di linee molto diffuse
+ * (non foto viste in questa sessione): vanno confrontate con le foto ufficiali, come dice `source`.
+ * I numeri non dichiarati dal negozio sono stime in proporzione alle misure vere.
+ */
+const TO_CHECK = 'forma nota della linea, da confrontare con le foto ufficiali; misure della scheda del negozio';
+
+/** MALM: frontali lisci e pieni, presa incassata sotto il bordo alto, nessuno zoccolo né gambe, piano a filo */
+const MALM: ShapeSheet = {
+  line: 'MALM',
+  retailer: 'IKEA',
+  categories: ['dresser'],
+  source: TO_CHECK,
+  patch: () => ({ handle: 'groove', plinth: 0, legH: 0, topOverhang: 0, side: 1.6 }) as Partial<ModelSpec>,
+};
+
+/** BILLY: fianchi sottili, zoccolo arretrato, un ripiano ogni 35–38 cm circa, cielo a filo */
+const BILLY: ShapeSheet = {
+  line: 'BILLY',
+  retailer: 'IKEA',
+  categories: ['bookcase'],
+  source: TO_CHECK,
+  patch: (m) => ({ shelves: Math.max(1, Math.round((m.h - 8) / 38) - 1), plinth: 6, side: 1.5, shelf: 1.5, topOverhang: 0 }) as Partial<ModelSpec>,
+};
+
+/** KALLAX: griglia di cubi da circa 33 cm, telaio esterno spesso, divisori sottili, senza schienale né gambe */
+const KALLAX: ShapeSheet = {
+  line: 'KALLAX',
+  retailer: 'IKEA',
+  categories: ['bookcase', 'tv-unit'],
+  source: TO_CHECK,
+  patch: (m, spec) => ({
+    family: 'cube-shelf',
+    cols: Math.max(1, Math.round((m.w - 3) / 37)),
+    rows: Math.max(1, Math.round((m.h - 3) / 37)),
+    outer: 3.8,
+    inner: 1.6,
+    back: false,
+    legH: 0,
+    mats: spec.mats,
+    source: spec.source,
+  }) as ModelSpec,
+};
+
+/** LACK tavolino: piano spesso (5 cm), gambe quadrate spesse, ripiano basso, nessuna fascia */
+const LACK: ShapeSheet = {
+  line: 'LACK',
+  retailer: 'IKEA',
+  categories: ['coffee-table'],
+  source: TO_CHECK,
+  patch: (m) => ({ top: 5, topR: 0.4, legW: 5, inset: 0, apron: undefined, shelf: Math.min(12, m.h * 0.3) }) as Partial<ModelSpec>,
+};
+
+export const SHAPE_SHEETS: ShapeSheet[] = [KIVIK, MALM, BILLY, KALLAX, LACK];
 
 export function shapeFor(p: Pick<Product, 'title' | 'retailer' | 'category'>): ShapeSheet | undefined {
   const line = (p.title || '').trim().split(/\s+/)[0]?.toUpperCase();
@@ -231,13 +339,19 @@ export function productModel(p: Product, it?: Item): ProductModel | null {
     spec = s as ModelSpec;
     g = { ...g, spec };
   }
+  const struct = structureFromTitle(p.title, spec, g.dims);
+  spec = struct.spec;
+  if (shape?.patch) spec = { ...spec, ...shape.patch(g.dims, spec) } as ModelSpec;
   const look = lookFromColor(p.color, p.category);
   const mats = { ...spec.mats };
   if (look.mats.body) mats.body = look.mats.body;
   if (look.mats.front && spec.mats.front) mats.front = look.mats.front;
   if (look.mats.detail && spec.mats.detail) mats.detail = look.mats.detail;
+  // tavoli e scrivanie di un solo colore dichiarato (laccati, melaminici): le gambe sono dello stesso colore
+  else if (spec.family === 'desk' && look.mats.body === 'laminato-bianco' && !/\//.test(p.color)) mats.detail = 'laminato-bianco';
   // piedini bassi e scuri delle linee che li hanno così
   if (shape && spec.family === 'sofa' && spec.legStyle === 'block' && spec.legH <= 4) mats.detail = 'plastica-nera';
   spec = { ...spec, mats } as ModelSpec;
+  look.read.push(...struct.read);
   return { spec, dims: g.dims, dy: g.dy, tint: look.tint ?? it?.color, shape, look };
 }

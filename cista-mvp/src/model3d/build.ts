@@ -116,24 +116,32 @@ function bookcase(s: Bookcase, m: Dims, body: MaterialKey, front: MaterialKey, d
   const innerW = sw - 2 * s.side;
   let z = s.plinth;
   out.push(box(0, yc + 0.2, z, innerW, sd - 0.8, s.shelf, body, { grain: 'x' }));
-  // fascia chiusa in basso
-  const closed = s.drawers ?? s.doors;
-  if (closed) {
-    const n = closed.n;
-    const fw = innerW / n;
-    for (let k = 0; k < n; k++) {
-      const x = -innerW / 2 + fw * (k + 0.5);
-      // frontali rientrati della sporgenza della maniglia: l'ingombro resta quello dichiarato
-      const hd = s.drawers ? 1.6 : 1.2;
-      const face = yc + sd / 2 - hd;
-      out.push(box(x, face - 0.8, z + s.shelf + 0.2, fw - 0.4, 1.6, closed.h - 0.4, front));
-      if (s.drawers) out.push({ ...box(x, face + hd / 2, z + s.shelf + closed.h * 0.6, 2.6, hd, 2.6, detail), shape: 'cyl' });
-      else out.push(box(x + (k % 2 ? -1 : 1) * (fw / 2 - 4), face + hd / 2, z + s.shelf + closed.h * 0.55, 1.2, hd, Math.min(12, closed.h * 0.3), detail));
-    }
-    z += s.shelf + closed.h;
-    out.push(box(0, yc + 0.2, z, innerW, sd - 0.8, s.shelf, body, { grain: 'x' }));
-  }
+  // fasce chiuse in basso: prima i cassetti, sopra le ante (un armadio «2 ante e 2 cassetti»)
   const top = h - topT;
+  const bands = [s.drawers ? { ...s.drawers, drawer: true } : null, s.doors ? { ...s.doors, drawer: false } : null].filter((b): b is { n: number; h: number; drawer: boolean } => !!b);
+  if (bands.length) {
+    // se sopra l'ultima fascia resterebbe solo una fessura, l'anta arriva fin sotto il cielo
+    const used = z + bands.reduce((a, b) => a + s.shelf + b.h, 0) + s.shelf;
+    const last = bands[bands.length - 1];
+    const fillTop = top - used < 12;
+    if (fillTop) last.h = top - (used - s.shelf - last.h) - s.shelf;
+    for (const [bi, band] of bands.entries()) {
+      const n = band.n;
+      const fw = innerW / n;
+      for (let k = 0; k < n; k++) {
+        const x = -innerW / 2 + fw * (k + 0.5);
+        // frontali rientrati della sporgenza della maniglia: l'ingombro resta quello dichiarato
+        const hd = band.drawer ? 1.6 : 1.2;
+        const face = yc + sd / 2 - hd;
+        out.push(box(x, face - 0.8, z + s.shelf + 0.2, fw - 0.4, 1.6, band.h - 0.4, front));
+        if (band.drawer) out.push({ ...box(x, face + hd / 2, z + s.shelf + band.h * 0.6, 2.6, hd, 2.6, detail), shape: 'cyl' });
+        else out.push(box(x + (k % 2 ? -1 : 1) * (fw / 2 - 4), face + hd / 2, z + s.shelf + band.h * 0.55, 1.2, hd, Math.min(12, band.h * 0.3), detail));
+      }
+      z += s.shelf + band.h;
+      if (!(fillTop && bi === bands.length - 1)) out.push(box(0, yc + 0.2, z, innerW, sd - 0.8, s.shelf, body, { grain: 'x' }));
+    }
+    if (fillTop) return out;
+  }
   const free = top - (z + s.shelf);
   for (let k = 1; k <= s.shelves; k++) {
     const zz = z + s.shelf + (free * k) / (s.shelves + 1) - s.shelf / 2;

@@ -44,7 +44,7 @@ ANTHROPIC_API_KEY=... npm run model:photo -- --enable products/<cartella> --roun
 Controllo umano: laboratorio (`#modelli`) → inquadratura «Fronte»/«Lato» → «Confronta con una foto»:
 la foto si sovrappone al modello con trasparenza regolabile.
 
-## Prodotti senza modello approvato: il metodo in tre livelli
+## Prodotti senza modello approvato: il metodo a livelli
 
 Finché un prodotto non ha un modello approvato (sopra), l'app lo disegna con `productModel()`
 (`src/model3d/productLook.ts`). Il risultato è fedele quanto le informazioni che abbiamo, e ogni livello si aggiunge al precedente.
@@ -58,8 +58,15 @@ Finché un prodotto non ha un modello approvato (sopra), l'app lo disegna con `p
    - Il vetro: «…/vetro» diventa un piano di vetro.
 
    Per un colore o un tessuto nuovo si aggiunge una riga alle tabelle `COLORS`, `WOODS` o `FABRICS`.
-3. **Forma.** Si scrive una *scheda forma* per **linea di prodotto** (KIVIK, GLOSTAD…) e vale per tutte le varianti e le misure della linea.
+3. **Struttura.** Si legge in automatico dal nome: «con 6 cassetti», «a 3 ante», «5 ripiani», «4 scomparti», «2 ante e 2 cassetti».
+   Il nome cambia solo come è diviso il mobile, mai le sue misure. Per esempio:
+   - MALM 160 cm con 6 cassetti diventa due colonne da tre cassetti;
+   - un armadio «2 ante e 2 cassetti» ha le ante sopra e i cassetti sotto.
+4. **Forma.** Si scrive una *scheda forma* per **linea di prodotto** (KIVIK, GLOSTAD…) e vale per tutte le varianti e le misure della linea.
    Le scelte sono poche: braccioli (forma, larghezza), cuscini (numero, spessore), chaise (sotto il bracciolo o no), gambe (tipo, altezza).
+
+Schede presenti: KIVIK (dalla foto ufficiale), MALM, BILLY, KALLAX e LACK.
+Le ultime quattro descrivono la forma nota e caratteristica della linea e vanno confrontate con le foto ufficiali, come indica il loro `source`.
 
 ### Come aggiungere una linea (circa 10 minuti, nessun costo)
 
@@ -68,4 +75,4 @@ Finché un prodotto non ha un modello approvato (sopra), l'app lo disegna con `p
 3. Mettere nella funzione (`sofa: (m) => …`) solo ciò che si vede davvero nelle foto. Ciò che il negozio non dichiara (per esempio la larghezza dei braccioli) va calcolato in proporzione alle misure vere e marcato come stima nel commento.
 4. Controllare con la vista prodotto («Forma della linea …» nel cartellino) e far girare `npx vitest run tests/productLook.test.ts`.
 
-Quando poi arriva un modello approvato dalla catena foto → modello, questo prende il posto del metodo a tre livelli.
+Quando poi arriva un modello approvato dalla catena foto → modello, questo prende il posto del metodo a livelli.
