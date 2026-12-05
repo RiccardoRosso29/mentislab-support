@@ -1,5 +1,11 @@
 # Prodotti → modelli 3D
 
+> **Principio dell'app.** La casa è arredata con mobili generici, e nel 3D si vede sempre un modello fatto da noi.
+> A ogni mobile si può abbinare il prodotto vero più simile (`src/model/similar.ts`: misure, poi caratteristiche come la
+> chaise, poi prezzo). Quando lo si abbina, il nostro modello prende le misure e il colore del prodotto. Le foto e i testi
+> del negozio si mostrano solo così come sono, con il link al negozio. Non li usiamo per generare modelli: le licenze
+> standard di affiliazione non lo permettono. La Lista mostra quanti mobili sono abbinati e quali restano da abbinare.
+
 Una cartella per prodotto. È il formato standard d'ingresso della catena «foto → modello 3D»
 (`scripts/photo2model.ts`): oggi la si riempie a mano, domani la riempie il flusso di arrivo dei prodotti (feed del
 negozio o modulo del partner).

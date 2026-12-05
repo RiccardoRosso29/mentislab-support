@@ -1,4 +1,3 @@
-import { modelTrust } from '../model3d/spec';
 import { useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ProductObject, StudioEnvironment } from '../model3d/studio';
@@ -62,7 +61,7 @@ export default function ProductViewer({ product }: { product: Product }) {
           Misure
         </button>
       </div>
-      <span className="pd-badge">{real ? (modelTrust(real) === 'fedele' ? 'Modello 3D fedele' : 'Modello 3D dalle foto, da verificare') : generic?.shape ? `Forma della linea ${generic.shape.line}, colore della scheda, misure vere` : 'Modello indicativo: misure e colore veri'}</span>
+      <span className="pd-badge">Modello rappresentativo: misure e colore di questo prodotto</span>
     </div>
   );
 }

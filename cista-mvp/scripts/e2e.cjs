@@ -42,14 +42,18 @@ const check = (name, ok, detail = '') => {
     const okCards = page.locator('[data-testid="product-card"][data-status="ok"]');
     const nOk = await okCards.count();
     check('Il pannello mostra stendini compatibili', nOk >= 2, `${nOk} compatibili`);
-    const first = okCards.first();
-    const title = await first.locator('h4').innerText();
+    // il più simile è già abbinato nella demo: provo il primo non ancora abbinato
+    const free = page.locator('[data-testid="product-card"][data-status="ok"]:not(.chosen)').first();
+    const title = await free.locator('h4').innerText();
+    const pid = await free.evaluate((el) => el.querySelector('[data-testid=product-detail-open]')?.textContent);
+    // dopo «Prova nel 3D» l'ordine può cambiare: ritrovo la stessa scheda dal titolo
+    const first = page.locator('[data-testid="product-card"]').filter({ hasText: pid.replace(' Dettagli ›', '') }).first();
 
     // 3. prova nel 3D e scegli
     await first.locator('[data-testid="try-3d"]').click();
     await first.locator('[data-testid="choose"]').click();
     const chosen = await page.evaluate(() => JSON.parse(localStorage.getItem('cista:events') || '[]').filter((e) => e.name === 'product_chosen').length);
-    check('«Aggiungi alla lista» registra la scelta', chosen >= 1, title);
+    check('«Abbina» registra la scelta', chosen >= 1, title);
 
     // 4. lista acquisti
     await page.goto(BASE + '#lista');
@@ -216,6 +220,7 @@ const check = (name, ok, detail = '') => {
     check('Telefono: il nuovo progetto apre l’editor a tutto schermo', (await m.locator('[data-testid=m-editor]').count()) === 1);
     for (const id of ['ikea-it-20522046', 'ikea-it-50341148', 'ikea-it-s49416776']) {
       await m.click('[data-testid=m-add]');
+      await m.click('[data-testid=m-tab-real]');
       await m.click('[data-testid=m-cat-all]');
       await m.click(`[data-testid=m-add-${id}]`);
       await m.waitForTimeout(200);
@@ -232,6 +237,8 @@ const check = (name, ok, detail = '') => {
     const rows = await m.locator('[data-testid=m-list] [data-testid=list-row]').count();
     check('Telefono: la Lista si apre dentro il progetto, con la barra in basso', inApp, `da comprare ${todo}, ${rows} prodotti`);
     check('Telefono: i prodotti aggiunti dal catalogo sono nella lista da comprare', todo === '3' && rows >= 2, `${todo} / ${rows}`);
+    const matched = await m.locator('[data-testid=list-match-n]').innerText().catch(() => '');
+    check('Telefono: la Lista conta i mobili abbinati a un prodotto vero', /^3 su 3$/.test(matched.trim()) && (await m.locator('[data-testid=list-match-open]').count()) === 0, matched);
     // scheda prodotto: dalla lista si apre il dettaglio con il modello 3D, e si torna alla lista
     await m.locator('[data-testid=m-list] [data-testid=list-row-open]').first().click();
     const pdList = await m.waitForSelector('[data-testid=product-detail] canvas', { timeout: 8000 }).then(() => true, () => false);
@@ -247,6 +254,7 @@ const check = (name, ok, detail = '') => {
     // dal catalogo: «Dettagli» apre la scheda; il suo pulsante principale aggiunge il mobile
     const nBefore = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.length);
     await m.click('[data-testid=m-add]');
+    await m.click('[data-testid=m-tab-real]');
     await m.click('[data-testid=m-cat-all]');
     await m.click('[data-testid=m-detail-ikea-it-20522046]');
     await m.waitForSelector('[data-testid=product-detail]', { timeout: 8000 });
@@ -355,6 +363,7 @@ const check = (name, ok, detail = '') => {
     check('Telefono: l’avviso «Render avviato» si chiude subito', closable === 1 && (await m.locator('[data-testid=render-started]').count()) === 0);
     // mentre il render lavora l'app resta usabile: si apre il catalogo
     await m.click('[data-testid=m-add]');
+    await m.click('[data-testid=m-tab-real]');
     await m.click('[data-testid=m-cat-all]');
     const usable = await m.locator('[data-testid^=m-add-ikea]').first().isVisible();
     check('Telefono: durante il render si continua a lavorare', usable);
@@ -467,6 +476,7 @@ const check = (name, ok, detail = '') => {
     await n.click('[data-testid=m-sheet-add] header button');
     const tabs = await n.locator('nav.m-tabs > *').allInnerTexts();
     await n.click('[data-testid=m-outdoor]');
+    await n.click('[data-testid=m-tab-real]');
     const realOut = await n.locator('[data-testid=m-cat-parasol]').count();
     await n.click('[data-testid=m-tab-generic]');
     const outCats = await n.locator('.m-cats .m-cat, .m-cats button').count();

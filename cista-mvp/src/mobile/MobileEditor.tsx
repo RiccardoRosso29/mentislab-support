@@ -11,8 +11,6 @@ import { SaveStatus, VersionsDialog } from '../editor/EditorChrome';
 import { addItemFree, collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { CATALOG_LABEL, defOf, FURNITURE, newItem } from '../model/furniture';
 import { allProducts, eur, photosOf } from '../model/catalog';
-import { modelTrust } from '../model3d/spec';
-import { modelFor, PRODUCT_MODELS } from '../data/productModels';
 import { labelPoint, fmtCm } from '../model/geometry';
 import { roomAt, roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
@@ -227,7 +225,7 @@ function CatTile({ pic, label, count, onClick, testId, tone }: { pic: string; la
   );
 }
 
-function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; onPick: (p: Product) => void; verb: string }) {
+function ProductRow({ p, onPick, verb }: { p: Product; onPick: (p: Product) => void; verb: string }) {
   return (
     <li>
       <button
@@ -242,7 +240,6 @@ function ProductRow({ p, model, onPick, verb }: { p: Product; model: boolean; on
           <span className="note">
             {p.retailer} · {fmtCm(p.w!)} × {fmtCm(p.d!)} × h {fmtCm(p.h!)} cm · {p.price ? eur(p.price) : 'prezzo sul sito'}
           </span>
-          {model && <span className="badge-3d">Modello 3D</span>}
           {photosOf(p).length > 0 && <span className="badge-photo">Foto</span>}
           <span className="m-prod-more">Dettagli e 3D ›</span>
         </span>
@@ -270,7 +267,7 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
   const rdef = replace ? defOf(replace.type) : undefined;
   const scope: Scope = scope0 ?? (rdef?.group === 'Esterno' ? 'outdoor' : 'indoor');
   const outdoor = scope === 'outdoor';
-  const [tab, setTab] = useState<'real' | 'generic'>(replace && !rdef?.catalog ? 'generic' : 'real');
+  const [tab, setTab] = useState<'real' | 'generic'>(replace?.productId && rdef?.catalog ? 'real' : 'generic');
   const [cat, setCat] = useState<string>(replace ? (rdef?.catalog ?? (outdoor ? (rdef?.sub ?? '') : (rdef?.group ?? ''))) : '');
   const pickProduct = (p: Product) => {
     if (replace) replaceWithProduct(replace.id, p);
@@ -285,7 +282,6 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
   const verb = replace ? 'Sostituisci' : 'Aggiungi';
   const [q, setQ] = useState('');
   const products = useMemo(() => allProducts().filter((p) => p.w && p.d && p.h && OUTDOOR_CATS.has(p.category) === outdoor), [outdoor]);
-  const withModel = useMemo(() => new Set(PRODUCT_MODELS.map((m) => m.productId)), []);
   const cats = useMemo(() => {
     const n = new Map<string, number>();
     for (const p of products) if (CATALOG_LABEL[p.category]) n.set(p.category, (n.get(p.category) ?? 0) + 1);
@@ -293,18 +289,15 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
   }, [products]);
   const groups = [...new Set(FURNITURE.filter((f) => f.group !== 'Esterno').map((f) => f.group))];
   const ql = q.trim().toLowerCase();
-  const byModel = (a: Product, b: Product) => Number(withModel.has(b.id)) - Number(withModel.has(a.id));
   const realShown = products
-    .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === '3d' ? withModel.has(p.id) : cat === 'all' || p.category === cat))
-    .sort(byModel)
-    .slice(0, 60);
+    .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === 'all' || p.category === cat))
+    .slice(0, 240);
   const genShown = FURNITURE.filter((f) => outdoor === (f.group === 'Esterno') && (ql ? `${f.label} ${f.group} ${f.sub ?? ''}`.toLowerCase().includes(ql) : outdoor ? f.sub === cat : f.group === cat));
-  const modelsHere = products.filter((p) => withModel.has(p.id)).length;
   const switchTab = (t: 'real' | 'generic') => {
     setTab(t);
     setCat('');
   };
-  const catTitle = tab === 'real' ? (cat === '3d' ? 'Con modello 3D fedele' : cat === 'all' ? 'Tutti i prodotti' : CATALOG_LABEL[cat]) : cat;
+  const catTitle = tab === 'real' ? (cat === 'all' ? 'Tutti i prodotti' : CATALOG_LABEL[cat]) : cat;
   return (
     <>
       {replace && (
@@ -316,11 +309,11 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
         </div>
       )}
       <div className="seg m-seg" role="tablist">
-        <button role="tab" aria-pressed={tab === 'real'} onClick={() => switchTab('real')} data-testid="m-tab-real">
-          Prodotti veri
-        </button>
         <button role="tab" aria-pressed={tab === 'generic'} onClick={() => switchTab('generic')} data-testid="m-tab-generic">
-          Generici
+          Mobili
+        </button>
+        <button role="tab" aria-pressed={tab === 'real'} onClick={() => switchTab('real')} data-testid="m-tab-real">
+          Dai negozi
         </button>
       </div>
       <label className="m-searchbox">
@@ -338,7 +331,6 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
       {tab === 'real' ? (
         !ql && !cat ? (
           <div className="m-cats">
-            {modelsHere > 0 && <CatTile pic="sofa" label="Con modello 3D" count={modelsHere} onClick={() => setCat('3d')} testId="m-cat-3d" tone={1} />}
             {cats.map(([c, n], i) => (
               <CatTile key={c} pic={outdoor ? (FURNITURE.find((f) => f.catalog === c)?.type ?? c) : c} label={CATALOG_LABEL[c]} count={n} onClick={() => setCat(c)} testId={`m-cat-${c}`} tone={(i % 4) + 2} />
             ))}
@@ -348,7 +340,7 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
           <>
             <ul className="m-products">
               {realShown.map((p) => (
-                <ProductRow key={p.id} p={p} model={withModel.has(p.id)} onPick={pickProduct} verb={verb} />
+                <ProductRow key={p.id} p={p} onPick={pickProduct} verb={verb} />
               ))}
             </ul>
             {!realShown.length && (
@@ -356,7 +348,7 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
                 Prova con un’altra parola o tra i mobili generici.
               </EmptyState>
             )}
-            <p className="note">{outdoor ? 'Le misure vengono dal sito del negozio. Per piscine, gazebo e casette ci sono gli elementi generici, da misurare sul posto.' : 'Le misure vengono dal sito del negozio. Dopo averlo aggiunto, «Ci sta?» controlla passaggi, ante e ostacoli.'}</p>
+            <p className="note">{outdoor ? 'Le misure vengono dal sito del negozio. Per piscine, gazebo e casette ci sono gli elementi generici, da misurare sul posto.' : 'Ogni prodotto entra nella casa come mobile, già abbinato: nel 3D è un nostro modello con le sue misure e il suo colore. Le misure vengono dal sito del negozio.'}</p>
           </>
         )
       ) : !ql && !cat ? (
@@ -865,7 +857,6 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
   const overlap = item ? collisions(project).has(item.id) : false;
   const issues = useIssues();
   const itemIssue = item ? issues.find((i) => i.itemId === item.id) : undefined;
-  const real = item ? modelFor(item.productId) : undefined;
   const prod = item?.productId ? allProducts().find((p) => p.id === item.productId) : undefined;
 
   // il livello di dettaglio scelto l'ultima volta (comodità di chi usa l'app: resta su questo dispositivo)
@@ -933,6 +924,10 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               select({ kind: 'item', id });
               toModel();
             }}
+            onMatch={(id) => {
+              select({ kind: 'item', id });
+              toModel('products');
+            }}
           />
         </main>
       ) : (
@@ -991,7 +986,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               {prod && (
                 <span className="note">
                   {prod.retailer}
-                  {real ? ` · modello 3D${modelTrust(real) === 'fedele' ? ' fedele' : ' da verificare'}` : ''}
+                  {' · abbinato'}
                 </span>
               )}
               {item && (
@@ -1057,7 +1052,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
             { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
             { id: 'm-replace', icon: 'replace', label: 'Sostituisci', run: () => setSheet('replace') },
             ...(item.productId && prod ? [{ id: 'm-info', icon: 'info' as const, label: 'Scheda del prodotto', run: () => openProduct(prod.id, item.id) }] : []),
-            ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'tag' as const, label: 'Ci sta? Scegli un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
+            ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'tag' as const, label: 'Abbina un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
             {
               id: 'm-lock',
               icon: item.fixed ? 'lock' : 'unlock',
@@ -1289,7 +1284,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         </Sheet>
       )}
       {sheet === 'products' && (
-        <Sheet title="Ci sta?" onClose={() => setSheet(null)} testId="m-sheet-products">
+        <Sheet title="Abbina un prodotto" onClose={() => setSheet(null)} testId="m-sheet-products">
           <ProductPanel onChosen={() => setSheet(null)} />
         </Sheet>
       )}

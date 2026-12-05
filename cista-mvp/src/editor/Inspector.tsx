@@ -154,7 +154,7 @@ export default function Inspector() {
           <h3>{it.label ?? def.label}</h3>
           {prod && (
             <p className="note" style={{ marginTop: 4 }}>
-              {it.chosen ? 'In lista' : 'In prova'}: {prod.retailer} · {prod.title}
+              {it.chosen ? 'Abbinato' : 'In prova'}: {prod.retailer} · {prod.title}
             </p>
           )}
         </div>

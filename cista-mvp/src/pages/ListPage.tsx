@@ -20,7 +20,8 @@ const BUY: [Buy, string][] = [
 ];
 const buyOf = (it: Item): Buy => it.buy ?? 'todo';
 
-export default function ListPage({ embedded, onShow, shared }: { embedded?: boolean; onShow?: (itemId: string) => void; shared?: boolean } = {}) {
+/** onMatch: apre i prodotti simili per abbinarne uno al mobile (sul telefono, il foglio «Abbina» sul modello) */
+export default function ListPage({ embedded, onShow, onMatch, shared }: { embedded?: boolean; onShow?: (itemId: string) => void; onMatch?: (itemId: string) => void; shared?: boolean } = {}) {
   const project = useStore((s) => s.project);
   const apply = useStore((s) => s.apply);
   const [editing, setEditing] = useState('');
@@ -48,6 +49,8 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
   type Line = { it: Item; qty: number; name: string; p?: Product; ids: string[] };
   const groups: { key: string; rid?: string; room: string; level?: string; lines: Map<string, Line>; n: number; active: boolean; spent: number; todo: number }[] = [];
   const count: Record<Buy, number> = { todo: 0, bought: 0, have: 0 };
+  // abbinamenti: i mobili generici che hanno un catalogo, e quanti hanno già un prodotto vero
+  const match = { all: 0, done: 0 };
   for (const { level, data, active } of allLevels(project)) {
     const q = active ? project : { ...project, ...data };
     const byRoom = new Map<string, (typeof groups)[number]>();
@@ -65,6 +68,10 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
       l.qty++;
       l.ids.push(it.id);
       count[buyOf(it)]++;
+      if (defOf(it.type).catalog && buyOf(it) !== 'have') {
+        match.all++;
+        if (p && it.chosen) match.done++;
+      }
       g.lines.set(k, l);
       g.n++;
     }
@@ -214,6 +221,24 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
         </EmptyState>
       ) : (
         <>
+          {match.all > 0 && (
+            <section className="l-match" data-testid="list-match" aria-label="Abbinamenti">
+              <div className="l-match-t">
+                <b data-testid="list-match-n">
+                  {match.done} su {match.all}
+                </b>{' '}
+                {match.all === 1 ? 'mobile abbinato' : 'mobili abbinati'} a un prodotto vero
+              </div>
+              <div className="l-match-bar" aria-hidden="true">
+                <i style={{ width: `${(100 * match.done) / match.all}%` }} />
+              </div>
+              <p className="note">
+                {match.done === match.all
+                  ? 'Ogni mobile ha il suo prodotto: nel 3D hanno le sue misure e il suo colore.'
+                  : `${match.all - match.done} ancora da abbinare: tocca «Da abbinare» su un mobile e scegli tra i prodotti dei negozi più simili.`}
+              </p>
+            </section>
+          )}
           <section className="l-sum" data-testid="list-budget" aria-label="Riepilogo della spesa">
             <div className="l-sum-top">
               <div className="l-sum-main">
@@ -324,6 +349,15 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
                               </button>
                             </>
                           )}
+                          {defOf(l.it.type).catalog && !(l.p && l.it.chosen) && buyOf(l.it) !== 'have' && (
+                            onMatch && g.active && !shared ? (
+                              <button className="l-tomatch" onClick={() => onMatch(l.ids[0])} data-testid="list-match-open">
+                                Da abbinare ›
+                              </button>
+                            ) : (
+                              <span className="l-tomatch is-tag">Da abbinare</span>
+                            )
+                          )}
                         </span>
                       </div>
                       {shared ? (
@@ -398,7 +432,7 @@ export default function ListPage({ embedded, onShow, shared }: { embedded?: bool
             <p className="note">
               {nBought > 0
                 ? 'Hai già preso tutto quello che avevi scelto.'
-                : 'Nessun prodotto scelto ancora: seleziona un mobile, tocca «Ci sta?» e scegli un prodotto reale. Lo ritrovi qui con negozio e prezzo.'}
+                : 'Nessun mobile abbinato ancora: tocca «Da abbinare» su un mobile e abbina un prodotto vero. Lo ritrovi qui con negozio e prezzo.'}
             </p>
           ) : (
             <div className="l-shop">

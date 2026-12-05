@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../model/store';
 import { defOf, CATALOG_LABEL } from '../model/furniture';
 import { evaluateFit, type FitResult } from '../model/compat';
-import { affiliateUrl, eur, fmtDate, isAffiliate, productsFor } from '../model/catalog';
+import { affiliateUrl, eur, fmtDate, isAffiliate } from '../model/catalog';
 import { fmtCm } from '../model/geometry';
 import { track } from '../model/analytics';
 import type { FitStatus, Item, Product } from '../model/types';
 import { closeProduct, openProduct } from '../product/detail';
+import { candidatesFor, diffText, similarity } from '../model/similar';
 
 const LABEL: Record<FitStatus, string> = { ok: 'Ci sta', warn: 'Ci sta, con riserva', no: 'Non ci sta' };
 const RANK: Record<FitStatus, number> = { ok: 0, warn: 1, no: 2 };
@@ -16,7 +17,7 @@ export function dimsText(p: Product) {
   return `${parts.join(' × ')} cm${p.h != null ? ` · h ${fmtCm(p.h)}` : ''}${p.openDepth ? ` · aperto ${fmtCm(p.openDepth)}` : ''}`;
 }
 
-export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit?: FitResult; slot?: Item; onTry?: () => void; onChoose?: () => void }) {
+export function ProductCard({ p, fit, slot, diff, onTry, onChoose }: { p: Product; fit?: FitResult; slot?: Item; diff?: string; onTry?: () => void; onChoose?: () => void }) {
   const chosen = slot?.productId === p.id && slot.chosen;
   const trying = slot?.productId === p.id && !slot.chosen;
   return (
@@ -36,7 +37,7 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
           onClick={() =>
             openProduct(p.id, slot?.id, [
               ...(onTry && fit?.status !== 'no' ? [{ id: 'try', label: trying ? 'In prova nel 3D' : 'Prova nel 3D', run: () => { closeProduct(); onTry(); } }] : []),
-              ...(onChoose ? [{ id: 'choose', label: chosen ? 'Togli dalla lista' : 'Scegli questo', primary: !chosen, run: () => { closeProduct(); onChoose(); } }] : []),
+              ...(onChoose ? [{ id: 'choose', label: chosen ? 'Togli l’abbinamento' : 'Abbina a questo mobile', primary: !chosen, run: () => { closeProduct(); onChoose(); } }] : []),
             ])
           }
           data-testid="product-detail-open"
@@ -48,6 +49,11 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
       <div className="pdims">
         {dimsText(p)} {p.dimsConfidence < 0.8 && <small>· misure da verificare</small>}
       </div>
+      {diff && (
+        <p className="pdiff" data-testid="product-diff">
+          {diff}
+        </p>
+      )}
       {fit && fit.reasons.length > 0 && (
         <ul className={`reasons ${fit.status}`}>
           {fit.reasons.map((r, i) => (
@@ -87,7 +93,7 @@ export function ProductCard({ p, fit, slot, onTry, onChoose }: { p: Product; fit
           )}
           {onChoose && (
             <button className={`btn small${chosen ? '' : ' primary'}`} aria-pressed={chosen} onClick={onChoose} data-testid="choose">
-              {chosen ? 'In lista ✓ · togli' : 'Aggiungi alla lista'}
+              {chosen ? 'Abbinato ✓ · togli' : 'Abbina a questo mobile'}
             </button>
           )}
         </div>
@@ -104,6 +110,7 @@ export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {
   const [retailer, setRetailer] = useState('Tutti');
   const [maxPrice, setMaxPrice] = useState('');
   const [showNo, setShowNo] = useState(false);
+  const [order, setOrder] = useState<'similar' | 'price'>('similar');
   const slot = sel?.kind === 'item' ? project.items.find((i) => i.id === sel.id) : undefined;
   const def = slot ? defOf(slot.type) : undefined;
   // la verifica usa lo spazio del modello (non il prodotto in prova)
@@ -111,16 +118,16 @@ export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {
 
   const results = useMemo(() => {
     if (!base || !def?.catalog) return [];
-    return productsFor(def.catalog)
-      .map((p) => ({ p, fit: evaluateFit(project, base, p) }))
-      .sort((a, b) => RANK[a.fit.status] - RANK[b.fit.status] || (a.p.price ?? 1e9) - (b.p.price ?? 1e9));
-  }, [project, base, def]);
+    return candidatesFor(def.catalog)
+      .map((p) => ({ p, fit: evaluateFit(project, base, p), sim: similarity(base, p) }))
+      .sort((a, b) => RANK[a.fit.status] - RANK[b.fit.status] || (order === 'similar' ? a.sim - b.sim : 0) || (a.p.price ?? 1e9) - (b.p.price ?? 1e9));
+  }, [project, base, def, order]);
 
   if (!slot || !def) {
     return (
       <>
-        <h3>Prodotti che ci stanno</h3>
-        <p className="note">Seleziona un mobile nella pianta o nel 3D: qui vedrai i prodotti reali che ci stanno in quello spazio, prima quelli compatibili, con il motivo in centimetri.</p>
+        <h3>Prodotti simili</h3>
+        <p className="note">Seleziona un mobile nella pianta o nel 3D: qui vedrai i prodotti dei negozi più simili, prima quelli che ci stanno, con il motivo in centimetri.</p>
       </>
     );
   }
@@ -175,9 +182,9 @@ export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {
         <p className="eyebrow">
           {CATALOG_LABEL[def.catalog]} · spazio del modello {fmtCm(base!.w)} × {fmtCm(base!.d)} · h {fmtCm(base!.h)}
         </p>
-        <h3>Prodotti che ci stanno</h3>
+        <h3>Prodotti simili da abbinare</h3>
         <p className="note">
-          {count('ok')} ci stanno, {count('warn')} con riserva, {count('no')} non ci stanno. Controllo passaggi, ante, fine della parete, termosifoni e ostacoli in alto.
+          {count('ok')} ci stanno, {count('warn')} con riserva, {count('no')} non ci stanno. Controllo passaggi, ante, fine della parete, termosifoni e ostacoli in alto. Quando ne abbini uno, nel 3D il mobile prende le sue misure e il suo colore.
         </p>
       </div>
       <div className="filters">
@@ -187,6 +194,13 @@ export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {
             {retailers.map((r) => (
               <option key={r}>{r}</option>
             ))}
+          </select>
+        </label>
+        <label className="field">
+          Ordina
+          <select value={order} onChange={(e) => setOrder(e.target.value as 'similar' | 'price')} data-testid="product-order">
+            <option value="similar">Più simili</option>
+            <option value="price">Prezzo</option>
           </select>
         </label>
         <label className="field">
@@ -204,7 +218,7 @@ export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {
               <span className="note">{list.length}</span>
             </div>
             {list.map(({ p, fit }) => (
-              <ProductCardTracked key={p.id} p={p} fit={fit} slot={slot} onTry={() => tryIn3d(p, fit)} onChoose={() => choose(p, fit)} />
+              <ProductCardTracked key={p.id} p={p} fit={fit} slot={slot} diff={diffText(base!, p)} onTry={() => tryIn3d(p, fit)} onChoose={() => choose(p, fit)} />
             ))}
           </section>
         );
@@ -215,7 +229,7 @@ export default function ProductPanel({ onChosen }: { onChosen?: () => void } = {
         </button>
       )}
       <p className="disclosure">
-        Alcuni link sono di affiliazione: se acquisti, riceviamo una commissione senza costi per te. L’ordine dipende solo dalla compatibilità e dal prezzo. Le misure vengono dai negozi: verificale sempre sulla scheda prima di comprare.{' '}
+        Alcuni link sono di affiliazione: se acquisti, riceviamo una commissione senza costi per te. L’ordine dipende solo dalla compatibilità, dalla somiglianza con il mobile e dal prezzo. Il 3D è un nostro modello rappresentativo, con le misure e il colore del prodotto. Le misure vengono dai negozi: verificale sempre sulla scheda prima di comprare.{' '}
         <a href="#come-guadagniamo">Come guadagniamo</a>
       </p>
     </>
