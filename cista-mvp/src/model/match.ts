@@ -10,8 +10,11 @@ const RANK: Record<FitStatus, number> = { ok: 0, warn: 1, no: 2 };
 /** lo spazio del mobile generico: le misure del modello, non quelle del prodotto abbinato */
 export const baseOf = (it: Item): Item => (it.model ? { ...it, ...it.model } : it);
 
-/** i prodotti più simili a un mobile della casa che ci stanno, dal più simile; senza quelli in `skip` */
-export function similarFor(itemId: string, n = 6, skip: string[] = []): { p: Product; fit: FitResult; diff: string }[] {
+/**
+ * i prodotti più simili a un mobile della casa, dal più simile: prima quelli che ci stanno, poi con riserva;
+ * con `withNo` anche quelli che non ci stanno (in fondo, segnalati). Senza quelli in `skip`.
+ */
+export function similarFor(itemId: string, n = 6, skip: string[] = [], withNo = false): { p: Product; fit: FitResult; diff: string }[] {
   const project = useStore.getState().project;
   const it = project.items.find((i) => i.id === itemId);
   if (!it) return [];
@@ -19,7 +22,7 @@ export function similarFor(itemId: string, n = 6, skip: string[] = []): { p: Pro
   return candidatesFor(defOf(it.type).catalog)
     .filter((p) => !skip.includes(p.id))
     .map((p) => ({ p, fit: evaluateFit(project, base, p), sim: similarity(base, p) }))
-    .filter((r) => r.fit.status !== 'no')
+    .filter((r) => withNo || r.fit.status !== 'no')
     .sort((a, b) => RANK[a.fit.status] - RANK[b.fit.status] || a.sim - b.sim || (a.p.price ?? 1e9) - (b.p.price ?? 1e9))
     .slice(0, n)
     .map(({ p, fit }) => ({ p, fit, diff: diffText(base, p) }));

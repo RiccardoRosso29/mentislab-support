@@ -225,15 +225,16 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
  */
 function SimilarRail({ itemId, current, title }: { itemId: string; current: string; title: string }) {
   const project = useStore((s) => s.project);
-  const list = useMemo(() => similarFor(itemId, Infinity, [current]), [itemId, current, project]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => similarFor(itemId, Infinity, [current], true), [itemId, current, project]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef<HTMLDivElement>(null);
   if (!list.length) return null;
+  const fits = list.filter((r) => r.fit.status !== 'no').length;
   const go = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
-  const open = (q: Product) =>
+  const open = (q: Product, no: boolean) =>
     openProduct(q.id, itemId, [
       {
         id: 'match',
-        label: 'Abbina questo',
+        label: no ? 'Abbina comunque' : 'Abbina questo',
         primary: true,
         run: () => {
           matchProduct(itemId, q);
@@ -244,8 +245,8 @@ function SimilarRail({ itemId, current, title }: { itemId: string; current: stri
   return (
     <section className="pd-rail-sec" data-testid="pd-similar">
       <div className="pd-rail-head">
-        <h2>{title}</h2>
-        <span className="pd-rail-n">{list.length}</span>
+        <h2>{fits ? title : 'Altri prodotti simili'}</h2>
+        <span className="pd-rail-n">{fits ? `${fits} su ${list.length}` : list.length}</span>
         <span className="pd-rail-nav">
           <button onClick={() => go(-1)} aria-label="Precedenti">
             ‹
@@ -255,9 +256,14 @@ function SimilarRail({ itemId, current, title }: { itemId: string; current: stri
           </button>
         </span>
       </div>
+      {!fits && (
+        <p className="pd-rail-note">
+          In questo punto non ci sta nessun prodotto: spesso il limite è il posto, non il mobile. Sposta il mobile o quello che ha intorno, oppure guarda comunque quelli qui sotto.
+        </p>
+      )}
       <div className="pd-rail" ref={ref} role="list">
         {list.map(({ p: q, fit: f, diff }) => (
-          <button key={q.id} className="pd-rc" role="listitem" onClick={() => open(q)} data-testid="pd-similar-item">
+          <button key={q.id} className={`pd-rc${f.status === 'no' ? ' is-no' : ''}`} role="listitem" onClick={() => open(q, f.status === 'no')} data-testid="pd-similar-item">
             <span className="pd-rc-img">
               <ProductShot product={q} />
               <span className={`pill ${f.status}`}>{FIT[f.status]}</span>
@@ -265,7 +271,7 @@ function SimilarRail({ itemId, current, title }: { itemId: string; current: stri
             <span className="pd-rc-b">
               <small className="pd-rc-shop">{q.retailer}</small>
               <b className="pd-rc-t">{q.title}</b>
-              <small className="pd-rc-d">{diff}</small>
+              <small className="pd-rc-d">{f.status === 'no' ? (f.reasons[0] ?? diff) : diff}</small>
               <b className="pd-rc-p">{q.price != null ? eur(q.price) : 'Prezzo sul sito'}</b>
             </span>
           </button>

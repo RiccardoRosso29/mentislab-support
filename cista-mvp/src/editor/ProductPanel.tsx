@@ -168,7 +168,8 @@ export default function ProductPanel({ onChosen, onTried }: { onChosen?: () => v
     if (!already) onChosen?.();
   };
 
-  const groups: FitStatus[] = showNo ? ['ok', 'warn', 'no'] : ['ok', 'warn'];
+  // se in questo punto non ci sta nulla, si vedono comunque i prodotti, con il motivo
+  const groups: FitStatus[] = showNo || count('ok') + count('warn') === 0 ? ['ok', 'warn', 'no'] : ['ok', 'warn'];
   return (
     <div className="pp">
       <div className="pp-head">
@@ -239,7 +240,7 @@ export default function ProductPanel({ onChosen, onTried }: { onChosen?: () => v
           </section>
         );
       })}
-      {count('no') > 0 && (
+      {count('no') > 0 && count('ok') + count('warn') > 0 && (
         <button className="btn small pp-more" onClick={() => setShowNo(!showNo)}>
           {showNo ? 'Nascondi quelli che non ci stanno' : `Mostra anche i ${count('no')} che non ci stanno, con il motivo`}
         </button>
