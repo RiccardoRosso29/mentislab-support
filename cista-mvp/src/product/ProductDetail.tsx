@@ -9,7 +9,8 @@ import { LOOKS } from '../model3d/three';
 import { track } from '../model/analytics';
 import { Icon } from '../brand/Drawings';
 import type { FitStatus, Product } from '../model/types';
-import type { DetailAction } from './detail';
+import { closeProduct, openProduct, type DetailAction } from './detail';
+import { matchProduct, similarFor, unmatch } from '../model/match';
 
 const ProductViewer = lazy(() => import('./ProductViewer'));
 
@@ -36,6 +37,21 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
   const zones = zonesOf(probe);
   const area = p.w && p.d ? (p.w * p.d) / 10000 : null;
   const mats = pm ? [...new Set(Object.values(pm.spec.mats))].map((k) => LOOKS[k]?.label).filter(Boolean) : [];
+  // altri prodotti che ci stanno al posto di questo mobile, dal più simile: si cambia abbinamento da qui
+  const matched = !!slot && slot.productId === p.id && !!slot.chosen;
+  const others = useMemo(() => (slot && defOf(slot.type).catalog ? similarFor(slot.id, 6, [p.id]) : []), [slot, p.id, project]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openOther = (q: Product) =>
+    openProduct(q.id, slot!.id, [
+      {
+        id: 'match',
+        label: 'Abbina questo',
+        primary: true,
+        run: () => {
+          matchProduct(slot!.id, q);
+          closeProduct();
+        },
+      },
+    ]);
   const out = () => track('outbound_click', { retailer: p.retailer, category: p.category, status: fit?.status ?? null, price: p.price, product: p.id });
   return (
     <div className="pd" role="dialog" aria-label={p.title} data-testid="product-detail">
@@ -90,6 +106,45 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
                 ))}
               </ul>
             )}
+            {matched && (
+              <button
+                className="pd-unmatch"
+                onClick={() => {
+                  unmatch(slot.id);
+                  closeProduct();
+                }}
+                data-testid="pd-unmatch"
+              >
+                Togli l’abbinamento
+              </button>
+            )}
+          </section>
+        )}
+
+        {others.length > 0 && (
+          <section className="pd-sec" data-testid="pd-similar">
+            <h2>{matched ? 'Altri prodotti simili' : 'Prodotti simili'}</h2>
+            <p className="note">Ci stanno al posto di «{slot!.label ?? defOf(slot!.type).label}». Toccane uno per vederlo e abbinarlo.</p>
+            <ul className="pd-sim">
+              {others.map(({ p: q, fit: f, diff }) => (
+                <li key={q.id}>
+                  <button onClick={() => openOther(q)} data-testid="pd-similar-item">
+                    <span className="pd-sim-t">
+                      <b>{q.title}</b>
+                      <small>
+                        {q.retailer}
+                        {q.color ? ` · ${q.color}` : ''}
+                      </small>
+                      <small className="pd-sim-d">{diff}</small>
+                    </span>
+                    <span className="pd-sim-r">
+                      <b>{q.price != null ? eur(q.price) : '—'}</b>
+                      <span className={`pill ${f.status}`}>{FIT[f.status]}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

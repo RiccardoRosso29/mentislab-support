@@ -37,7 +37,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'outdoor' | 'build' | 'edit' | 'products' | 'replace' | 'floor' | 'levels' | 'render' | null;
+type SheetId = 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'outdoor' | 'build' | 'edit' | 'products' | 'floor' | 'levels' | 'render' | null;
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -1050,9 +1050,12 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               },
             },
             { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
-            { id: 'm-replace', icon: 'replace', label: 'Sostituisci', run: () => setSheet('replace') },
-            ...(item.productId && prod ? [{ id: 'm-info', icon: 'info' as const, label: 'Scheda del prodotto', run: () => openProduct(prod.id, item.id) }] : []),
-            ...(defOf(item.type).catalog ? [{ id: 'm-products', icon: 'tag' as const, label: 'Abbina un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }] : []),
+            // abbinato: «Info» (la scheda mostra anche i prodotti simili, per cambiarlo); non abbinato: «Abbina»
+            ...(item.chosen && prod
+              ? [{ id: 'm-info', icon: 'info' as const, label: 'Scheda del prodotto abbinato', run: () => openProduct(prod.id, item.id) }]
+              : defOf(item.type).catalog
+                ? [{ id: 'm-products', icon: 'tag' as const, label: 'Abbina un prodotto vero', run: () => setSheet('products'), tone: 'brand' as const }]
+                : []),
             {
               id: 'm-lock',
               icon: item.fixed ? 'lock' : 'unlock',
@@ -1246,11 +1249,6 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               setSheet(null);
             }}
           />
-        </Sheet>
-      )}
-      {sheet === 'replace' && item && (
-        <Sheet title="Sostituisci" onClose={() => setSheet(null)} testId="m-sheet-replace">
-          <AddSheet onDone={() => setSheet(null)} replace={item} />
         </Sheet>
       )}
       {sheet === 'floor' && room && (

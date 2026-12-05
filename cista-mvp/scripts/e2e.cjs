@@ -294,16 +294,21 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-lock]');
     check('Telefono: «Blocca» lo blocca e lo dice', /Bloccato/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-lock]');
-    // Sostituisci: stesso posto, prodotto diverso
+    // mobile abbinato: c'è «Info» e non «Abbina» né «Sostituisci»; dalla scheda si cambia prodotto tra i simili
     const proj = () => m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
     const before = (await proj()).items.at(-1);
-    await m.click('[data-testid=m-replace]');
-    const repl = await m.waitForSelector('[data-testid=m-replace-banner]', { timeout: 3000 }).then(() => true, () => false);
-    await m.locator('[data-testid=m-sheet-replace] [data-testid^=m-add-]').nth(1).click();
+    const ring = { info: await m.locator('[data-testid=m-info]').count(), match: await m.locator('[data-testid=m-products]').count(), repl: await m.locator('[data-testid=m-replace]').count() };
+    await m.click('[data-testid=m-info]');
+    await m.waitForSelector('[data-testid=pd-similar]', { timeout: 8000 }).catch(() => null);
+    const nSim = await m.locator('[data-testid=pd-similar-item]').count();
+    if (nSim) {
+      await m.locator('[data-testid=pd-similar-item]').first().click();
+      await m.click('[data-testid=pd-match]');
+    }
     await m.waitForTimeout(700);
     const afterP = await proj();
     const after = afterP.items.find((i) => i.id === before.id);
-    check('Telefono: «Sostituisci» cambia il mobile e lo lascia al suo posto', repl && after && after.productId !== before.productId && afterP.items.length === 3);
+    check('Telefono: mobile abbinato con solo «Info»; dalla scheda si abbina un prodotto simile al suo posto', ring.info === 1 && ring.match === 0 && ring.repl === 0 && nSim > 0 && after && after.productId !== before.productId && after.chosen && afterP.items.length === 3, `${JSON.stringify(ring)}, ${nSim} simili`);
     // spunta verde: chiude la selezione, l'anello sparisce
     const doneBg = await m.locator('[data-testid=m-done]').evaluate((e) => getComputedStyle(e).backgroundColor).catch(() => '');
     await m.click('[data-testid=m-done]');
