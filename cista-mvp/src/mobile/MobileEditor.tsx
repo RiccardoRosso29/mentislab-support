@@ -492,8 +492,7 @@ function ItemRing({ actions }: { actions: RingAction[] }) {
   const vh = innerHeight;
   const top = 128;
   const bottom = vh - 190;
-  // primo tasto, sempre: la spunta verde che chiude la selezione
-  actions = [{ id: 'm-done', icon: 'done', label: 'Fatto', tone: 'ok', run: () => useStore.getState().select(null) }, ...actions];
+  // niente tasto «Fatto»: l'anello si chiude toccando altrove o muovendo la vista
   const n = actions.length;
   // raggio: abbastanza largo da non coprire il mobile e da tenere i tasti distanziati (≥ 56 px fra i centri)
   const arc = (160 * Math.PI) / 180;
@@ -1278,12 +1277,12 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       )}
       {sheet === 'edit' && (
         <Sheet title="Misure e proprietà" onClose={() => setSheet(null)}>
-          <Inspector />
+          <Inspector onFindProducts={() => setSheet('products')} />
         </Sheet>
       )}
       {sheet === 'products' && (
         <Sheet title="Abbina un prodotto" onClose={() => setSheet(null)} testId="m-sheet-products">
-          <ProductPanel onChosen={() => setSheet(null)} />
+          <ProductPanel onChosen={() => setSheet(null)} onTried={() => setSheet(null)} />
         </Sheet>
       )}
       {planImport && <PlanImport onClose={() => setPlanImport(false)} />}

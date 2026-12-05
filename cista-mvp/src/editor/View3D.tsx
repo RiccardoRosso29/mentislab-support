@@ -1026,6 +1026,17 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
     c.screenSpacePanning = false;
     c.maxPolarAngle = Math.PI * 0.49;
     c.addEventListener('change', () => invalidate());
+    // muovere la vista (un dito o due) chiude l'anello di azioni dell'elemento selezionato
+    let from: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
+    c.addEventListener('start', () => (from = { p: camera.position.clone(), t: c.target.clone() }));
+    c.addEventListener('end', () => (from = null));
+    c.addEventListener('change', () => {
+      if (!from || !useStore.getState().sel) return;
+      if (camera.position.distanceTo(from.p) > 0.08 || c.target.distanceTo(from.t) > 0.08) {
+        from = null;
+        useStore.getState().select(null);
+      }
+    });
     ctl.current = c;
     return () => c.dispose();
   }, [camera, gl, invalidate]);

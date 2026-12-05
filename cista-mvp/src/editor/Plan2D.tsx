@@ -300,6 +300,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       const my = dr.mid.y - r.top;
       // due dita: allargando si ingrandisce, spostandole insieme si trascina la pianta
       const now = mul(add(a, b), 0.5);
+      if (useStore.getState().sel && tool === 'select') select(null);
       const s = Math.min(6, Math.max(0.08, dr.t.s * k));
       setT({ s, tx: now.x - r.left - ((mx - dr.t.tx) / dr.t.s) * s, ty: now.y - r.top - ((my - dr.t.ty) / dr.t.s) * s });
       return;
@@ -311,6 +312,8 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     if (!dr) return;
     if (dr.mode === 'pan') {
       setT({ ...dr.t, tx: dr.t.tx + e.clientX - dr.sx, ty: dr.t.ty + e.clientY - dr.sy });
+      // muovere la vista chiude l'anello di azioni dell'elemento selezionato
+      if (Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) >= 8 && useStore.getState().sel && tool === 'select') select(null);
       return;
     }
     if (dr.mode === 'room-rect') {

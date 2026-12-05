@@ -7,7 +7,7 @@ import type { Fixture, FurnitureStyle, Item, Opening, Project, Room, Wall } from
 import { DOOR_STYLES, FLOORS, WINDOW_STYLES } from '../model/finishes';
 import WallPaint from './WallPaint';
 import { FURNITURE_STYLES, styleApplies } from '../model3d/styles';
-import { defOf, CATALOG_LABEL } from '../model/furniture';
+import { defOf } from '../model/furniture';
 import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { roomArea, roomAt, wallGeom } from '../model/project';
 import { parseLength } from '../model/units';
@@ -88,7 +88,8 @@ function Txt({ label, value, onCommit, full = true }: { label: string; value: st
   );
 }
 
-export default function Inspector() {
+/** onFindProducts: sul telefono apre il foglio «Abbina» (sul computer c'è la scheda Prodotti del pannello) */
+export default function Inspector({ onFindProducts }: { onFindProducts?: () => void } = {}) {
   const sel = useStore((s) => s.sel);
   const project = useStore((s) => s.project);
   const { apply, select, set } = useStore.getState();
@@ -163,11 +164,12 @@ export default function Inspector() {
             className="btn primary"
             data-testid="find-products"
             onClick={() => {
-              set({ panel: 'products' });
+              if (onFindProducts) onFindProducts();
+              else set({ panel: 'products' });
               track('slot_search_opened', { type: it.type });
             }}
           >
-            Trova {CATALOG_LABEL[def.catalog]?.toLowerCase() ?? 'prodotti'} che ci stanno
+            {it.chosen && prod ? 'Cambia il prodotto abbinato' : 'Abbina un prodotto vero'}
           </button>
         )}
         {!it.productId && styleApplies(it.type) && <StylePicker value={it.style ?? 'moderno'} onPick={(st) => up({ style: st, color: undefined })} onAll={(st) => apply((p) => ({ ...p, items: p.items.map((i) => (!i.productId && styleApplies(i.type) ? { ...i, style: st, color: undefined } : i)) }))} />}

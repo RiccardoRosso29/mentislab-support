@@ -10,7 +10,9 @@ import { track } from '../model/analytics';
 import { Icon } from '../brand/Drawings';
 import type { FitStatus, Product } from '../model/types';
 import { closeProduct, openProduct, type DetailAction } from './detail';
-import { matchProduct, similarFor, unmatch } from '../model/match';
+import { baseOf, matchProduct, similarFor, unmatch } from '../model/match';
+import { productModel } from '../model3d/productLook';
+import { ProductShot } from '../brand/ProductShot';
 
 const ProductViewer = lazy(() => import('./ProductViewer'));
 
@@ -24,35 +26,24 @@ const SOURCE: Record<Product['dimsSource'], string> = {
 
 /**
  * Scheda completa di un prodotto: il modello 3D grande, le misure (e da dove vengono), lo spazio che serve
- * per usarlo, i materiali, il prezzo con la data, e, se lo si guarda per un mobile della casa, se ci sta.
+ * per usarlo, i materiali, il prezzo con la data, e, se lo si guarda per un mobile della casa, se ci sta
+ * e gli altri prodotti che ci stanno al suo posto, in un carosello.
  */
 export default function ProductDetail({ product: p, itemId, actions, onClose }: { product: Product; itemId?: string; actions?: DetailAction[]; onClose: () => void }) {
   const project = useStore((s) => s.project);
   const slot = itemId ? project.items.find((i) => i.id === itemId) : undefined;
-  const fit = useMemo(() => (slot ? evaluateFit(project, slot, p) : undefined), [slot, project, p]);
+  const fit = useMemo(() => (slot ? evaluateFit(project, baseOf(slot), p) : undefined), [slot, project, p]);
   const pm = modelFor(p.id);
   const def = defOf(p.category);
+  const tint = useMemo(() => productModel(p)?.tint, [p]);
   // lo spazio d'uso del mobile alle misure del prodotto: ante, cassetti, sedia…
   const probe = { ...newItem(p.category, 0, 0), w: p.w ?? def.w, d: p.d ?? def.d, h: p.h ?? def.h };
   const zones = zonesOf(probe);
   const area = p.w && p.d ? (p.w * p.d) / 10000 : null;
   const mats = pm ? [...new Set(Object.values(pm.spec.mats))].map((k) => LOOKS[k]?.label).filter(Boolean) : [];
-  // altri prodotti che ci stanno al posto di questo mobile, dal più simile: si cambia abbinamento da qui
-  const matched = !!slot && slot.productId === p.id && !!slot.chosen;
-  const others = useMemo(() => (slot && defOf(slot.type).catalog ? similarFor(slot.id, 6, [p.id]) : []), [slot, p.id, project]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openOther = (q: Product) =>
-    openProduct(q.id, slot!.id, [
-      {
-        id: 'match',
-        label: 'Abbina questo',
-        primary: true,
-        run: () => {
-          matchProduct(slot!.id, q);
-          closeProduct();
-        },
-      },
-    ]);
   const out = () => track('outbound_click', { retailer: p.retailer, category: p.category, status: fit?.status ?? null, price: p.price, product: p.id });
+  const matched = !!slot && slot.productId === p.id && !!slot.chosen;
+  const slotName = slot ? (slot.label ?? defOf(slot.type).label) : '';
   return (
     <div className="pd" role="dialog" aria-label={p.title} data-testid="product-detail">
       <header className="pd-top">
@@ -72,7 +63,12 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
             {p.retailer} · {CATALOG_LABEL[p.category] ?? def.label}
           </span>
           <h1>{p.title}</h1>
-          {p.color && <p className="pd-color">{p.color}</p>}
+          {p.color && (
+            <p className="pd-color">
+              {tint && <i className="pd-swatch" style={{ background: tint }} aria-hidden="true" />}
+              {p.color}
+            </p>
+          )}
           <div className="pd-price">
             <b data-testid="pd-price">{p.price != null ? (p.pack ? `${eur(p.price)} per ${p.pack}` : eur(p.price)) : 'Prezzo sul sito'}</b>
             <small>{p.price != null ? `rilevato il ${fmtDate(p.fetchedAt)}, può cambiare` : 'non lo abbiamo nei nostri dati'}</small>
@@ -85,13 +81,41 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
               {String(p.rating).replace('.', ',')} · {p.ratingCount} recensioni sul sito
             </p>
           ) : null}
+          <div className="pd-dims" aria-label="Misure">
+            <div>
+              <span>Larghezza</span>
+              <b>{p.w != null ? fmtCm(p.w) : '—'}</b>
+            </div>
+            <div>
+              <span>Profondità</span>
+              <b>{p.d != null ? fmtCm(p.d) : '—'}</b>
+            </div>
+            <div>
+              <span>Altezza</span>
+              <b>{p.h != null ? fmtCm(p.h) : '—'}</b>
+            </div>
+            {p.openDepth ? (
+              <div>
+                <span>Da aperto</span>
+                <b>{fmtCm(p.openDepth)}</b>
+              </div>
+            ) : null}
+          </div>
         </section>
 
         {fit && slot && (
           <section className={`pd-fit ${fit.status}`} data-testid="pd-fit">
-            <h2>
-              <span className={`pill ${fit.status}`}>{FIT[fit.status]}</span> {slot.productId === p.id ? "dove l'hai messo" : <>al posto di «{slot.label ?? defOf(slot.type).label}»</>}
-            </h2>
+            <div className="pd-fit-top">
+              <span className="pd-fit-ic" aria-hidden="true">
+                {fit.status === 'no' ? '✕' : fit.status === 'warn' ? '!' : '✓'}
+              </span>
+              <div>
+                <small>{matched ? 'Abbinato al tuo mobile' : 'Al posto del tuo mobile'}</small>
+                <h2>
+                  «{slotName}» · {FIT[fit.status].toLowerCase()}
+                </h2>
+              </div>
+            </div>
             {fit.reasons.length > 0 && (
               <ul>
                 {fit.reasons.map((r, i) => (
@@ -121,55 +145,10 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
           </section>
         )}
 
-        {others.length > 0 && (
-          <section className="pd-sec" data-testid="pd-similar">
-            <h2>{matched ? 'Altri prodotti simili' : 'Prodotti simili'}</h2>
-            <p className="note">Ci stanno al posto di «{slot!.label ?? defOf(slot!.type).label}». Toccane uno per vederlo e abbinarlo.</p>
-            <ul className="pd-sim">
-              {others.map(({ p: q, fit: f, diff }) => (
-                <li key={q.id}>
-                  <button onClick={() => openOther(q)} data-testid="pd-similar-item">
-                    <span className="pd-sim-t">
-                      <b>{q.title}</b>
-                      <small>
-                        {q.retailer}
-                        {q.color ? ` · ${q.color}` : ''}
-                      </small>
-                      <small className="pd-sim-d">{diff}</small>
-                    </span>
-                    <span className="pd-sim-r">
-                      <b>{q.price != null ? eur(q.price) : '—'}</b>
-                      <span className={`pill ${f.status}`}>{FIT[f.status]}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {slot && defOf(slot.type).catalog && <SimilarRail itemId={slot.id} current={p.id} title={matched ? 'Altri che ci stanno' : 'Anche questi ci stanno'} />}
 
         <section className="pd-sec">
-          <h2>Misure</h2>
-          <div className="pd-dims">
-            <div>
-              <span>Larghezza</span>
-              <b>{p.w != null ? `${fmtCm(p.w)} cm` : '—'}</b>
-            </div>
-            <div>
-              <span>Profondità</span>
-              <b>{p.d != null ? `${fmtCm(p.d)} cm` : '—'}</b>
-            </div>
-            <div>
-              <span>Altezza</span>
-              <b>{p.h != null ? `${fmtCm(p.h)} cm` : '—'}</b>
-            </div>
-            {p.openDepth ? (
-              <div>
-                <span>Da aperto</span>
-                <b>{fmtCm(p.openDepth)} cm</b>
-              </div>
-            ) : null}
-          </div>
+          <h2>Le misure</h2>
           <ul className="pd-facts">
             {area != null && <li>Occupa {area.toFixed(2).replace('.', ',')} m² di pavimento.</li>}
             <li>
@@ -223,7 +202,7 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
           {p.note && <p className="note">{p.note}</p>}
         </section>
         <p className="disclosure">
-          {isAffiliate(p) ? 'Link di affiliazione: se acquisti riceviamo una commissione, senza costi per te. ' : ''}Prezzo e disponibilità possono cambiare: fa fede il sito del negozio.
+          {isAffiliate(p) ? 'Link di affiliazione: se acquisti riceviamo una commissione, senza costi per te. ' : ''}Prezzo e disponibilità possono cambiare: fa fede il sito del negozio. Il modello 3D è nostro: rappresenta misure e colore del prodotto, non la sua forma esatta.
         </p>
       </div>
       <footer className="pd-foot">
@@ -237,6 +216,62 @@ export default function ProductDetail({ product: p, itemId, actions, onClose }: 
         </a>
       </footer>
     </div>
+  );
+}
+
+/**
+ * Carosello orizzontale dei prodotti che ci stanno al posto del mobile: tutti quelli compatibili e con riserva,
+ * dal più simile. Ognuno con la foto (o quella del nostro modello 3D, fatta quando entra nello schermo).
+ */
+function SimilarRail({ itemId, current, title }: { itemId: string; current: string; title: string }) {
+  const project = useStore((s) => s.project);
+  const list = useMemo(() => similarFor(itemId, Infinity, [current]), [itemId, current, project]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ref = useRef<HTMLDivElement>(null);
+  if (!list.length) return null;
+  const go = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
+  const open = (q: Product) =>
+    openProduct(q.id, itemId, [
+      {
+        id: 'match',
+        label: 'Abbina questo',
+        primary: true,
+        run: () => {
+          matchProduct(itemId, q);
+          closeProduct();
+        },
+      },
+    ]);
+  return (
+    <section className="pd-rail-sec" data-testid="pd-similar">
+      <div className="pd-rail-head">
+        <h2>{title}</h2>
+        <span className="pd-rail-n">{list.length}</span>
+        <span className="pd-rail-nav">
+          <button onClick={() => go(-1)} aria-label="Precedenti">
+            ‹
+          </button>
+          <button onClick={() => go(1)} aria-label="Successivi">
+            ›
+          </button>
+        </span>
+      </div>
+      <div className="pd-rail" ref={ref} role="list">
+        {list.map(({ p: q, fit: f, diff }) => (
+          <button key={q.id} className="pd-rc" role="listitem" onClick={() => open(q)} data-testid="pd-similar-item">
+            <span className="pd-rc-img">
+              <ProductShot product={q} />
+              <span className={`pill ${f.status}`}>{FIT[f.status]}</span>
+            </span>
+            <span className="pd-rc-b">
+              <small className="pd-rc-shop">{q.retailer}</small>
+              <b className="pd-rc-t">{q.title}</b>
+              <small className="pd-rc-d">{diff}</small>
+              <b className="pd-rc-p">{q.price != null ? eur(q.price) : 'Prezzo sul sito'}</b>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -269,7 +304,7 @@ function Media({ product: p }: { product: Product }) {
         </div>
       ) : (
         <p className="pd-nophoto" data-testid="pd-nophoto">
-          Le foto di {p.retailer} non sono ancora nel nostro catalogo: guardale sul sito del negozio prima di comprare.
+          Le foto di {p.retailer} non sono ancora qui: guardale sul sito prima di comprare.
         </p>
       )}
     </>

@@ -309,11 +309,15 @@ const check = (name, ok, detail = '') => {
     const afterP = await proj();
     const after = afterP.items.find((i) => i.id === before.id);
     check('Telefono: mobile abbinato con solo «Info»; dalla scheda si abbina un prodotto simile al suo posto', ring.info === 1 && ring.match === 0 && ring.repl === 0 && nSim > 0 && after && after.productId !== before.productId && after.chosen && afterP.items.length === 3, `${JSON.stringify(ring)}, ${nSim} simili`);
-    // spunta verde: chiude la selezione, l'anello sparisce
-    const doneBg = await m.locator('[data-testid=m-done]').evaluate((e) => getComputedStyle(e).backgroundColor).catch(() => '');
-    await m.click('[data-testid=m-done]');
+    // niente spunta verde: muovere la vista chiude l'anello
+    const noDone = (await m.locator('[data-testid=m-done]').count()) === 0;
+    const rb = await m.locator('polygon[data-k=room]').first().boundingBox();
+    await m.mouse.move(rb.x + 14, rb.y + rb.height - 14);
+    await m.mouse.down();
+    await m.mouse.move(rb.x + 60, rb.y + rb.height - 40, { steps: 6 });
+    await m.mouse.up();
     await m.waitForTimeout(300);
-    check('Telefono: la spunta verde «Fatto» chiude la selezione', ((c) => c && c[1] > c[0] + 60 && c[1] > c[2] + 30)(doneBg.match(/\d+/g)?.map(Number)) && !(await m.locator('[data-testid=m-ring]').count()), doneBg);
+    check('Telefono: senza spunta verde, spostando la vista l’anello si chiude', noDone && !(await m.locator('[data-testid=m-ring]').count()));
     // stanza: pavimento e pittura dall'anello di azioni
     await m.locator('polygon[data-k=room]').first().click({ position: { x: 12, y: 12 } });
     await m.waitForSelector('[data-testid=m-floor]', { timeout: 3000 }).catch(() => null);
