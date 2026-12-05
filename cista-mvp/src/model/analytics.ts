@@ -17,6 +17,7 @@ export type EventName =
   | 'render_created'
   | 'item_replaced'
   | 'list_status' | 'list_shared' | 'plan_recognized'
+  | 'list_section_added' | 'list_extra_added'
   | 'level_added';
 
 export type Event = { name: EventName; at: string; props?: Record<string, string | number | boolean | null> };

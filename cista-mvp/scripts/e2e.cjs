@@ -444,6 +444,31 @@ const check = (name, ok, detail = '') => {
     const left = await n.locator('[data-testid=list-budget-left]').innerText();
     check('Lista: budget e prezzo scritto a mano → quanto resta', Math.abs(euros(left) - (left0 - 500)) < 1, `${left} (prima ${left0})`);
     check('Lista: il mobile con prezzo scritto a mano è tra quelli da comprare', (await n.locator('[data-testid=list-row-own]').count()) === 1);
+    // sezioni libere: oggetti che non stanno nella casa (bicchieri, piatti…)
+    const left1 = euros(await n.locator('[data-testid=list-budget-left]').innerText());
+    await n.click('[data-testid=list-section-new]');
+    await n.fill('[data-testid=list-section-name]', 'Cucina e tavola');
+    await n.click('[data-testid=list-section-create]');
+    const xAdd = n.locator('[data-testid=list-x-add]');
+    await xAdd.fill('Calici da vino');
+    await xAdd.press('Enter');
+    await xAdd.fill('Piatti piani');
+    await xAdd.press('Enter');
+    const calici = n.locator('[data-testid=list-extra]').filter({ hasText: 'Calici' });
+    await calici.locator('[data-testid=list-x-edit]').click();
+    await calici.locator('[data-testid=list-x-qty]').fill('6');
+    await calici.locator('[data-testid=list-x-qty]').press('Enter');
+    await calici.locator('[data-testid=list-x-price]').fill('5');
+    await calici.locator('[data-testid=list-x-price]').press('Enter');
+    await calici.locator('[data-testid=list-x-shop]').fill('Mercato');
+    await calici.locator('[data-testid=list-x-shop]').press('Enter');
+    const piatti = n.locator('[data-testid=list-extra]').filter({ hasText: 'Piatti' });
+    await piatti.locator('[data-testid=list-x-status]').click();
+    await piatti.locator('[data-testid=list-x-buy-have]').click();
+    await n.waitForTimeout(200);
+    const left2 = euros(await n.locator('[data-testid=list-budget-left]').innerText());
+    const icons = await n.locator('[data-testid=list-extra] .l-pic').evaluateAll((e) => e.map((x) => x.dataset.icon).join(','));
+    check('Lista: sezione libera con oggetti fuori dalla casa, icona dal nome e prezzo nel totale', icons === 'wine,plate' && Math.abs(left1 - 30 - left2) < 1 && (await n.locator('[data-testid=list-row-extra]').count()) === 1, `${icons} · ${left1} → ${left2}`);
     await n.evaluate(() => {
       delete Navigator.prototype.share;
       window.__copied = '';
@@ -456,7 +481,7 @@ const check = (name, ok, detail = '') => {
     v.on('pageerror', (e) => errors.push(e.message));
     await v.goto(shared);
     await v.waitForSelector('[data-testid=list-shared]');
-    check('Lista condivisa: si apre in sola lettura con budget e note', /aspetto i saldi/.test(await v.locator('body').innerText()) && (await v.locator('[data-testid=list-buy-bought]').count()) === 0);
+    check('Lista condivisa: si apre in sola lettura con budget e note', /aspetto i saldi/.test(await v.locator('body').innerText()) && /Calici da vino/.test(await v.locator('[data-testid=list-extras]').innerText()) && (await v.locator('[data-testid=list-x-add]').count()) === 0 && (await v.locator('[data-testid=list-buy-bought]').count()) === 0);
     check('Lista condivisa: non finisce tra i progetti di chi la apre', (await v.evaluate(() => localStorage.getItem('cista:project'))) === null);
     await v.close();
     // porta: si tocca nella pianta, si cambia tipo, finitura e verso

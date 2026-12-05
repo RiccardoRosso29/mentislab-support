@@ -12,9 +12,13 @@ import type { Item, Product } from '../model/types';
 import { encodeProject } from '../model/share';
 import { openProduct } from '../product/detail';
 import { ProductShot } from '../brand/ProductShot';
+import { ListExtras } from './ListExtras';
+import { extrasOf, extrasTotals, qtyOf } from '../model/extras';
+import { ExtraIcon } from '../brand/ExtraIcons';
+import { iconOf } from '../model/extras';
 
-type Buy = 'todo' | 'bought' | 'have';
-const BUY: [Buy, string][] = [
+export type Buy = 'todo' | 'bought' | 'have';
+export const BUY: [Buy, string][] = [
   ['todo', 'Da comprare'],
   ['bought', 'Acquistato'],
   ['have', 'Già in casa'],
@@ -96,6 +100,13 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
     for (const g of [...byRoom.values(), none]) if (g.n) groups.push(g);
   }
   const nItems = groups.reduce((a, g) => a + g.n, 0);
+  // le sezioni libere della Lista (bicchieri, piatti…): contano nel totale e nei filtri
+  const extras = extrasOf(project);
+  const ex = extrasTotals(extras);
+  count.todo += ex.toBuy;
+  count.bought += ex.bought;
+  count.have += ex.have;
+  const hasAny = nItems + ex.n > 0;
   const shown = groups
     .map((g) => ({ ...g, view: [...g.lines.values()].filter((l) => filter === 'all' || buyOf(l.it) === filter) }))
     .filter((g) => g.view.length);
@@ -142,7 +153,13 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
   const list = [...rows.values()];
   const units = (r: (typeof list)[number]) => (r.p.pack ? Math.ceil(r.qty / r.p.pack) : r.qty);
   const ownList = [...own.values()];
-  const total = list.reduce((a, r) => a + (r.p.price ?? 0) * units(r), 0) + ownList.reduce((a, r) => a + (r.it.price ?? 0) * r.qty, 0);
+  spent += ex.spent;
+  nBought += ex.bought;
+  const total = list.reduce((a, r) => a + (r.p.price ?? 0) * units(r), 0) + ownList.reduce((a, r) => a + (r.it.price ?? 0) * r.qty, 0) + ex.todo;
+  // altri acquisti ancora da fare, per negozio
+  const exTodo = extras.flatMap((sec) => sec.items.filter((x) => !x.buy).map((x) => ({ x, sec })));
+  const exShops = [...new Set(exTodo.map(({ x }) => x.shop?.trim() || (x.url ? hostOf(x.url) : '') || 'Negozio da scegliere'))];
+  const exShopOf = (x: (typeof exTodo)[number]['x']) => x.shop?.trim() || (x.url ? hostOf(x.url) : '') || 'Negozio da scegliere';
   const budget = project.budget?.total;
   const [link, setLink] = useState('');
   const share = async () => {
@@ -164,7 +181,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
       setLink(url);
     }
   };
-  const missing = list.filter((r) => r.p.price == null).length + ownList.filter((r) => r.it.price == null).length;
+  const missing = list.filter((r) => r.p.price == null).length + ownList.filter((r) => r.it.price == null).length + ex.missing;
   const stores = [...new Set(list.map((r) => r.p.retailer))].map((st) => ({
     st,
     n: list.filter((r) => r.p.retailer === st).length,
@@ -180,6 +197,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
       'Da comprare:',
       ...list.map((r) => `- ${r.label} (${[...r.rooms].join(', ')}): ${r.p.retailer} ${r.p.title}, ${dimsText(r.p)}, ${r.qty > 1 ? `${r.qty} pz, ` : ''}${eur(r.p.price != null ? r.p.price * units(r) : null)} — ${r.p.url}`),
       ...ownList.map((r) => `- ${r.label} (${[...r.rooms].join(', ')}): ${r.it.note ? `${r.it.note}, ` : ''}${r.qty > 1 ? `${r.qty} pz, ` : ''}${eur(r.it.price != null ? r.it.price * r.qty : null)}${r.it.url ? ` — ${r.it.url}` : ''}`),
+      ...extras.flatMap((sec) => (sec.items.length ? [``, `${sec.name}:`, ...sec.items.map((x) => `  - ${qtyOf(x) > 1 ? `${qtyOf(x)} × ` : ''}${x.name}${x.shop ? `, ${x.shop}` : ''}${x.price != null ? `, ${eur(x.price * qtyOf(x))}` : ''} [${BUY.find(([b]) => b === (x.buy ?? 'todo'))![1]}]${x.url ? ` — ${x.url}` : ''}`)] : [])),
       `Ancora da spendere: ${total > 0 ? eur(total) : 'da verificare'}${missing ? ` (${missing} senza prezzo)` : ''}`,
       'Fatta con CiSta!: mobili che ci stanno, al centimetro.',
     ].join('\n');
@@ -200,7 +218,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
           <h1>Lista</h1>
           <p className="lead">{shared ? 'Lista condivisa: i mobili della casa e quello che resta da comprare.' : 'I mobili della casa stanza per stanza, e quello che resta da comprare.'}</p>
         </div>
-        {nItems > 0 && (
+        {hasAny && (
           <div className="l-top-actions">
             {!shared && (
               <button className="btn primary small" onClick={share} data-testid="list-share">
@@ -233,10 +251,13 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
           )}
         </div>
       )}
-      {nItems === 0 ? (
+      {!hasAny ? (
+        <>
         <EmptyState scene="list" title="Non ci sono ancora mobili">
           {embedded ? 'Tocca «Interni» o «Esterni» e metti i mobili nella casa: qui trovi il riepilogo di tutto quello che c’è nel modello.' : <>Apri la <a href="#demo">demo</a> o <a href="#editor">la tua casa</a> e aggiungi i mobili: qui trovi il riepilogo di tutto quello che c’è nel modello.</>}
         </EmptyState>
+        {!shared && <ListExtras project={project} apply={apply} shared={shared} filter="all" />}
+        </>
       ) : (
         <>
           {match.all > 0 && (
@@ -262,7 +283,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
               <div className="l-sum-main">
                 <span className="l-sum-k">Totale della casa</span>
                 <b className="l-sum-v" data-testid="list-total">
-                  {spent + total > 0 ? eur(Math.round(spent + total)) : list.length + ownList.length ? 'da verificare' : eur(0)}
+                  {spent + total > 0 ? eur(Math.round(spent + total)) : list.length + ownList.length + exTodo.length ? 'da verificare' : eur(0)}
                 </b>
               </div>
               <div className="l-sum-budget">
@@ -296,7 +317,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
           <div className="l-head">
             <h2 className="l-h">Mobili</h2>
             <div className="m-chips l-filter" role="group" aria-label="Mostra">
-              {([['all', 'Tutti', nItems], ...BUY.map(([b, t]) => [b, t, count[b]])] as [Buy | 'all', string, number][]).map(([b, t, n]) => (
+              {([['all', 'Tutti', nItems + ex.n], ...BUY.map(([b, t]) => [b, t, count[b]])] as [Buy | 'all', string, number][]).map(([b, t, n]) => (
                 <button key={b} className="chip" aria-pressed={filter === b} onClick={() => setFilter(b)} data-testid={`list-filter-${b}`}>
                   {b !== 'all' && <BuyIcon b={b} />}
                   {t} <span data-testid={b === 'all' ? 'list-count' : `list-n-${b}`}>{n}</span>
@@ -305,7 +326,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
             </div>
           </div>
           <div className="l-rooms">
-            {shown.length === 0 && <p className="note">Nessun mobile in questo gruppo.</p>}
+            {shown.length === 0 && <p className="note">{nItems === 0 ? 'Nessun mobile nella casa: aggiungili da «Interni» o «Esterni».' : 'Nessun mobile in questo gruppo.'}</p>}
             {shown.map((g) => (
               <section key={g.key} className="l-room" data-testid="list-room">
                 <header>
@@ -474,8 +495,10 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
             ))}
           </div>
 
+          <ListExtras project={project} apply={apply} shared={shared} filter={filter} />
+
           <h2 className="l-h">Da comprare</h2>
-          {list.length + ownList.length === 0 ? (
+          {list.length + ownList.length + exTodo.length === 0 ? (
             <p className="note">
               {nBought > 0
                 ? 'Hai già preso tutto quello che avevi scelto.'
@@ -561,6 +584,49 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                   </ul>
                 </section>
               )}
+              {exShops.map((shop) => {
+                const rows = exTodo.filter(({ x }) => exShopOf(x) === shop);
+                const sum = rows.reduce((a, { x }) => a + (x.price ?? 0) * qtyOf(x), 0);
+                return (
+                  <section key={`x-${shop}`} className="l-store">
+                    <header>
+                      <b>{shop}</b>
+                      <span className="note">
+                        {rows.length} {rows.length > 1 ? 'oggetti' : 'oggetto'} · <b>{sum > 0 ? eur(Math.round(sum)) : 'da verificare'}</b>
+                      </span>
+                    </header>
+                    <ul>
+                      {rows.map(({ x, sec }) => (
+                        <li key={x.id} className="l-line l-xline" data-testid="list-row-extra">
+                          <div className="l-line-what">
+                            <b>
+                              <span className="l-xline-ic" aria-hidden="true">
+                                <ExtraIcon id={iconOf(x)} size={16} />
+                              </span>
+                              {qtyOf(x) > 1 && <span className="l-qty">{qtyOf(x)} ×</span>}
+                              {x.name}
+                            </b>
+                            <span className="note">
+                              {sec.name}
+                              {x.note ? ` · ${x.note}` : ''}
+                            </span>
+                          </div>
+                          <div className="l-line-end">
+                            <b>{eur(x.price != null ? x.price * qtyOf(x) : null)}</b>
+                          </div>
+                          {x.url ? (
+                            <a className="l-go" href={safeUrl(x.url)} target="_blank" rel="noopener noreferrer" aria-label={`Apri il link di ${x.name}`}>
+                              ↗
+                            </a>
+                          ) : (
+                            <span />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
             </div>
           )}
           {nBought > 0 && (
@@ -584,7 +650,7 @@ function cm(it: Item) {
 }
 
 /** icone dello stato: carrello (da comprare), spunta (acquistato), casetta (già in casa) */
-function BuyIcon({ b }: { b: Buy }) {
+export function BuyIcon({ b }: { b: Buy }) {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {b === 'todo' && (
@@ -632,7 +698,7 @@ export function safeUrl(u: string) {
     return '#';
   }
 }
-const hostOf = (u: string) => {
+export const hostOf = (u: string) => {
   try {
     return new URL(safeUrl(u)).hostname.replace(/^www\./, '') || 'link';
   } catch {
@@ -654,7 +720,7 @@ function BudgetBar({ spent, todo, budget }: { spent: number; todo: number; budge
 }
 
 /** campo in euro: si salva quando lo lasci (o con Invio) */
-function MoneyInput({ value, onCommit, label, testId, placeholder, small, bare }: { value?: number; onCommit: (n: number | undefined) => void; label: string; testId?: string; placeholder?: string; small?: boolean; bare?: boolean }) {
+export function MoneyInput({ value, onCommit, label, testId, placeholder, small, bare }: { value?: number; onCommit: (n: number | undefined) => void; label: string; testId?: string; placeholder?: string; small?: boolean; bare?: boolean }) {
   const [t, setT] = useState(value != null ? String(value) : '');
   useEffect(() => setT(value != null ? String(value) : ''), [value]);
   const commit = () => {
@@ -670,7 +736,7 @@ function MoneyInput({ value, onCommit, label, testId, placeholder, small, bare }
   );
 }
 
-function TextInput({ value, onCommit, testId, placeholder, type = 'text' }: { value?: string; onCommit: (t: string) => void; testId?: string; placeholder?: string; type?: string }) {
+export function TextInput({ value, onCommit, testId, placeholder, type = 'text' }: { value?: string; onCommit: (t: string) => void; testId?: string; placeholder?: string; type?: string }) {
   const [t, setT] = useState(value ?? '');
   useEffect(() => setT(value ?? ''), [value]);
   return (

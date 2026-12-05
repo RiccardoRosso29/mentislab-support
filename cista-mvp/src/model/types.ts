@@ -245,6 +245,8 @@ export type Project = {
   /** tetti della casa (uno o più: corpo principale, garage, portico…) */
   roofs?: Roof[];
   background?: Background;
+  /** sezioni libere della Lista (es. «Cucina e tavola»): oggetti da comprare che non stanno nella pianta né nel 3D */
+  extras?: ListSection[];
   /** budget della casa e delle singole stanze (id della stanza → euro) */
   budget?: { total?: number; rooms?: Record<string, number> };
   /**
@@ -309,3 +311,21 @@ export type Product = {
 };
 
 export type FitStatus = 'ok' | 'warn' | 'no';
+
+/** un oggetto della Lista che non è un mobile: bicchieri, piatti, lenzuola… */
+export type ListExtra = {
+  id: string;
+  name: string;
+  /** icona scelta a mano; senza, si deduce dal nome */
+  icon?: string;
+  qty?: number;
+  /** prezzo a pezzo in euro */
+  price?: number;
+  shop?: string;
+  url?: string;
+  note?: string;
+  buy?: 'bought' | 'have';
+};
+
+/** una sezione libera della Lista, come una stanza in più che non è nella casa */
+export type ListSection = { id: string; name: string; icon?: string; items: ListExtra[] };

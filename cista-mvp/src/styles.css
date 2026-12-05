@@ -1168,3 +1168,40 @@ button.l-line-what { padding: 0; border: 0; background: none; color: inherit; fo
 .l-state-menu .l-buy-bought svg { color: var(--ok); }
 .l-tomatch { gap: 6px; border-style: solid; border-color: var(--ink); background: var(--brand); }
 .l-sum-v { letter-spacing: -.02em; }
+
+/* Lista: sezioni libere (altri acquisti) */
+.l-extras { margin-top: 26px; }
+.l-xhead p { margin: 2px 0 12px; max-width: 60ch; }
+.l-xsec header { align-items: center; }
+.l-xsec header .note { margin-left: auto; }
+.l-xsec-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--brand-soft); color: var(--ink); flex: none; }
+.l-xsec-edit { margin: -4px -6px -4px 0; }
+.l-pic.is-icon { cursor: default; background: var(--sheet); border-color: transparent; color: var(--ink); }
+.l-pic.is-icon > svg { position: static; width: 24px; height: 24px; }
+.l-x .l-xname { display: block; font-weight: 600; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.l-x.is-bought .l-xname { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ok) 70%, transparent); text-decoration-thickness: 2px; }
+.l-x.is-bought .l-pic.is-icon { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.l-x .l-own { margin-top: 2px; color: var(--muted); }
+.l-xnote { display: block; margin-top: 2px; font-size: 13px; }
+.l-form-end { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; }
+.l-form-end .btn { justify-self: auto; }
+.btn.danger { background: var(--no); border-color: var(--no); color: #fff; }
+.l-xicons > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.l-xicon { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.l-xicon.auto { width: auto; grid-auto-flow: column; gap: 4px; padding: 0 10px; }
+.l-xicon.auto small { font: 600 12px var(--f-body); }
+.l-xicon[aria-checked='true'] { border-color: var(--ink); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--ink); }
+.l-xadd { display: flex; align-items: center; gap: 10px; padding: 6px 8px 8px 12px; border-top: 1px dashed var(--line); }
+.l-xadd-ic { display: grid; place-items: center; width: 48px; height: 36px; flex: none; color: var(--muted); font: 500 22px var(--f-body); }
+.l-xadd input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: 500 15px var(--f-body); color: var(--ink); outline: none; }
+.l-xadd input::placeholder { color: var(--faint); }
+.l-xadd-sec { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; margin-bottom: 12px; border: 1.5px dashed var(--line-strong, var(--line)); border-radius: 16px; background: none; color: var(--ink); font: 700 15px var(--f-body); cursor: pointer; break-inside: avoid; }
+.l-xadd-sec span { font-size: 20px; line-height: 1; }
+.l-xadd-sec:hover { background: var(--panel); }
+.l-xnew { padding: 12px; }
+.l-xnew-f { display: flex; align-items: center; gap: 10px; }
+.l-xnew-f input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); font: 500 15px var(--f-body); color: var(--ink); }
+.l-xideas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.l-xideas .chip { display: inline-flex; align-items: center; gap: 6px; }
+.l-xcancel { margin-top: 8px; border: 0; background: none; color: var(--muted); font: 600 13px var(--f-body); cursor: pointer; padding: 4px 0; }
+.l-xline-ic { display: inline-grid; vertical-align: -3px; margin-right: 6px; color: var(--muted); }
