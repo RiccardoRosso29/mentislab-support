@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { texturesSettled } from './texlib';
@@ -10,6 +10,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildObject, disposeObject } from './three';
 import type { ModelSpec } from './spec';
 import type { Dims } from './build';
+import { buildMeshObject, meshModelNow, meshRuleFor, onMeshModelReady } from './meshModels';
+import type { Item } from '../model/types';
 
 /** luce ambiente da «stanza bianca»: riflessi e ombre morbide credibili senza file HDR da scaricare */
 export function StudioEnvironment({ intensity = 0.55 }: { intensity?: number }) {
@@ -27,6 +29,25 @@ export function StudioEnvironment({ intensity = 0.55 }: { intensity?: number }) 
     };
   }, [gl, scene, intensity, invalidate]);
   return null;
+}
+
+/**
+ * Mobile con un modello realistico scaricato (vedi meshModels): adattato alle misure, con i materiali del mobile.
+ * Finché il modello non è caricato si vede quello parametrico.
+ */
+export function FurnitureObject({ type, spec, dims, tint }: { type: Item['type']; spec: ModelSpec; dims: Dims; tint?: string }) {
+  const rule = meshRuleFor(type);
+  const [, bump] = useState(0);
+  const { invalidate } = useThree();
+  useEffect(() => (rule ? onMeshModelReady(() => (bump((n) => n + 1), invalidate())) : undefined), [rule, invalidate]);
+  const base = rule ? meshModelNow(rule.id) : null;
+  const obj = useMemo(
+    () => (rule && base ? buildMeshObject(base, rule, dims, spec.mats, tint) : null),
+    [rule, base, dims.w, dims.d, dims.h, spec.mats.body, spec.mats.front, spec.mats.detail, tint], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(() => () => obj?.traverse((c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry.dispose()), [obj]);
+  if (!obj) return <ProductObject spec={spec} dims={dims} tint={tint} />;
+  return <primitive object={obj} />;
 }
 
 /** modello 3D di un prodotto reale, alle misure date */

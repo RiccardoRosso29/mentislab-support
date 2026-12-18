@@ -16,7 +16,7 @@ import { collisions, dragTo } from '../model/edit';
 import { modelFor } from '../data/productModels';
 import { productById } from '../model/catalog';
 import { productModel } from '../model3d/productLook';
-import { ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
+import { FurnitureObject, ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
 import { onTexLoad } from '../model3d/texlib';
 import { renderInsets } from '../model3d/build';
@@ -404,7 +404,12 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
       {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
       {generic && (
         <group position={[0, 0, generic.dy * M]}>
-          <ProductObject spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : it.color} />
+          {/* modello realistico scaricato solo per i mobili generici: un prodotto abbinato tiene la forma della sua linea */}
+          {it.productId ? (
+            <ProductObject spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : it.color} />
+          ) : (
+            <FurnitureObject type={it.type} spec={generic.spec} dims={generic.dims} tint={it.color} />
+          )}
         </group>
       )}
       {parts.map((p, i) => (

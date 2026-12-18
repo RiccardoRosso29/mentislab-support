@@ -1,0 +1,20 @@
+{
+ "table": {
+  "asset": "wooden_table_02",
+  "url": "https://polyhaven.com/a/wooden_table_02",
+  "author": "Serhii Khromov",
+  "license": "CC0"
+ },
+ "chair": {
+  "asset": "dining_chair_02",
+  "url": "https://polyhaven.com/a/dining_chair_02",
+  "author": "James Ray Cock",
+  "license": "CC0"
+ },
+ "cabinet": {
+  "asset": "modern_wooden_cabinet",
+  "url": "https://polyhaven.com/a/modern_wooden_cabinet",
+  "author": "Patrik Pangerl",
+  "license": "CC0"
+ }
+}

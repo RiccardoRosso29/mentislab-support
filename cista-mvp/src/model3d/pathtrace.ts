@@ -54,6 +54,21 @@ export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera, opts: { 
     }
   });
   remove.forEach((ob) => ob.removeFromParent());
+  // modelli scaricati (meshModels): rilievo e ombre di contatto stanno sul secondo set di coordinate, che il path tracer
+  // non legge (li applicherebbe con le coordinate sbagliate). Nel render restano forma e materiale, le ombre le calcola lui.
+  const ptMats = new Map<THREE.Material, THREE.Material>();
+  snap.traverse((ob) => {
+    const mesh = ob as THREE.Mesh;
+    if (!mesh.isMesh || !ob.userData.meshModel || Array.isArray(mesh.material)) return;
+    let m = ptMats.get(mesh.material);
+    if (!m) {
+      const c = (mesh.material as THREE.MeshStandardMaterial).clone();
+      c.normalMap = null;
+      c.aoMap = null;
+      ptMats.set(mesh.material, (m = c));
+    }
+    mesh.material = m;
+  });
   // vetri: a schermo sono «trasparenti al 20%», nel path tracer diventano vetro vero (trasmissione),
   // così il sole entra dalle finestre e disegna le sue macchie di luce sul pavimento
   const glass = new Map<THREE.Material, THREE.Material>();
