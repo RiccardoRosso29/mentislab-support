@@ -96,6 +96,8 @@ export function addItem(p: Project, it: Item, reach = 30): Project {
   // lampadari e plafoniere: appesi al soffitto vero della casa
   if (defOf(it.type).ceiling && p.ceiling) it = { ...it, z: Math.max(150, p.ceiling - it.h) };
   if (FREESTANDING.has(it.type) && defOf(it.type).ceiling) return { ...p, items: [...p.items, it] };
+  // il tappeto si posa dove cade, senza girarsi verso un muro
+  if (it.type === 'rug') return { ...p, items: [...p.items, it] };
   const s = snapToWall(p, it, FREESTANDING.has(it.type) ? 30 : reach);
   return { ...p, items: [...p.items, s ?? it] };
 }
@@ -277,6 +279,10 @@ export function addItemFree(p: Project, it: Item, poly: Vec[]): Project {
 /** esito di un aggancio: il mobile spostato e a cosa si è agganciato (per evidenziarlo mentre lo trascini) */
 export type Snap = { item: Item; wall: boolean; to: string[] };
 
+/** quanto deve avvicinarsi un mobile (cm) per agganciarsi a un vicino o a un muro: poco, così si può posare libero */
+const SNAP_TOL = 10;
+const WALL_TOL = 14;
+
 const SNAP_KINDS = new Set(['item', 'fixture', 'pillar', 'radiator']);
 
 /** mobili senza un «davanti» da lasciare libero: ci si può accostare da ogni lato */
@@ -289,6 +295,8 @@ const NO_FRONT = new Set(['coffee-table', 'dining-table', 'stool', 'plant', 'flo
  */
 export function faceOpen(src: Item, part: number, dir: { x: number; y: number }): boolean {
   const rs = footprintOf(src);
+  // la chaise longue non fa da appoggio: ci si accosta solo al corpo del divano (schienale e fianchi)
+  if (src.type === 'sofa-chaise' && part > 0) return false;
   const r = rs[part] ?? rs[0];
   const th = (src.rot * Math.PI) / 180;
   const lx = dir.x * Math.cos(th) + dir.y * Math.sin(th);
@@ -313,7 +321,7 @@ export function faceOpen(src: Item, part: number, dir: { x: number; y: number })
  * Funziona con qualsiasi rotazione, purché i due mobili siano paralleli o a 90°.
  */
 export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onWall?: boolean } = {}): Snap {
-  const tol = opts.tol ?? 15;
+  const tol = opts.tol ?? SNAP_TOL;
   const th = (it.rot * Math.PI) / 180;
   const u = { x: Math.cos(th), y: Math.sin(th) };
   const vv = { x: -Math.sin(th), y: Math.cos(th) };
@@ -321,7 +329,8 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
   const hd = it.d / 2;
   const z0 = it.z ?? 0;
   // open(dir): si può accostare al lato del vicino che guarda in quella direzione (vedi faceOpen)
-  type N = { id: string; cu: number; cv: number; ow: number; od: number; open: (dir: { x: number; y: number }) => boolean };
+  // fixed: armadi a muro, cucina, pilastri (non si possono attraversare: chi ci entra un po' viene spinto fuori)
+  type N = { id: string; cu: number; cv: number; ow: number; od: number; fixed: boolean; open: (dir: { x: number; y: number }) => boolean };
   const meFront = !NO_FRONT.has(it.type);
   const ns: N[] = [];
   if (it.type !== 'rug') {
@@ -342,6 +351,7 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
         cv: dx * vv.x + dy * vv.y,
         ow: (par ? o.obb.w : o.obb.d) / 2,
         od: (par ? o.obb.d : o.obb.w) / 2,
+        fixed: !src,
         open: (dir) => {
           if (src) return faceOpen(src, Number(o.id.split(':').pop()) || 0, dir);
           if (o.kind === 'pillar') return true;
@@ -361,9 +371,10 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
       // il lato del vicino toccato guarda verso il mobile (side lungo u); i fianchi del mobile sono sempre accostabili
       if (!n.open({ x: u.x * side, y: u.y * side })) continue;
       const d = n.cu + side * (n.ow + hw);
-      // vale se è vicino, o se il mobile è entrato nel vicino meno di metà della sua larghezza
-      const inside = overlap(-hw, hw, n.cu - n.ow, n.cu + n.ow) > 0;
-      const lim = inside ? Math.max(tol, Math.min(hw, n.ow)) : tol;
+      // solo se il fianco arriva a pochi cm da quello del vicino (fuori o appena dentro): niente salti.
+      // Da un elemento fisso invece si viene spinti fuori anche se ci si entra di più (fino a un terzo).
+      const inside = n.fixed && overlap(-hw, hw, n.cu - n.ow, n.cu + n.ow) > 0;
+      const lim = inside ? Math.max(tol, Math.min(hw, n.ow) * 0.66) : tol;
       if (Math.abs(d) <= lim && (!su || Math.abs(d) < Math.abs(su.d))) su = { d, n };
     }
   }
@@ -379,8 +390,8 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
         if (side === -1 && meFront) continue;
         if (!n.open({ x: vv.x * side, y: vv.y * side })) continue;
         const d = n.cv + side * (n.od + hd);
-        const inside = overlap(-hd, hd, n.cv - n.od, n.cv + n.od) > 0;
-        const lim = inside ? Math.max(tol, Math.min(hd, n.od)) : tol;
+        const inside = n.fixed && overlap(-hd, hd, n.cv - n.od, n.cv + n.od) > 0;
+        const lim = inside ? Math.max(tol, Math.min(hd, n.od) * 0.66) : tol;
         if (Math.abs(d) <= lim && (!sv || Math.abs(d) < Math.abs(sv.d))) sv = { d, n };
       }
     }
@@ -407,15 +418,18 @@ export function snapToNeighbours(p: Project, it: Item, opts: { tol?: number; onW
 }
 
 /** compatibilità: solo il mobile agganciato */
-export function snapToItems(p: Project, it: Item, tol = 15): Item {
+export function snapToItems(p: Project, it: Item, tol = SNAP_TOL): Item {
   return snapToNeighbours(p, it, { tol }).item;
 }
 
-/** posizione durante il trascinamento: aggancio al muro (si gira verso la stanza), poi ai vicini */
+/**
+ * Posizione durante il trascinamento: aggancio al muro (si gira verso la stanza), poi ai vicini.
+ * Il tappeto non si aggancia a niente e non ruota: si posa dove lo lasci.
+ */
 export function snapDrag(p: Project, it: Item, x: number, y: number, free = false): Snap {
   const moved = { ...it, x, y };
-  if (free) return { item: moved, wall: false, to: [] };
-  const walled = snapToWall(p, moved, 18);
+  if (free || it.type === 'rug') return { item: moved, wall: false, to: [] };
+  const walled = snapToWall(p, moved, WALL_TOL);
   return snapToNeighbours(p, walled ?? moved, { onWall: !!walled });
 }
 

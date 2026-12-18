@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildFromRects } from '../src/data/templates';
-import { addItemFree, collisions, dragItemTo, snapDrag } from '../src/model/edit';
+import { addItem, addItemFree, collisions, dragItemTo, snapDrag } from '../src/model/edit';
 import type { Fixture, Item } from '../src/model/types';
 import { newItem } from '../src/model/furniture';
 import { roomPolygon } from '../src/model/project';
@@ -52,8 +52,8 @@ describe('posare e spostare i mobili', () => {
     p = { ...p, fixtures: [closet] };
     const desk = { ...newItem('desk', 0, 0), w: 120, d: 60, h: 73 };
     p = { ...p, items: [desk] };
-    // lasciata a 12 cm dal fianco destro dell'armadio (180), contro il muro in alto
-    const s = snapDrag(p, desk, 180 + 60 + 12, 45);
+    // lasciata a 8 cm dal fianco destro dell'armadio (180), contro il muro in alto
+    const s = snapDrag(p, desk, 180 + 60 + 8, 45);
     expect(s.wall).toBe(true);
     expect(s.to).toContain('arm');
     expect(s.item.x - 60).toBeCloseTo(180, 0);
@@ -135,5 +135,50 @@ describe('aggancio: il fronte dei mobili resta libero', () => {
     const yIn = 100 + 45 + 40; // davanti al divano, accanto alla chaise
     const x = inner - 20 - 6;
     expect(snapDrag(p, box(), x, yIn).item.x).toBeCloseTo(x, 0);
+  });
+});
+
+describe('aggancio leggero', () => {
+  it('il tappeto si posa dove lo lascio: niente muri, niente vicini, niente rotazione', () => {
+    const sofa: Item = { ...newItem('sofa', 250, 140), w: 140, d: 90, h: 85, rot: 0 };
+    const p = { ...room(), items: [sofa] };
+    const rug: Item = { ...newItem('rug', 0, 0), w: 160, d: 230, h: 1, rot: 0 };
+    // vicino al muro in alto (y = 0) e vicino al divano
+    for (const [x, y] of [[200, 118], [100, 120], [250, 300]]) {
+      const s = snapDrag(p, rug, x, y);
+      expect(s.item.x).toBe(x);
+      expect(s.item.y).toBe(y);
+      expect(s.item.rot).toBe(0);
+      expect(s.to).toEqual([]);
+      expect(s.wall).toBe(false);
+    }
+  });
+
+  it('il tappeto aggiunto vicino al muro non si gira', () => {
+    const rug: Item = { ...newItem('rug', 30, 120), w: 160, d: 230, h: 1, rot: 0 };
+    const p = addItem(room(), rug);
+    expect(p.items.at(-1)!.rot).toBe(0);
+  });
+
+  it('a più di 10 cm dal vicino non si aggancia', () => {
+    const a: Item = { ...newItem('sideboard', 200, 200), w: 100, d: 45, h: 80, rot: 0 };
+    const b: Item = { ...newItem('sideboard', 0, 0), w: 60, d: 30, h: 80, rot: 0 };
+    const p = { ...room(), items: [a] };
+    const s = snapDrag(p, b, 250 + 30 + 13, 200);
+    expect(s.item.x).toBe(250 + 30 + 13);
+    expect(s.to).toEqual([]);
+  });
+
+  it('chaise longue: un mobile posato sopra o accanto alla chaise non salta al suo fianco', () => {
+    const sofa: Item = { ...newItem('sofa-chaise', 220, 100), w: 228, d: 90, h: 85, rot: 0, params: { chaiseDepth: 160, chaiseWidth: 90, chaiseSide: 1 } };
+    const p = { ...room(), items: [sofa] };
+    const outer = 220 + 114; // fianco esterno di divano e chaise
+    const plant: Item = { ...newItem('plant', 0, 0), w: 40, d: 40, h: 120, rot: 0 };
+    // accanto al fianco esterno della chaise, più avanti del corpo del divano
+    for (const [x, y] of [[outer + 25, 190], [outer - 10, 200], [outer - 30, 170]]) {
+      const s = snapDrag(p, plant, x, y);
+      expect(s.to).not.toContain(sofa.id);
+      expect(s.item.x).toBe(x);
+    }
   });
 });
