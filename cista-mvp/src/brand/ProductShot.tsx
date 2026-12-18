@@ -39,7 +39,7 @@ export function ProductShot({ product, className }: { product: Product; classNam
   useEffect(() => {
     if (!m || !seen) return;
     let alive = true;
-    productShot(`${product.id}:${m.tint ?? ''}`, m.spec, m.dims, { tint: m.tint })
+    productShot(`${product.id}:${m.tint ?? ''}`, m.spec, m.dims, { tint: m.tint, type: modelFor(product.id) ? undefined : product.category })
       .then((u) => alive && setSrc(u))
       .catch(() => undefined);
     return () => {

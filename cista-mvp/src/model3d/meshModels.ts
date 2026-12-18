@@ -22,24 +22,44 @@ import { LOOKS, materialFor } from './three';
  */
 
 type Zone = [number, number, 0 | 1];
-type Group = { node: 'body' | 'door'; part: 'body' | 'front' | 'detail'; v: number; i: number; big: boolean; q0: number[]; q1: number[]; pos: number; nor: number; uv: number; idx: number };
-type Meta = { src: string; size: [number, number, number]; zones: Zone[][]; groups: Group[]; doors?: { x0: number; x1: number; gap: number; dx0: number; dw: number } };
+type Group = { node: 'body' | 'door'; part: 'body' | 'front' | 'detail'; tex: number; v: number; i: number; big: boolean; q0: number[]; q1: number[]; pos: number; nor: number; uv: number; idx: number };
+type Meta = { src: string; tex: number; size: [number, number, number]; zones: Zone[][]; groups: Group[]; doors?: { x0: number; x1: number; gap: number; dx0: number; dw: number } };
 
 const METAS = import.meta.glob('../assets/models/*/meta.json', { eager: true, import: 'default' }) as Record<string, Meta>;
 const BINS = import.meta.glob('../assets/models/*/mesh.bin', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const JPGS = import.meta.glob('../assets/models/*/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const metaOf = (id: string) => METAS[`../assets/models/${id}/meta.json`];
 
-export type MeshModelId = 'table' | 'chair' | 'cabinet';
-type Rule = { id: MeshModelId; mode: 'zones' | 'proportional'; door?: number; roles: Record<Group['part'], 'body' | 'front' | 'detail'> };
+export type MeshModelId = 'table' | 'chair' | 'cabinet' | 'coffee' | 'armchair' | 'nightstand' | 'stool' | 'pendant';
+type Rule = {
+  id: MeshModelId;
+  mode: 'zones' | 'proportional';
+  door?: number;
+  roles: Record<Group['part'], 'body' | 'front' | 'detail'>;
+  /** parti imbottite: devono restare un tessuto o una pelle (un prodotto in legno non fa un cuscino di legno) */
+  soft?: Group['part'];
+  /** materiale fisso per una parte (il globo del lampadario è sempre vetro opalino) */
+  fixed?: Partial<Record<Group['part'], MaterialKey>>;
+};
 
-/** quali mobili usano un modello realistico (prova: tavolo, sedia, credenza / mobile TV / armadio) */
+const SOFT_KEYS = new Set<MaterialKey>(['cuoio', 'similpelle-bianca', 'pelle-cognac', 'pelle-marrone', 'velluto-blu', 'lana', 'spugna', 'materasso', 'biancheria']);
+const isSoft = (k: MaterialKey) => LOOKS[k].tex === 'fabric' || SOFT_KEYS.has(k) || !!MAT_TEX[k]?.bump;
+
+const SAME = { body: 'body', front: 'front', detail: 'detail' } as const;
+
+/** quali mobili usano un modello realistico (gli altri restano col modello costruito da noi) */
 const RULES: Partial<Record<Item['type'], Rule>> = {
   'dining-table': { id: 'table', mode: 'zones', roles: { body: 'body', front: 'body', detail: 'body' } },
-  chair: { id: 'chair', mode: 'proportional', roles: { body: 'body', front: 'front', detail: 'body' } },
-  sideboard: { id: 'cabinet', mode: 'zones', door: 80, roles: { body: 'body', front: 'front', detail: 'detail' } },
-  'tv-unit': { id: 'cabinet', mode: 'zones', door: 70, roles: { body: 'body', front: 'front', detail: 'detail' } },
-  wardrobe: { id: 'cabinet', mode: 'zones', door: 50, roles: { body: 'body', front: 'front', detail: 'detail' } },
+  desk: { id: 'table', mode: 'zones', roles: { body: 'body', front: 'body', detail: 'body' } },
+  'coffee-table': { id: 'coffee', mode: 'zones', roles: SAME },
+  armchair: { id: 'armchair', mode: 'proportional', roles: SAME, soft: 'front' },
+  nightstand: { id: 'nightstand', mode: 'zones', roles: SAME },
+  stool: { id: 'stool', mode: 'zones', roles: SAME },
+  pendant: { id: 'pendant', mode: 'zones', roles: SAME, fixed: { front: 'ceramica' } },
+  chair: { id: 'chair', mode: 'proportional', roles: { body: 'body', front: 'front', detail: 'body' }, soft: 'front' },
+  sideboard: { id: 'cabinet', mode: 'zones', door: 80, roles: SAME },
+  'tv-unit': { id: 'cabinet', mode: 'zones', door: 70, roles: SAME },
+  wardrobe: { id: 'cabinet', mode: 'zones', door: 50, roles: SAME },
 };
 
 export function meshRuleFor(type: Item['type']): Rule | null {
@@ -49,7 +69,7 @@ export function meshRuleFor(type: Item['type']): Rule | null {
 
 // ---------- geometria di base (caricata una volta per modello) ----------
 
-type Base = { meta: Meta; parts: { g: Group; pos: Float32Array; nor: Float32Array; uv1: Float32Array; idx: Uint16Array | Uint32Array }[]; nor: THREE.Texture; arm: THREE.Texture };
+type Base = { meta: Meta; parts: { g: Group; pos: Float32Array; nor: Float32Array; uv1: Float32Array; idx: Uint16Array | Uint32Array }[]; nor: THREE.Texture[]; arm: THREE.Texture[] };
 const bases = new Map<MeshModelId, Promise<Base>>();
 const ready = new Map<MeshModelId, Base>();
 
@@ -99,7 +119,8 @@ export function onMeshModelReady(f: () => void) {
 /** modello pronto dai byte di mesh.bin (usato anche dai test, che leggono il file dal disco) */
 export function baseFromBuffer(id: MeshModelId, buf: ArrayBuffer): Base {
   const meta = metaOf(id);
-  return { meta, parts: decode(meta, buf), nor: tex(JPGS[`../assets/models/${id}/nor.jpg`], false), arm: tex(JPGS[`../assets/models/${id}/arm.jpg`], false) };
+  const k = Array.from({ length: meta.tex ?? 1 }, (_, i) => i);
+  return { meta, parts: decode(meta, buf), nor: k.map((i) => tex(JPGS[`../assets/models/${id}/nor${i}.jpg`], false)), arm: k.map((i) => tex(JPGS[`../assets/models/${id}/arm${i}.jpg`], false)) };
 }
 
 /** byte del file: nell'anteprima a file unico è incorporato nella pagina (data:), e lì si decodifica senza rete */
@@ -195,17 +216,26 @@ export function fitMaps(meta: Meta, rule: Rule, dims: Dims): AxisMap[] {
   });
 }
 
+/** materiale di una parte del modello: quello del mobile per il suo ruolo, con le eccezioni della regola */
+export function partMaterial(rule: Rule, part: Group['part'], mats: ModelSpec['mats']): MaterialKey {
+  const role = rule.roles[part];
+  const key = (role === 'front' ? mats.front : role === 'detail' ? mats.detail : undefined) ?? mats.body;
+  if (rule.fixed?.[part]) return rule.fixed[part]!;
+  if (rule.soft === part && !isSoft(key)) return [mats.front, mats.body].find((k): k is MaterialKey => !!k && isSoft(k)) ?? 'tessuto-grigio-chiaro';
+  return key;
+}
+
 const M = 0.01;
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, id: MeshModelId) {
-  const ck = `${id}|${key}|${tint ?? ''}`;
+function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, id: MeshModelId, t: number) {
+  const ck = `${id}|${t}|${key}|${tint ?? ''}`;
   let m = matCache.get(ck);
   if (!m) {
     m = materialFor(key, tint).clone();
     // rilievo e ombre di contatto del modello vero (secondo set di coordinate), colore e ruvidezza dal nostro materiale
-    m.normalMap = base.nor;
+    m.normalMap = base.nor[t] ?? null;
     m.normalScale = new THREE.Vector2(1, 1);
-    m.aoMap = base.arm;
+    m.aoMap = base.arm[t] ?? null;
     m.aoMapIntensity = 1;
     matCache.set(ck, m);
   }
@@ -232,7 +262,7 @@ export function buildMeshObject(base: Base, rule: Rule, dims: Dims, mats: ModelS
   }
   for (const p of base.parts) {
     const role = rule.roles[p.g.part];
-    const key = (role === 'front' ? mats.front : role === 'detail' ? mats.detail : undefined) ?? mats.body;
+    const key = partMaterial(rule, p.g.part, mats);
     const useTint = tint && (role === 'body' || role === 'front') && (key === mats.body || key === mats.front) ? tint : undefined;
     const look = LOOKS[key];
     const rep = MAT_TEX[key]?.cm ?? (look.tex === 'fabric' ? 25 : look.tex ? 120 : 100);
@@ -278,7 +308,7 @@ export function buildMeshObject(base: Base, rule: Rule, dims: Dims, mats: ModelS
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setAttribute('uv1', new THREE.BufferAttribute(p.uv1, 2));
       geo.setIndex(new THREE.BufferAttribute(p.idx, 1));
-      const mesh = new THREE.Mesh(geo, modelMaterial(key, useTint, base, rule.id));
+      const mesh = new THREE.Mesh(geo, modelMaterial(key, useTint, base, rule.id, p.g.tex ?? 0));
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.meshModel = true;

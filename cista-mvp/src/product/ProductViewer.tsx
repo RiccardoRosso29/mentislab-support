@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ProductObject, StudioEnvironment } from '../model3d/studio';
+import { FurnitureObject, ProductObject, StudioEnvironment } from '../model3d/studio';
 import { Orbit, Quotes, LAB_VIEWS, type LabView } from '../pages/ModelLab';
 import { modelFor } from '../data/productModels';
 import { productModel } from '../model3d/productLook';
@@ -34,7 +34,7 @@ export default function ProductViewer({ product }: { product: Product }) {
         <directionalLight position={[2.5, 4.5, 3.2]} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.02} />
         {real && <ProductObject spec={real.spec} dims={dims} />}
         {generic && (
-          <ProductObject spec={generic.spec} dims={generic.dims} tint={generic.tint} />
+          <FurnitureObject type={product.category} spec={generic.spec} dims={generic.dims} tint={generic.tint} />
         )}
         {!real && !generic && (
           <mesh position={[0, (dims.h / 2) * M, 0]} castShadow>

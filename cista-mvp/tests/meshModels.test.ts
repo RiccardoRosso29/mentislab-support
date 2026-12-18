@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { axisMap, baseFromBuffer, fitMaps, meshRuleFor, type MeshModelId } from '../src/model3d/meshModels';
+import { axisMap, baseFromBuffer, fitMaps, meshRuleFor, partMaterial, type MeshModelId } from '../src/model3d/meshModels';
 
 const base = (id: MeshModelId) => {
   const b = readFileSync(new URL(`../src/assets/models/${id}/mesh.bin`, import.meta.url));
@@ -77,10 +77,29 @@ describe('modelli realistici adattati alle misure', () => {
     expect(Math.max(...k) / Math.min(...k)).toBeLessThanOrEqual(1.12 / 0.88 + 1e-9);
   });
 
-  it('solo i mobili della prova hanno un modello realistico', () => {
+  it('quali mobili hanno un modello realistico', () => {
     expect(meshRuleFor('chair')?.id).toBe('chair');
     expect(meshRuleFor('wardrobe')?.id).toBe('cabinet');
+    expect(meshRuleFor('desk')?.id).toBe('table');
+    expect(meshRuleFor('armchair')?.id).toBe('armchair');
+    expect(meshRuleFor('coffee-table')?.id).toBe('coffee');
     expect(meshRuleFor('sofa')).toBeNull();
     expect(meshRuleFor('rug')).toBeNull();
+  });
+
+  it('le imbottiture restano tessuto anche per un prodotto tutto in legno; il globo del lampadario è sempre opalino', () => {
+    const chair = meshRuleFor('chair')!;
+    expect(partMaterial(chair, 'front', { body: 'noce', front: 'noce' })).toBe('tessuto-grigio-chiaro');
+    expect(partMaterial(chair, 'front', { body: 'noce', front: 'velluto-blu' })).toBe('velluto-blu');
+    expect(partMaterial(chair, 'detail', { body: 'noce', front: 'velluto-blu' })).toBe('noce');
+    expect(partMaterial(meshRuleFor('pendant')!, 'front', { body: 'metallo-nero', front: 'similpelle-bianca' })).toBe('ceramica');
+  });
+
+  it('ogni modello si carica e ha tutte le sue texture', () => {
+    for (const id of ['table', 'chair', 'cabinet', 'coffee', 'armchair', 'nightstand', 'stool', 'pendant'] as MeshModelId[]) {
+      const b = base(id);
+      expect(b.parts.length).toBeGreaterThan(0);
+      for (const p of b.parts) expect(p.g.tex).toBeLessThan(b.nor.length);
+    }
   });
 });

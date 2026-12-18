@@ -404,12 +404,8 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
       {real && <ProductObject spec={real.spec} dims={{ w: it.w, d: it.d, h: it.h }} />}
       {generic && (
         <group position={[0, 0, generic.dy * M]}>
-          {/* modello realistico scaricato solo per i mobili generici: un prodotto abbinato tiene la forma della sua linea */}
-          {it.productId ? (
-            <ProductObject spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : it.color} />
-          ) : (
-            <FurnitureObject type={it.type} spec={generic.spec} dims={generic.dims} tint={it.color} />
-          )}
+          {/* modello realistico (meshModels) se il tipo ce l'ha, alle misure e nei materiali del mobile o del prodotto abbinato */}
+          <FurnitureObject type={it.type} spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : it.color} />
         </group>
       )}
       {parts.map((p, i) => (

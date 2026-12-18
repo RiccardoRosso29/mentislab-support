@@ -16,5 +16,35 @@
   "url": "https://polyhaven.com/a/modern_wooden_cabinet",
   "author": "Patrik Pangerl",
   "license": "CC0"
+ },
+ "coffee": {
+  "asset": "modern_coffee_table_01",
+  "url": "https://polyhaven.com/a/modern_coffee_table_01",
+  "author": "Amin",
+  "license": "CC0"
+ },
+ "armchair": {
+  "asset": "modern_arm_chair_01",
+  "url": "https://polyhaven.com/a/modern_arm_chair_01",
+  "author": "Vibrant Nordic",
+  "license": "CC0"
+ },
+ "nightstand": {
+  "asset": "side_table_01",
+  "url": "https://polyhaven.com/a/side_table_01",
+  "author": "James Ray Cock",
+  "license": "CC0"
+ },
+ "stool": {
+  "asset": "metal_stool_02",
+  "url": "https://polyhaven.com/a/metal_stool_02",
+  "author": "Ulan Cabanilla",
+  "license": "CC0"
+ },
+ "pendant": {
+  "asset": "modern_ceiling_lamp_01",
+  "url": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+  "author": "James Ray Cock",
+  "license": "CC0"
  }
 }

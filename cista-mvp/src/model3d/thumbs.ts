@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildObject, disposeObject } from './three';
+import { buildMeshObject, loadMeshModel, meshModelNow, meshRuleFor } from './meshModels';
+import type { Item } from '../model/types';
 import { texturesSettled } from './texlib';
 import type { ModelSpec } from './spec';
 import type { Dims } from './build';
@@ -34,12 +36,15 @@ function renderer() {
   return gl;
 }
 
-function shoot(spec: ModelSpec, dims: Dims, tint?: string): string {
+function shoot(spec: ModelSpec, dims: Dims, tint?: string, type?: Item['type']): string {
   const r = renderer();
   const scene = new THREE.Scene();
   scene.environment = env;
   scene.environmentIntensity = 0.75;
-  const obj = buildObject(spec, dims, { tint });
+  // mobili con un modello realistico (meshModels): la foto è quella del modello adattato alle misure
+  const rule = type ? meshRuleFor(type) : null;
+  const base = rule ? meshModelNow(rule.id) : null;
+  const obj = rule && base ? buildMeshObject(base, rule, dims, spec.mats, tint) : buildObject(spec, dims, { tint });
   scene.add(obj);
   const sun = new THREE.DirectionalLight('#fff6ea', 1.6);
   const big = Math.max(dims.w, dims.d, dims.h) / 100;
@@ -86,13 +91,15 @@ function closeSoon() {
   }, 4000);
 }
 
-export function productShot(key: string, spec: ModelSpec, dims: Dims, opts: { tint?: string } = {}): Promise<string> {
+export function productShot(key: string, spec: ModelSpec, dims: Dims, opts: { tint?: string; type?: Item['type'] } = {}): Promise<string> {
   const hit = cache.get(key);
   if (hit) return hit;
   const job = queue.then(
     async () => {
       // prima i materiali (fanno partire le texture fotografiche), poi la foto quando sono arrivate
       disposeObject(buildObject(spec, dims, opts));
+      const rule = opts.type ? meshRuleFor(opts.type) : null;
+      if (rule) await loadMeshModel(rule.id).catch(() => undefined);
       await Promise.race([texturesSettled(), new Promise((r) => setTimeout(r, 4000))]);
     },
   ).then(
@@ -101,7 +108,7 @@ export function productShot(key: string, spec: ModelSpec, dims: Dims, opts: { ti
         // una foto per fotogramma: la pagina resta fluida mentre le foto arrivano
         requestAnimationFrame(() => {
           try {
-            res(shoot(spec, dims, opts.tint));
+            res(shoot(spec, dims, opts.tint, opts.type));
           } catch (e) {
             rej(e);
           } finally {
