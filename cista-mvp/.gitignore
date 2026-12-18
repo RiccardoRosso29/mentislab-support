@@ -11,3 +11,4 @@ products/*/resoconto.json
 products/*/foto-*
 products/*/scheda.json
 data/polyhaven/
+__pycache__/
