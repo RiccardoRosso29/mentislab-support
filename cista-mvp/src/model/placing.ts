@@ -3,6 +3,7 @@ import { addItemFree } from './edit';
 import { labelPoint } from './geometry';
 import { autoHost } from './hosts';
 import { roomAt, roomPolygon } from './project';
+import { usageIssues } from './usage';
 import type { Item, Project, Room, Vec } from './types';
 import type { Sel } from './store';
 
@@ -38,5 +39,8 @@ export function placeItem(p: Project, it: Item, room: Room | undefined, sel: Sel
   const near = room && !prefer ? { ...p, items: p.items.filter((i) => roomAt(p, i)?.id === room.id) } : p;
   const hosted = autoHost(near, base, prefer);
   if (hosted) return { ...p, items: [...p.items, hosted] };
-  return addItemFree(p, base, poly);
+  // tra i punti liberi, quello che lascia usare meglio sia il mobile nuovo sia quelli già in casa
+  const bother = (q: Project) => usageIssues(q).reduce((a, i) => a + (i.level === 'no' ? 10 : 1), 0);
+  const now = bother(p);
+  return addItemFree(p, base, poly, (q) => Math.max(0, bother(q) - now));
 }

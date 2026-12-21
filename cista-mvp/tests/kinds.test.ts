@@ -5,6 +5,8 @@ import { KINDS, searchKinds, startsOf, switchType } from '../src/model/kinds';
 import { dropRoom, placeItem } from '../src/model/placing';
 import { collisions } from '../src/model/edit';
 import { roomAt } from '../src/model/project';
+import { usageIssues } from '../src/model/usage';
+import { buildShapeRoom } from '../src/data/templates';
 import { dimRange, presetsFor } from '../src/model/resize';
 import { DEMOS } from '../src/data/demos';
 import { genericModel } from '../src/model3d/generic';
@@ -74,6 +76,17 @@ describe('posare un mobile configurato', () => {
     for (const t of ['sofa', 'sofa-chaise', 'bed', 'wardrobe', 'dining-table']) {
       const q = placeItem(empty, newItem(t, 0, 0), dropRoom(empty, null, t), null);
       expect(collisions(q).size, t).toBe(0);
+    }
+  });
+});
+
+describe('posa comoda', () => {
+  it('letto, comodino e scrivania: mai sovrapposti; se c’è spazio, anche comodi', () => {
+    for (const [w, d] of [[360, 300], [450, 420]]) {
+    let p = buildShapeRoom('Camera', 'parquet', 'rect', w, d);
+    for (const t of ['bed', 'nightstand', 'desk']) p = placeItem(p, newItem(t, 0, 0), p.rooms[0], null);
+    expect(collisions(p).size).toBe(0);
+    if (w > 400) expect(usageIssues(p).map((i) => i.text)).toEqual([]);
     }
   });
 });

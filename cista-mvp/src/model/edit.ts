@@ -249,12 +249,16 @@ export const wallPoint = (p: Project, wallId: string, s: number) => {
  * Aggiunge un mobile cercando un posto libero nella stanza: prima al centro (agganciato al muro più vicino),
  * poi lungo ogni parete. Serve sul telefono, dove il mobile si aggiunge dal catalogo senza toccare la pianta.
  */
-export function addItemFree(p: Project, it: Item, poly: Vec[]): Project {
+/** `cost`: quanto è scomodo il punto trovato (0 = comodo); tra i posti liberi si tiene il meno scomodo */
+export function addItemFree(p: Project, it: Item, poly: Vec[], cost: (q: Project) => number = () => 0): Project {
   const first = addItem(p, it, 150);
   const placed = first.items[first.items.length - 1];
   // libero e (per i mobili da parete) appoggiato a un muro: va bene così
   const onWall = FREESTANDING.has(it.type) || placed.rot !== it.rot || placed.x !== it.x || placed.y !== it.y;
-  if ((!collisions(first).has(it.id) && onWall) || poly.length < 3) return first;
+  const free0 = !collisions(first).has(it.id) && onWall;
+  let best = first;
+  let least = free0 ? cost(first) : Infinity;
+  if (!least || poly.length < 3) return first;
   const cx = poly.reduce((s, q) => s + q.x, 0) / poly.length;
   const cy = poly.reduce((s, q) => s + q.y, 0) / poly.length;
   for (const t of [0.5, 0.25, 0.75, 0.12, 0.88]) {
@@ -270,10 +274,13 @@ export function addItemFree(p: Project, it: Item, poly: Vec[]): Project {
       if ((cx - mx) * nx + (cy - my) * ny < 0) [nx, ny] = [-nx, -ny];
       const off = it.d / 2 + 5;
       const q = addItem(p, { ...it, x: mx + nx * off, y: my + ny * off }, 40);
-      if (!collisions(q).has(it.id)) return q;
+      if (collisions(q).has(it.id)) continue;
+      const c = cost(q);
+      if (!c) return q;
+      if (c < least) [best, least] = [q, c];
     }
   }
-  return first;
+  return best;
 }
 
 /** esito di un aggancio: il mobile spostato e a cosa si è agganciato (per evidenziarlo mentre lo trascini) */

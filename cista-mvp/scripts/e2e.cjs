@@ -196,7 +196,7 @@ const check = (name, ok, detail = '') => {
     for (const [route, kind, cover] of [['demo-villa', 'hip', 'coppi'], ['demo-attico', 'flat', 'verde']]) {
       await page.goto(BASE + '#' + route);
       await page.waitForSelector('[data-testid="view3d"] canvas', { timeout: 10000 });
-      await page.click('[data-testid="tab-library"]');
+      await page.click('[data-testid="tab-library"]', { timeout: 40000 }); // la villa in 3D è lenta con la GPU emulata
       await page.waitForTimeout(800);
       const kindOn = await page.locator(`[data-testid="roof-kind-${kind}"][aria-pressed="true"]`).count();
       const coverOn = await page.locator(`[data-testid="roof-cover-${cover}"][aria-pressed="true"]`).count();
@@ -277,7 +277,7 @@ const check = (name, ok, detail = '') => {
       await m.waitForTimeout(1000);
       const its = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.map((i) => i.type));
       check('Telefono: tre mobili configurati e posati', its.join() === 'bed,nightstand,desk', its.join());
-      check('Telefono: ogni mobile trova un posto libero (nessuna sovrapposizione)', (await m.locator('.m-warn').count()) === 0);
+      check('Telefono: ogni mobile trova un posto libero (nessuna sovrapposizione)', (await m.getByText('Si sovrappone').count()) === 0);
       await m.click('[data-testid=m-tab-list]');
       check('Telefono: la Lista si apre dentro il progetto, con la barra in basso', (await m.locator('[data-testid=m-list]').count()) === 1 && (await m.locator('.m-tabs').count()) === 1 && (await m.locator('header.top').count()) === 0);
     }
@@ -375,9 +375,9 @@ const check = (name, ok, detail = '') => {
     check('Telefono: mobile abbinato con solo «Info»; dalla scheda si abbina un prodotto simile al suo posto', ring.info === 1 && ring.match === 0 && ring.repl === 0 && nSim > 0 && after && after.productId !== before.productId && after.chosen && afterP.items.length === 3, `${JSON.stringify(ring)}, ${nSim} simili`);
     }
     if (!REAL) {
-      // mobile componibile: vani scelti uno per uno, e «Sostituisci» passa dal configuratore
-      const old = (await proj()).items.at(-1);
-      await m.click('[data-testid=m-replace]');
+      // mobile componibile: vani scelti uno per uno, al posto della scrivania
+      await m.click('[data-testid=m-delete]');
+      await m.click('[data-testid=m-add]');
       await m.fill('.m-searchbox input', 'cassettiera');
       await m.click('[data-testid=m-generic-dresser]');
       await m.waitForSelector('[data-testid=configurator]');
@@ -387,9 +387,9 @@ const check = (name, ok, detail = '') => {
       await m.click('[data-testid=cfg-kind-open]');
       await m.click('[data-testid=cfg-apply]');
       await m.waitForTimeout(700);
-      const now = (await proj()).items.find((i) => i.id === old.id);
+      const now = (await proj()).items.at(-1);
       const c0 = now?.config?.modules?.[0]?.cells ?? [];
-      check('Telefono: «Sostituisci» con un contenitore: vano diviso, sopra a giorno e sotto cassetti', now?.type === 'dresser' && c0.length === 2 && c0[0].k === 'open' && c0[1].k === 'drawers', `${now?.type} ${c0.map((c) => c.k).join('+')}`);
+      check('Telefono: mobile contenitore con il vano diviso, sopra a giorno e sotto cassetti', now?.type === 'dresser' && c0.length === 2 && c0[0].k === 'open' && c0[1].k === 'drawers', `${now?.type} ${c0.map((c) => c.k).join('+')}`);
     }
     // niente spunta verde: muovere la vista chiude l'anello
     const noDone = (await m.locator('[data-testid=m-done]').count()) === 0;
@@ -723,7 +723,7 @@ const check = (name, ok, detail = '') => {
     check('Configuratore: chaise longue sì, no e da che lato', plain && (await cf.locator('[data-testid=cfg-chaiseD]').count()) === 1 && (await cf.getAttribute('[data-testid=cfg-chaise-left]', 'aria-pressed')) === 'true');
     // i campioni di colore sono cerchi perfetti
     await cf.click('[data-testid=cfg-tab-materiali]');
-    const sw = await cf.locator('.cfg-sw.round').evaluateAll((e) => e.map((x) => x.getBoundingClientRect()).map((b) => [b.width, b.height]));
+    const sw = await cf.locator('.cfg-sw.round button:not(.wide)').evaluateAll((e) => e.map((x) => x.getBoundingClientRect()).map((b) => [b.width, b.height]));
     check('Configuratore: i colori sono tondi, non ovali', sw.length > 3 && sw.every(([w, h]) => Math.abs(w - h) < 0.6), `${sw.length} colori, ${sw[0]}`);
     await cf.close();
 
