@@ -4,7 +4,7 @@ import type { Item } from '../src/model/types';
 import { KINDS, searchKinds, startsOf, switchType } from '../src/model/kinds';
 import { dropRoom, placeItem } from '../src/model/placing';
 import { collisions } from '../src/model/edit';
-import { roomAt } from '../src/model/project';
+import { roomAt, wallGeom } from '../src/model/project';
 import { usageIssues } from '../src/model/usage';
 import { buildShapeRoom } from '../src/data/templates';
 import { dimRange, presetsFor } from '../src/model/resize';
@@ -70,6 +70,23 @@ describe('posare un mobile configurato', () => {
     const q = placeItem(p, newItem('stool', 0, 0), r, null);
     expect(q.items).toHaveLength(p.items.length + 1);
     expect(roomAt(q, q.items.at(-1)!)?.id).toBe(r.id);
+  });
+  it('un mobile da parete finisce contro un muro, non in un varco aperto', () => {
+    const r = p.rooms.find((x) => /soggiorno/i.test(x.name))!;
+    const q = placeItem(p, newItem('sideboard', 0, 0), r, null);
+    const it0 = q.items.at(-1)!;
+    const a = (it0.rot * Math.PI) / 180;
+    // mezzo palmo dietro lo schienale, ai due lati, c'è un muro
+    for (const s of [-0.4, 0.4]) {
+      const lx = it0.w * s;
+      const ly = -it0.d / 2 - 6;
+      const pt = { x: it0.x + lx * Math.cos(a) - ly * Math.sin(a), y: it0.y + lx * Math.sin(a) + ly * Math.cos(a) };
+      expect(q.walls.some((w) => {
+        const g = wallGeom(q, w);
+        const t = (pt.x - g.a.x) * g.dir.x + (pt.y - g.a.y) * g.dir.y;
+        return t >= 0 && t <= g.length && Math.abs((pt.x - g.a.x) * g.n.x + (pt.y - g.a.y) * g.n.y) <= g.half + 1;
+      })).toBe(true);
+    }
   });
   it('in una stanza vuota trova sempre un posto libero', () => {
     const empty = { ...p, items: [] };

@@ -273,9 +273,12 @@ export function addItemFree(p: Project, it: Item, poly: Vec[], cost: (q: Project
       const my = a.y + (b.y - a.y) * t;
       if ((cx - mx) * nx + (cy - my) * ny < 0) [nx, ny] = [-nx, -ny];
       const off = it.d / 2 + 5;
-      const q = addItem(p, { ...it, x: mx + nx * off, y: my + ny * off }, 40);
+      const cand = { ...it, x: mx + nx * off, y: my + ny * off };
+      const q = addItem(p, cand, 40);
       if (collisions(q).has(it.id)) continue;
-      const c = cost(q);
+      // un lato aperto della stanza (soggiorno e cucina uniti) non è un muro: lì un mobile da parete resterebbe nel passaggio
+      const leans = FREESTANDING.has(it.type) || q.items[q.items.length - 1] !== cand;
+      const c = cost(q) + (leans ? 0 : 100);
       if (!c) return q;
       if (c < least) [best, least] = [q, c];
     }
