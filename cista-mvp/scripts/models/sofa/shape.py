@@ -31,6 +31,14 @@ def shape(f,kind,crown=.03,side=.012,bow=.006,W=.775,D=None,H=None):
         q=np.radians(12); P=np.stack([P[:,0],-z*np.cos(q)+h*np.sin(q),h*np.cos(q)+z*np.sin(q)],1); P[:,2]-=P[:,2].min()
     else: P[:,2]-=-H/2
     return P,d['faces'],L
+def drape(f,c=.008,amp=1.,it=60):
+    """forma rigida (telaio imbottito) con sopra le grinze della simulazione: gonfiore contenuto, pieghe intere"""
+    d=np.load(f); R=d['rest']; F=d['faces']; q=R[F]; n=np.cross(q[:,2]-q[:,0],q[:,3]-q[:,1]); N=np.zeros_like(R)
+    for k in range(4): np.add.at(N,F[:,k],n)
+    N/=np.linalg.norm(N,axis=1,keepdims=True); dn=np.sum((d['co']-R)*N,1)
+    E=np.concatenate([F[:,[k,(k+1)%4]] for k in range(4)]); E=np.concatenate([E,E[:,::-1]]); w=np.bincount(E[:,0],minlength=len(R)); L=dn.copy()
+    for _ in range(it): L=.5*L+.5*np.bincount(E[:,0],L[E[:,1]],minlength=len(R))/w
+    return R+N*(soft(L,c)+amp*(dn-L))[:,None],F,d['loops']
 if __name__=='__main__':
     import sys
     for a in sys.argv[1:]:

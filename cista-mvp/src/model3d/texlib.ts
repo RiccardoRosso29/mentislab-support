@@ -62,6 +62,13 @@ export const MAT_TEX: Partial<Record<MaterialKey, TexSpec>> = {
 };
 
 /** pavimenti fotografici: lato reale in cm (al posto della ripetizione dei pavimenti disegnati) */
+/** foto del materiale per i campioni di scelta (null: solo colore) */
+export const swatchOf = (k: MaterialKey) => {
+  const t = MAT_TEX[k];
+  const url = t && urlOf(t.id, 'col');
+  return url ? { url, tint: t.mode === 'tint' } : null;
+};
+
 export const FLOOR_TEX: Record<string, TexSpec> = {
   parquet: { id: 'wood_floor', cm: 170, mode: 'color' },
   'oak-grey': { id: 'laminate_floor_02', cm: 170, mode: 'color' },

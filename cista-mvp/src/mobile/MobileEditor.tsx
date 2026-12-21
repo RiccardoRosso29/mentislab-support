@@ -24,6 +24,9 @@ import { FLOORS } from '../model/finishes';
 import { OUTDOOR_SUBS } from '../model/furnitureMore';
 import RoofPanel from '../editor/RoofPanel';
 import { RAIL } from '../model/outdoor';
+import { useBackLayer } from '../model/backLayer';
+import { openConfigurator } from '../configurator/store';
+import ConfiguratorHost from '../configurator/ConfiguratorHost';
 import RailPicker from '../editor/RailPicker';
 import WallPaint from '../editor/WallPaint';
 import { bestRoom, roomShot } from '../model/shots';
@@ -54,32 +57,6 @@ function Sheet({ title, onClose, children, testId }: { title: string; onClose: (
       </section>
     </div>
   );
-}
-
-/**
- * Un solo passo nella cronologia del browser per tutto ciò che sta «sopra» la casa (fogli, finestre, Lista):
- * «indietro» lo chiude. Se si chiude con la X, il passo aggiunto viene tolto.
- */
-let layersOpen = 0;
-function useBackLayer(open: boolean, close: () => void) {
-  const closeRef = useRef(close);
-  closeRef.current = close;
-  useEffect(() => {
-    if (!open) return;
-    layersOpen++;
-    // se il passo c'è già (ad es. un nuovo montaggio del componente) non se ne aggiunge un altro
-    if (!history.state?.cistaLayer) history.pushState({ cistaLayer: true }, '');
-    const on = () => closeRef.current();
-    addEventListener('popstate', on);
-    return () => {
-      removeEventListener('popstate', on);
-      layersOpen--;
-      // chiuso con la X: toglie il passo, ma solo se nel frattempo non se n'è aperto un altro
-      setTimeout(() => {
-        if (layersOpen === 0 && history.state?.cistaLayer) history.back();
-      }, 0);
-    };
-  }, [open]);
 }
 
 /** nome leggibile di ciò che è selezionato (stanza, muro, porta, ostacolo, quota) */
@@ -1048,7 +1025,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
                 select(r.sel);
               },
             },
-            { id: 'm-edit', icon: 'sliders', label: 'Misure e proprietà', run: () => setSheet('edit') },
+            { id: 'm-edit', icon: 'sliders', label: 'Configura', run: () => openConfigurator(item.id) },
             // abbinato: «Info» (la scheda mostra anche i prodotti simili, per cambiarlo); non abbinato: «Abbina»
             ...(item.chosen && prod
               ? [{ id: 'm-info', icon: 'info' as const, label: 'Scheda del prodotto abbinato', run: () => openProduct(prod.id, item.id) }]
@@ -1295,6 +1272,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
         />
       )}
       {versions && <VersionsDialog onClose={() => setVersions(false)} />}
+      <ConfiguratorHost />
       <RenderToasts />
     </div>
   );

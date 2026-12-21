@@ -3,10 +3,11 @@ import { OUTDOOR_LABEL, RAIL } from '../model/outdoor';
 import { carryGuests } from '../model/hosts';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
-import type { Fixture, FurnitureStyle, Item, Opening, Project, Room, Wall } from '../model/types';
+import type { Fixture, Item, Opening, Project, Room, Wall } from '../model/types';
 import { DOOR_STYLES, FLOORS, WINDOW_STYLES } from '../model/finishes';
 import WallPaint from './WallPaint';
-import { FURNITURE_STYLES, styleApplies } from '../model3d/styles';
+import { openConfigurator } from '../configurator/store';
+import { resizeItem } from '../model/resize';
 import { defOf } from '../model/furniture';
 import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { roomArea, roomAt, wallGeom } from '../model/project';
@@ -146,7 +147,7 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
         const next = { ...prev, ...patch };
         return carryGuests({ ...p, items: p.items.map((i) => (i.id === it.id ? next : i)) }, prev, next);
       });
-    const upParam = (k: string, val: number) => up({ params: { ...(it.params ?? {}), [k]: val } });
+    const size = (patch: Partial<Item>) => up(resizeItem(project, it, { ...it, ...patch }));
     const prod = productById(it.productId);
     return (
       <>
@@ -159,58 +160,33 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
             </p>
           )}
         </div>
-        {def.catalog && (
-          <button
-            className="btn primary"
-            data-testid="find-products"
-            onClick={() => {
-              if (onFindProducts) onFindProducts();
-              else set({ panel: 'products' });
-              track('slot_search_opened', { type: it.type });
-            }}
-          >
-            {it.chosen && prod ? 'Cambia il prodotto abbinato' : 'Abbina un prodotto vero'}
+        <div className="insp-main">
+          <button className="btn primary" onClick={() => openConfigurator(it.id)} data-testid="configure">
+            Configura
           </button>
-        )}
-        {!it.productId && styleApplies(it.type) && <StylePicker value={it.style ?? 'moderno'} onPick={(st) => up({ style: st, color: undefined })} onAll={(st) => apply((p) => ({ ...p, items: p.items.map((i) => (!i.productId && styleApplies(i.type) ? { ...i, style: st, color: undefined } : i)) }))} />}
-        <div className="fields">
-          <Num label="Larghezza (cm)" value={it.w} onCommit={(n) => up({ w: n })} />
-          <Num label="Profondità (cm)" value={it.d} onCommit={(n) => up({ d: n })} />
-          <Num label="Altezza (cm)" value={it.h} onCommit={(n) => up({ h: n })} />
-          <Num label="Rotazione (°)" value={it.rot} onCommit={(n) => up({ rot: ((n % 360) + 360) % 360 })} />
-          {def.z != null && <Num label="Da terra (cm)" value={it.z ?? def.z} onCommit={(n) => up({ z: n })} />}
-          {it.type === 'sofa-bed' && <Num label="Ingombro da aperto (cm)" value={it.params?.openDepth ?? 220} onCommit={(n) => upParam('openDepth', n)} />}
-          {it.type === 'sofa-chaise' && (
-            <>
-              <Num label="Profondità chaise (cm)" value={it.params?.chaiseDepth ?? 160} onCommit={(n) => upParam('chaiseDepth', n)} />
-              <Num label="Larghezza chaise (cm)" value={it.params?.chaiseWidth ?? 90} onCommit={(n) => upParam('chaiseWidth', n)} />
-              <label className="field">
-                Chaise a
-                <select value={it.params?.chaiseSide ?? 1} onChange={(e) => upParam('chaiseSide', Number(e.target.value))}>
-                  <option value={1}>destra</option>
-                  <option value={-1}>sinistra</option>
-                </select>
-              </label>
-            </>
+          {def.catalog && (
+            <button
+              className="btn"
+              data-testid="find-products"
+              onClick={() => {
+                if (onFindProducts) onFindProducts();
+                else set({ panel: 'products' });
+                track('slot_search_opened', { type: it.type });
+              }}
+            >
+              {it.chosen && prod ? 'Cambia prodotto' : 'Abbina un prodotto'}
+            </button>
           )}
-          {it.type === 'wardrobe' && (
-            <label className="field">
-              Ante
-              <select value={it.params?.sliding ?? 0} onChange={(e) => upParam('sliding', Number(e.target.value))}>
-                <option value={0}>a battente</option>
-                <option value={1}>scorrevoli</option>
-              </select>
-            </label>
-          )}
-          <label className="field">
-            Colore
-            <input type="color" value={it.color ?? def.color} onChange={(e) => up({ color: e.target.value })} />
-          </label>
-          <Num label="Passaggio minimo davanti" value={it.passage?.min ?? def.passage.min} onCommit={(n) => up({ passage: { min: n, comfort: Math.max(n, it.passage?.comfort ?? def.passage.comfort) } })} />
-          <Num label="Passaggio comodo davanti" value={it.passage?.comfort ?? def.passage.comfort} onCommit={(n) => up({ passage: { min: Math.min(n, it.passage?.min ?? def.passage.min), comfort: n } })} />
         </div>
+        <div className="fields">
+          <Num label="Larghezza (cm)" value={it.w} onCommit={(n) => size({ w: n })} />
+          <Num label="Profondità (cm)" value={it.d} onCommit={(n) => size({ d: n })} />
+          <Num label="Altezza (cm)" value={it.h} onCommit={(n) => size({ h: n })} />
+          <Num label="Rotazione (°)" value={it.rot} onCommit={(n) => up({ rot: ((n % 360) + 360) % 360 })} />
+        </div>
+        <p className="note">Forma, materiali, colore, stile e passaggi si scelgono in «Configura», con il mobile in 3D davanti.</p>
         <label className="check">
-          <input type="checkbox" checked={!!it.fixed} onChange={(e) => up({ fixed: e.target.checked })} /> Fisso (non si sposta trascinando)
+          <input type="checkbox" checked={!!it.fixed} onChange={(e) => up({ fixed: e.target.checked })} /> Bloccato: non si sposta trascinandolo
         </label>
         {it.model && (
           <button className="btn small" onClick={() => up({ ...it.model!, productId: undefined, chosen: false, model: undefined })}>
@@ -435,26 +411,6 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
     );
   }
   return null;
-}
-
-/** stile del mobile: stesso ingombro, altri materiali, gambe e maniglie */
-function StylePicker({ value, onPick, onAll }: { value: FurnitureStyle; onPick: (s: FurnitureStyle) => void; onAll: (s: FurnitureStyle) => void }) {
-  return (
-    <div className="stylepick" data-testid="item-style">
-      <p className="eyebrow">Stile</p>
-      <div className="stylepick-row" role="radiogroup" aria-label="Stile del mobile">
-        {FURNITURE_STYLES.map((st) => (
-          <button key={st.id} role="radio" aria-checked={value === st.id} onClick={() => onPick(st.id)} title={st.hint} data-testid={`style-${st.id}`}>
-            <span className="stylepick-dot" style={{ background: `linear-gradient(135deg, ${st.swatch[0]} 50%, ${st.swatch[1]} 50%)` }} />
-            {st.label}
-          </button>
-        ))}
-      </div>
-      <button className="btn small" onClick={() => onAll(value)} data-testid="style-all">
-        Usa lo stile «{FURNITURE_STYLES.find((x) => x.id === value)?.label}» per tutti i mobili
-      </button>
-    </div>
-  );
 }
 
 export function openingTitle(o: Opening) {

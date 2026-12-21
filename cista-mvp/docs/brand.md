@@ -19,19 +19,19 @@ Cosa promettiamo (e cosa no):
 - ✘ Niente «render da sogno» o «AI che arreda per te»: non è il nostro mestiere e non lo diciamo.
 
 ## Il marchio (dicembre 2026)
-**Il segno è una C che abbraccia un mobile.** La C è il nome (cista) e insieme le pareti di una stanza vista in pianta;
-il quadrato color cotto al centro è il mobile che *ci sta*, con il suo margine tutto intorno. Si legge a 16 px come
-favicon e funziona a un colore solo.
+**Il segno è una spunta che è anche una squadra da falegname.** L'angolo è di 90° esatti, i capi sono tagliati dritti
+e il braccio lungo ha tre tacche di righello: misurato e verificato, *ci sta*. Pieno e massiccio, si riconosce anche a 16 px.
 
-- File: `src/brand/Logo.tsx` (`Mark` e `Logo`), `public/favicon.svg`.
-- Logotipo: **cista** in minuscolo, Bricolage Grotesque 750, spaziatura −0,04 em. Nei testi il nome resta **CiSta**.
-- Versioni: piastrella inchiostro con C crema (standard), piastrella crema con C inchiostro (tema scuro), senza piastrella su fondi pieni.
-- Il quadrato è sempre cotto. Non ruotare il segno, non aggiungere ombre o sfumature, non mettere la C a colori.
+- File: `src/brand/Logo.tsx` (`Mark`, `Check` e `Logo`), `public/favicon.svg` (si rigenera con `npx tsx scripts/favicon.tsx > public/favicon.svg`).
+- Icona: spunta inchiostro #16181D su piastrella gialla #FFC21A, angoli al 23%.
+- Logotipo: **CiSta** in Manrope 800, con la spunta gialla al posto del «!», appoggiata sulla riga di base.
+- A un colore solo: spunta piena, tacche ritagliate nel fondo.
+- Non ruotare il segno, non arrotondare i capi, non cambiare il numero delle tacche, niente ombre o sfumature.
 - Area di rispetto: metà del lato della piastrella su ogni lato.
 
 ## Colori: «quaderno dell'architetto»
-Carta calda, inchiostro blu-notte e un solo colore caldo, il **cotto** dei pavimenti e dei tetti italiani.
-Il cotto è l'unico colore d'azione: se un elemento è cotto, si può toccare o è la cosa più importante sullo schermo.
+Carta calda, inchiostro blu-notte e un solo colore acceso, il **giallo del metro** a nastro.
+Il giallo è l'unico colore d'azione: se un elemento è giallo, si può toccare o è la cosa più importante sullo schermo.
 
 | Token | Chiaro | Scuro | Ruolo |
 |---|---|---|---|
@@ -39,13 +39,13 @@ Il cotto è l'unico colore d'azione: se un elemento è cotto, si può toccare o 
 | `--panel` | #FFFFFF | #1F2430 | Carte, fogli, pannelli. |
 | `--ink` inchiostro | #1C2230 | #F3EFE8 | Testo, contorni, sezione dei muri nel 3D. |
 | `--muted` | #6B6F7A | #A2A6B0 | Testo secondario. |
-| `--brand` cotto | #E0603F | #EC7050 | Azione principale, selezione nella pianta e nel 3D, quadrato del segno. |
+| `--brand` giallo metro | #FFC21A | #FFC21A | Azione principale, selezione nella pianta e nel 3D, segno. Sopra, testo sempre inchiostro. |
 | `--ok` / `--no` | verde / rosso | — | **Solo** esito: ci sta / non ci sta; pedana sotto il mobile. |
 
 Nel 3D: prato salvia e cielo velato (niente verdi e azzurri saturi), sommità dei muri scura come il «poché» delle piante.
 
 ## Caratteri
-- **Bricolage Grotesque** (titoli, numeri, logotipo): grottesco con carattere, stretto nei titoli grandi.
+- **Bricolage Grotesque** (titoli, numeri): grottesco con carattere, stretto nei titoli grandi.
 - **DM Sans** (testo e interfaccia): neutro e leggibile a 13–16 px.
 - Quattro misure: 31–34 px titolo della home, 21 px sezioni, 15–16 px testo, 13 px note. Mai sotto i 12 px.
 

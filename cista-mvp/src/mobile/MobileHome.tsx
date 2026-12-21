@@ -124,7 +124,7 @@ export function HomeTab() {
           </section>
         )}
 
-        <div className="h-quick">
+        <div className={`h-quick${last ? '' : ' is-3'}`}>
           {last && (
             <button onClick={() => newProject()} data-testid="m-new">
               <span className="h-quick-ic is-brand">

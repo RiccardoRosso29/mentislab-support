@@ -4,7 +4,8 @@ import { DEMOS } from '../data/demos';
 import { evaluateFit } from '../model/compat';
 import { productById } from '../model/catalog';
 import { ProductCard } from '../editor/ProductPanel';
-import { getMarket, MARKETS } from '../model/market';
+import { getMarket } from '../model/market';
+import heroImg from '../assets/hero.jpg';
 
 /** pagina iniziale: un esempio vero (lo stendino della demo) calcolato al momento */
 export default function Home() {
@@ -21,11 +22,10 @@ export default function Home() {
   return (
     <div className="page-in">
       <section className="hero">
-        <div style={{ display: 'grid', gap: 14 }}>
-          <span className="eyebrow">Planimetria · 3D · {MARKETS[getMarket()].stores.join(' · ')}</span>
+        <div className="hero-txt">
           <h1>Mobili che ci stanno. Al centimetro.</h1>
           <p className="lead">
-            Disegni la casa con le misure vere e la vedi in 3D. Per ogni mobile CiSta! ti mostra i prodotti reali di IKEA, Leroy Merlin e Amazon che entrano davvero in quello spazio, controllando anche passaggi, ante, termosifoni e ostacoli in alto. Quando un prodotto non ci sta, ti dice di quanti centimetri.
+            Disegni la casa con le misure vere, la arredi in 3D e scegli i prodotti di IKEA, Leroy Merlin e Amazon che entrano davvero in quello spazio. Se uno non ci sta, ti diciamo di quanti centimetri.
           </p>
           <div className="cta">
             <a className="btn primary" href="#demo" data-testid="cta-demo">
@@ -35,24 +35,32 @@ export default function Home() {
               Disegna la tua casa
             </a>
           </div>
-          <p className="note">Gratis, senza registrazione. Il progetto resta nel tuo browser. Prima le misure, poi il carrello.</p>
+          <p className="note">Gratis, senza registrazione. Il progetto resta nel tuo browser.</p>
         </div>
-        <div className="hero-sheet" aria-label="Esempio reale">
-          <span className="eyebrow">Esempio dalla demo · stendino in lavanderia, spazio 99 × 80 cm sotto un motore del condizionatore a 144 cm</span>
-          {example.map(({ prod, fit }) => (
-            <ProductCard key={prod.id} p={prod} fit={fit} />
-          ))}
-        </div>
+        <a className="hero-shot" href="#demo" aria-label="Apri la demo arredata">
+          <img src={heroImg} width={1400} height={1005} alt="Un trilocale in 3D visto dall’alto, con divano, tavolo, letto e armadi" />
+        </a>
       </section>
-      <section aria-label="Case di esempio" style={{ display: 'grid', gap: 10 }}>
-        <span className="eyebrow">Case di esempio da aprire e modificare</span>
+      <section aria-label="Case di esempio" style={{ display: 'grid', gap: 14 }}>
+        <h2>Case di esempio da aprire e modificare</h2>
         <div className="steps demos">
           {DEMOS.map((d) => (
             <a key={d.id} className="step demo-card" href={`#${d.route}`} data-testid={`cta-${d.route}`}>
-              <img className="demo-img" src={d.img} alt={`${d.title}: render 3D dall'alto`} loading="lazy" width={1600} height={900} />
+              <img className="demo-img" src={d.img} alt={`${d.title}: immagine 3D dall’alto`} loading="lazy" width={1600} height={900} />
               <h3>{d.title}</h3>
               <p className="note">{d.hint}</p>
             </a>
+          ))}
+        </div>
+      </section>
+      <section className="home-ex" aria-label="Esempio reale">
+        <div className="home-head">
+          <h2>Lo stesso spazio, tre risposte diverse</h2>
+          <p className="note">Dalla demo: uno stendino in lavanderia, con 99 × 80 cm a terra e un motore del condizionatore a 144 cm.</p>
+        </div>
+        <div className="home-ex-row">
+          {example.map(({ prod, fit }) => (
+            <ProductCard key={prod.id} p={prod} fit={fit} />
           ))}
         </div>
       </section>

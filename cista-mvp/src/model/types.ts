@@ -1,3 +1,5 @@
+import type { MaterialKey } from '../model3d/spec';
+
 // Modello dati del progetto. Tutte le misure sono in centimetri.
 // Piano: x verso destra, y verso il basso (come in SVG). Rotazioni in gradi, in senso orario.
 
@@ -156,6 +158,36 @@ export type Item = {
   passage?: { min: number; comfort: number };
   /** stile del mobile generico (materiali, gambe, maniglie); senza, moderno */
   style?: FurnitureStyle;
+  /** personalizzazione fatta nel configuratore (forma e materiali), sopra lo stile */
+  config?: FurnitureConfig;
+};
+
+/** scelte del configuratore: tutte facoltative, senza scelta vale quella del tipo e dello stile */
+export type FurnitureConfig = {
+  body?: MaterialKey;
+  front?: MaterialKey;
+  detail?: MaterialKey;
+  /** divani */
+  arm?: 'square' | 'slim' | 'round';
+  armW?: number;
+  armH?: number;
+  seatH?: number;
+  seats?: number;
+  legs?: 'taper' | 'metal' | 'block' | 'hidden';
+  legH?: number;
+  piping?: boolean;
+  pillows?: number;
+  pillowTint?: string;
+  chaiseArm?: boolean;
+  /** contenitori, librerie, letti */
+  doors?: number;
+  doorStyle?: 'slats' | 'plain';
+  rows?: number;
+  cols?: number;
+  handle?: 'groove' | 'knob' | 'bar' | 'none';
+  shelves?: number;
+  head?: 'panel' | 'slats' | 'upholstered';
+  headH?: number;
 };
 
 export type FurnitureStyle = 'moderno' | 'scandinavo' | 'classico' | 'industriale' | 'naturale' | 'scuro';

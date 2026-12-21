@@ -614,6 +614,33 @@ const check = (name, ok, detail = '') => {
     check('Planimetria: il modello 3D è in scala con la larghezza scritta', pp.rooms.length === 3 && Math.abs(wid - 1200) < 25 && (await n.locator('[data-testid=view3d] canvas').count()) === 1, `${Math.round(wid)} cm`);
     await n.close();
 
+    // configuratore del mobile: misure, forma, un solo «Applica»
+    const cf = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    cf.setDefaultTimeout(15000);
+    cf.on('pageerror', (e) => errors.push(e.message));
+    await cf.goto(BASE + '#demo');
+    await cf.waitForSelector('[data-testid="plan"]');
+    await cf.locator('[data-testid="item-sofa-chaise"]').first().click({ force: true });
+    await cf.click('[data-testid=configure]');
+    await cf.waitForSelector('[data-testid=cfg-view] canvas');
+    check('Configuratore: un prodotto vero si può personalizzare solo scollegandolo', (await cf.locator('[data-testid=cfg-arm-round]').count()) === 0 && (await cf.locator('[data-testid=cfg-unlink]').count()) === 1);
+    await cf.click('[data-testid=cfg-unlink]');
+    await cf.click('[data-testid=cfg-tab-forma]');
+    await cf.click('[data-testid=cfg-arm-round]');
+    await cf.click('[data-testid=cfg-legs-metal]');
+    await cf.click('[data-testid=cfg-tab-misure]');
+    await cf.fill('[data-testid=cfg-w]', '260');
+    await cf.locator('[data-testid=cfg-w]').press('Enter');
+    check('Configuratore: dice se il mobile ci sta mentre lo cambi', /Ci sta|Non ci sta/.test(await cf.locator('[data-testid=cfg-fit]').innerText()));
+    await cf.click('[data-testid=cfg-apply]');
+    await cf.waitForSelector('[data-testid=configurator]', { state: 'detached' });
+    await cf.locator('[data-testid=item-sofa-chaise]').first().click({ force: true });
+    await cf.click('[data-testid=configure]');
+    const cw = await cf.locator('[data-testid=cfg-w]').inputValue();
+    const arm = await cf.locator('[data-testid=cfg-arm-round]').getAttribute('aria-pressed').catch(() => null) ?? await cf.locator('[data-testid=cfg-arm-round]').getAttribute('aria-checked');
+    check('Configuratore: «Applica» salva misure e forma', cw === '260' && arm === 'true', `${cw} cm, ${arm}`);
+    await cf.close();
+
     check('Nessun errore JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     check('Esecuzione', false, e.message);

@@ -66,8 +66,10 @@ export function applyStyle(spec: ModelSpec, style: FurnitureStyle | undefined, t
   if (s.family === 'custom') s.parts = s.parts.map((p) => (p.mat ? { ...p, mat: swap(p.mat) } : p));
   if (s.family === 'sofa') {
     s.legStyle = style === 'industriale' || style === 'scuro' ? 'metal' : style === 'classico' ? 'block' : 'taper';
+    if (s.legStyle === 'metal') s.mats.detail = 'metallo-nero';
     s.armStyle = style === 'classico' ? 'round' : style === 'industriale' ? 'slim' : style === 'scandinavo' ? 'slim' : s.armStyle;
   }
+  if (s.family === 'sofa' && s.armStyle === 'slim' && s.armW > 11) s.armW = 11;
   if (s.family === 'drawer-chest') s.handle = style === 'classico' ? 'knob' : style === 'industriale' ? 'bar' : style === 'scandinavo' ? 'knob' : s.handle;
   if (s.family === 'bed-frame') s.headStyle = style === 'classico' ? 'panel' : style === 'scandinavo' || style === 'naturale' ? 'slats' : 'upholstered';
   if (s.family === 'desk') s.legStyle = style === 'industriale' ? 'trestle' : style === 'scandinavo' ? 'round' : s.legStyle;

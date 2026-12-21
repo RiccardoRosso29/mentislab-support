@@ -226,7 +226,7 @@ const KIVIK: ShapeSheet = {
       legStyle: 'block',
       seatCushions: seats,
       pillows: false,
-      // con la chaise: un posto è la chaise, larga quanto un posto più il bracciolo che le sta sopra
+      // con la chaise: un posto è la chaise, che prosegue la seduta accanto al bracciolo (la larghezza lo comprende)
       ...(m.w > 200 ? { chaiseSeat: seatsW / seats + armW } : {}),
     } as Partial<Sofa>;
   },
@@ -323,7 +323,7 @@ export function productModel(p: Product, it?: Item): ProductModel | null {
   // nella categoria dei divani con chaise ci sono anche divani dritti: la chaise solo se il nome la dice
   if (item.type === 'sofa-chaise' && !hasChaise(p)) item = { ...item, type: 'sofa' };
   const shape = shapeFor(p);
-  let g = genericModel(shape ? { ...item, style: undefined } : item);
+  let g = genericModel({ ...item, config: undefined, ...(shape ? { style: undefined } : {}) });
   if (!g) return null;
   let spec = g.spec;
   if (shape?.sofa && spec.family === 'sofa') {
@@ -331,7 +331,7 @@ export function productModel(p: Product, it?: Item): ProductModel | null {
     const { chaiseSeat, ...rest } = patch;
     const s = { ...spec, ...rest } as Extract<ModelSpec, { family: 'sofa' }>;
     if (s.chaise) {
-      // la chaise sotto il bracciolo: entrambi i braccioli restano, la chaise prende un posto
+      // entrambi i braccioli restano, la chaise prende un posto
       s.arms = 'both';
       s.chaise = { ...s.chaise, w: chaiseSeat ?? s.chaise.w, underArm: true };
       s.seatCushions = Math.max(1, (s.seatCushions ?? 1) - 1);

@@ -235,20 +235,12 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   }
   // chaise longue
   if (ch) {
-    const cx = ch.side === 'left' ? -w / 2 + ch.w / 2 : w / 2 - ch.w / 2;
-    out.push(rbox(cx, -d / 2 + (d - 0.01) / 2, baseZ, ch.w, d - 0.01, baseTop - baseZ, body, 2));
-    if (ch.underArm) {
-      // il cuscino della chaise sta accanto al bracciolo; davanti al bracciolo un secondo cuscino copre tutta la larghezza
-      const aw = ch.side === 'left' ? armL : armR;
-      const sgn = ch.side === 'left' ? 1 : -1;
-      const ccx = cx + (sgn * aw) / 2;
-      // dietro, accanto al bracciolo; davanti al bracciolo un piano unico largo quanto tutta la chaise
-      const backL = mainD - s.backD;
-      out.push({ ...rbox(ccx, -d / 2 + s.backD + backL / 2 + 0.5, baseTop, ch.w - aw - 0.8, backL - 0.8, cushT, front, 5), shape: 'cushion' });
-      const fd = d - mainD;
-      if (fd > 10) out.push({ ...rbox(cx, -d / 2 + mainD + fd / 2 + 0.2, baseTop, ch.w - 1.4, fd - 1.4, cushT, front, 5), shape: 'cushion' });
-      out.push({ ...box(cx, d / 2 - 1.9, baseTop + cushT - 3.2, ch.w - 7, 1.3, 1.3, front), shape: 'cyl', axis: 'x' });
-    } else out.push({ ...rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, ch.w - 3, d - s.backD - 1.5, cushT, front, 5), shape: 'cushion' });
+    // la chaise prosegue la seduta: se c'è il bracciolo dal suo lato, parte subito dopo
+    const aw = ch.underArm ? (ch.side === 'left' ? armL : armR) : 0;
+    const cw = ch.w - aw;
+    const cx = (ch.side === 'left' ? -1 : 1) * (w / 2 - aw - cw / 2);
+    out.push(rbox(cx, -d / 2 + (d - 0.01) / 2, baseZ, cw, d - 0.01, baseTop - baseZ, body, 2));
+    out.push({ ...rbox(cx, -d / 2 + s.backD + (d - s.backD) / 2 + 0.5, baseTop, cw - (aw ? 0.8 : 3), d - s.backD - 1.5, cushT, front, 5), shape: 'cushion' });
   }
   // cuscini di seduta
   const seatX0 = -w / 2 + armL;
@@ -273,7 +265,7 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
   }
   // cuscini decorativi ai due lati, appoggiati allo schienale (solo divani, non poltrone)
   const pil = Math.min(44, bw * 0.62, h - s.seatH - 6);
-  if (s.seatCushions >= 2 && pil > 25 && s.pillows !== false) {
+  if (s.seatCushions >= 2 && pil > 25 && s.pillows !== false && s.pillows !== 0) {
     const py = -d / 2 + s.backD + bD + 8;
     const ends = [-w / 2 + armL + pil / 2 + 4, w / 2 - armR - pil / 2 - 4];
     ends.forEach((x, i) => out.push({ ...rbox(x, py, s.seatH - 2, pil, 13, pil, 'lana', 5), shape: 'cushion', tilt: 16, tiltDir: i ? 350 : 10 }));
@@ -287,7 +279,8 @@ function sofa(s: Sofa, m: Dims, body: MaterialKey, front: MaterialKey, detail: M
     for (const [x, y] of corners(w - 10, mainD - 10))
       out.push({ ...box(x, y + yMain, 0, lw, lw, legH, detail), shape, taper: 0.6, ...(splay ? { tilt: splay, tiltDir: (Math.atan2(-Math.sign(x), Math.sign(y)) * 180) / Math.PI } : {}) });
     if (ch) {
-      const cx = ch.side === 'left' ? -w / 2 + 5 : w / 2 - 5;
+      const aw = ch.underArm ? s.armW : 0;
+      const cx = (ch.side === 'left' ? -1 : 1) * (w / 2 - aw - 5);
       out.push({ ...box(cx, d / 2 - 5, 0, lw, lw, legH, detail), shape, taper: 0.6 });
     }
   }

@@ -116,7 +116,11 @@ export type Sofa = {
   /** altezza del telaio dello schienale, quando i cuscini lo superano (predefinito: tutta l'altezza) */
   backFrameH?: number;
   /** cuscini decorativi ai lati (predefinito sì; no per i prodotti veri che non li hanno nelle foto) */
-  pillows?: boolean;
+  pillows?: boolean | number;
+  pillowMat?: MaterialKey;
+  pillowTint?: string;
+  /** bordino cucito lungo i cuscini e i braccioli (predefinito sì) */
+  piping?: boolean;
   seatCushions: number;
   backCushions: number;
   /** profondità dello schienale */
@@ -124,6 +128,7 @@ export type Sofa = {
   legH: number;
   legStyle: 'block' | 'taper' | 'metal' | 'hidden';
   /** chaise longue integrata: lato e larghezza (la profondità totale è quella del prodotto) */
+  /** underArm: c'è il bracciolo anche dal lato della chaise; la chaise prosegue la seduta accanto al bracciolo (w lo comprende) */
   chaise?: { side: 'left' | 'right'; w: number; d?: number; underArm?: boolean };
 };
 
@@ -204,6 +209,10 @@ export type Custom = { family: 'custom'; parts: CustomPart[] };
 export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame | Custom) & {
   /** materiali: corpo, frontali/cuscini, gambe/dettagli */
   mats: { body: MaterialKey; front?: MaterialKey; detail?: MaterialKey };
+  /** quante ante mostra il modello realistico (senza, si contano dalla larghezza) */
+  modules?: number;
+  /** ante lisce al posto dei listelli */
+  plainDoors?: boolean;
   /** cosa è certo e cosa è stimato, detto all'utente */
   source: string;
 };

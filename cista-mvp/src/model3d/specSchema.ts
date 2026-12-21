@@ -90,7 +90,7 @@ export const MODEL_SPEC_SCHEMA = {
               side: en(['left', 'right'], 'lato della chaise guardando il divano di fronte'),
               w: num('larghezza chaise'),
               d: num('profondità chaise'),
-              underArm: { type: 'boolean', description: 'la chaise passa sotto il bracciolo del suo lato (il bracciolo resta solo dietro)' },
+              underArm: { type: 'boolean', description: 'c’è il bracciolo anche dal lato della chaise: la chaise prosegue la seduta accanto al bracciolo, che si ferma prima; w comprende il bracciolo' },
             },
             required: ['side', 'w'],
             additionalProperties: false,

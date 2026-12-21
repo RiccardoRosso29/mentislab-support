@@ -191,7 +191,7 @@ export function demoProject(): Project {
   const bed = real(it('bed', 195.6, 1043.9, 270, 160, 200, 105), 'az-it-b0fkbgxbkm'); // BS COM 160 × 190 (Amazon)
   const ns = it('nightstand', 132.2, 974.9, 270, 25, 30, 50);
   p.items = [
-    real(it('sofa-chaise', 373, 965, 270, 228, 88, 86, { params: { chaiseDepth: 160, chaiseWidth: 84, chaiseSide: 1 } }), 'ikea-it-s39443054'), // KIVIK
+    real(it('sofa-chaise', 373, 965, 270, 228, 88, 86, { params: { chaiseDepth: 160, chaiseWidth: 102, chaiseArmW: 26, chaiseSide: 1 } }), 'ikea-it-s39443054'), // KIVIK
     real(it('coffee-table', 450, 995, 270, 107, 56, 40), 'ikea-it-90449905', { buy: 'bought' }), // LACK
     real(it('tv-unit', 568.2, 998.6, 90, 123, 35, 49), 'ikea-it-80294503', { buy: 'bought' }), // BESTÅ
     it('tv', 567.4, 998.6, 90, 123, 8, 76, { z: 50, buy: 'have' }),

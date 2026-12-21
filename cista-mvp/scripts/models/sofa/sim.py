@@ -6,11 +6,15 @@ sc=bpy.context.scene
 if kind=='seat': W,D,H=.765,.78,.145
 elif kind=='back': W,D,H=.765,.43,.12
 elif kind=='arm': W,D,H=.95,.51,.165
+elif kind=='slim': W,D,H=.95,.51,.085
+elif kind=='round': W,D,H=.18,.50,.95     # cucito sul fronte e sul retro: la fascia passa sopra tutta tonda
+elif kind=='pillow': W,D,H=.48,.48,.012
 else: raise SystemExit(kind)
 res=g('res',.013)
 nx,ny,nz=[max(2,round(v/res)) for v in (W,D,H)]
 r=g('corner',.045)
 def corner(x,y):
+    r=.0895 if kind=='round' and y>0 else globals()['r']
     # angoli in pianta raccordati (cuciti tondi)
     ax,ay=W/2-r,D/2-r; dx,dy=abs(x)-ax,abs(y)-ay
     if dx>0 and dy>0:
@@ -32,7 +36,7 @@ for k in range(nz):
         faces.append([V(i,0,k),V(i+1,0,k),V(i+1,0,k+1),V(i,0,k+1)]); faces.append([V(i,ny,k),V(i,ny,k+1),V(i+1,ny,k+1),V(i+1,ny,k)])
     for j in range(ny):
         faces.append([V(0,j,k),V(0,j,k+1),V(0,j+1,k+1),V(0,j+1,k)]); faces.append([V(nx,j,k),V(nx,j+1,k),V(nx,j+1,k+1),V(nx,j,k+1)])
-rng=np.random.default_rng(int(g('seed',4)))
+rest=np.array(verts); rng=np.random.default_rng(int(g('seed',4)))
 verts=np.array(verts); verts+=rng.normal(0,.0006,verts.shape)
 me=bpy.data.meshes.new('c'); me.from_pydata(verts.tolist(),[],faces); ob=bpy.data.objects.new('c',me); sc.collection.objects.link(ob)
 sg=ob.vertex_groups.new(name='seam'); sg.add(sorted(seam),1.0,'REPLACE')
@@ -57,5 +61,5 @@ loops=[]
 for k in(0,nz):
     ring=[(i,0,k) for i in range(nx)]+[(nx,j,k) for j in range(ny)]+[(i,ny,k) for i in range(nx,0,-1)]+[(0,j,k) for j in range(ny,0,-1)]
     loops.append([vid[c] for c in ring])
-np.savez(out,co=co,faces=np.array(faces),loops=np.array(loops),W=W,D=D,H=H)
+np.savez(out,rest=rest,co=co,faces=np.array(faces),loops=np.array(loops),W=W,D=D,H=H)
 print(kind,'t',round(time.time()-t,1),'v',len(co),'bbox',co.min(0).round(3),co.max(0).round(3))

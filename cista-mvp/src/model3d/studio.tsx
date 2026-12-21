@@ -10,7 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildObject, disposeObject } from './three';
 import type { ModelSpec } from './spec';
 import type { Dims } from './build';
-import { buildMeshObject, meshModelNow, meshRuleFor, onMeshModelReady } from './meshModels';
+import { buildRealistic, meshModelNow, meshRuleFor, onMeshModelReady } from './meshModels';
 import type { Item } from '../model/types';
 
 /** luce ambiente da «stanza bianca»: riflessi e ombre morbide credibili senza file HDR da scaricare */
@@ -42,8 +42,8 @@ export function FurnitureObject({ type, spec, dims, tint }: { type: Item['type']
   useEffect(() => (rule ? onMeshModelReady(() => (bump((n) => n + 1), invalidate())) : undefined), [rule, invalidate]);
   const base = rule ? meshModelNow(rule.id) : null;
   const obj = useMemo(
-    () => (rule && base ? buildMeshObject(base, rule, dims, spec.mats, tint) : null),
-    [rule, base, dims.w, dims.d, dims.h, spec.mats.body, spec.mats.front, spec.mats.detail, tint], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (rule && base ? buildRealistic(base, rule, dims, spec, tint) : null),
+    [rule, base, dims.w, dims.d, dims.h, spec, tint], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => () => obj?.traverse((c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry.dispose()), [obj]);
   if (!obj) return <ProductObject spec={spec} dims={dims} tint={tint} />;

@@ -4,6 +4,7 @@ import type { MaterialKey, ModelSpec } from './spec';
 import type { Dims } from './build';
 import { MAT_TEX } from './texlib';
 import { LOOKS, materialFor } from './three';
+import { buildSofaKit } from './sofaKit';
 
 /**
  * Modelli 3D realistici scaricati (Poly Haven, licenza CC0: uso commerciale libero; autori in assets/models/credits.json)
@@ -22,8 +23,8 @@ import { LOOKS, materialFor } from './three';
  */
 
 type Zone = [number, number, 0 | 1];
-type Group = { node: 'body' | 'door'; part: 'body' | 'front' | 'detail'; tex: number; v: number; i: number; big: boolean; q0: number[]; q1: number[]; pos: number; nor: number; uv: number; idx: number };
-type Meta = { src: string; tex: number; size: [number, number, number]; zones: Zone[][]; groups: Group[]; doors?: { x0: number; x1: number; gap: number; dx0: number; dw: number } };
+type Group = { node: string; pipe?: boolean; part: 'body' | 'front' | 'detail'; tex: number; v: number; i: number; big: boolean; q0: number[]; q1: number[]; pos: number; nor: number; uv: number; idx: number };
+type Meta = { src: string; tex: number; size: [number, number, number]; zones: Zone[][]; groups: Group[]; /** kit a pezzi: ingombro di ogni pezzo */ pieces?: Record<string, { lo: number[]; hi: number[] }>; doors?: { x0: number; x1: number; gap: number; dx0: number; dw: number } };
 
 const METAS = import.meta.glob('../assets/models/*/meta.json', { eager: true, import: 'default' }) as Record<string, Meta>;
 const BINS = import.meta.glob('../assets/models/*/mesh.bin', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -33,7 +34,8 @@ const metaOf = (id: string) => METAS[`../assets/models/${id}/meta.json`];
 export type MeshModelId = 'table' | 'chair' | 'cabinet' | 'coffee' | 'armchair' | 'nightstand' | 'stool' | 'pendant' | 'sofa';
 type Rule = {
   id: MeshModelId;
-  mode: 'zones' | 'proportional';
+  /** kit: pezzi montati secondo la scheda del mobile (vedi sofaKit) */
+  mode: 'zones' | 'proportional' | 'kit';
   door?: number;
   roles: Record<Group['part'], 'body' | 'front' | 'detail'>;
   /** parti imbottite: devono restare un tessuto o una pelle (un prodotto in legno non fa un cuscino di legno) */
@@ -43,7 +45,7 @@ type Rule = {
 };
 
 const SOFT_KEYS = new Set<MaterialKey>(['cuoio', 'similpelle-bianca', 'pelle-cognac', 'pelle-marrone', 'velluto-blu', 'lana', 'spugna', 'materasso', 'biancheria']);
-const isSoft = (k: MaterialKey) => LOOKS[k].tex === 'fabric' || SOFT_KEYS.has(k) || !!MAT_TEX[k]?.bump;
+export const isSoft = (k: MaterialKey) => LOOKS[k].tex === 'fabric' || SOFT_KEYS.has(k) || !!MAT_TEX[k]?.bump;
 
 const SAME = { body: 'body', front: 'front', detail: 'detail' } as const;
 
@@ -59,8 +61,10 @@ const RULES: Partial<Record<Item['type'], Rule>> = {
   chair: { id: 'chair', mode: 'proportional', roles: { body: 'body', front: 'front', detail: 'body' }, soft: 'front' },
   sideboard: { id: 'cabinet', mode: 'zones', door: 80, roles: SAME },
   'tv-unit': { id: 'cabinet', mode: 'zones', door: 70, roles: SAME },
-  // divano nostro (scripts/models/sofa): cuscini ripetuti, uno ogni ~75 cm
-  sofa: { id: 'sofa', mode: 'zones', door: 75, roles: SAME, soft: 'front' },
+  // divani nostri (scripts/models/sofa): pezzi componibili
+  sofa: { id: 'sofa', mode: 'kit', roles: SAME, soft: 'front' },
+  'sofa-chaise': { id: 'sofa', mode: 'kit', roles: SAME, soft: 'front' },
+  'sofa-bed': { id: 'sofa', mode: 'kit', roles: SAME, soft: 'front' },
   wardrobe: { id: 'cabinet', mode: 'zones', door: 50, roles: SAME },
 };
 
@@ -71,7 +75,7 @@ export function meshRuleFor(type: Item['type']): Rule | null {
 
 // ---------- geometria di base (caricata una volta per modello) ----------
 
-type Base = { meta: Meta; parts: { g: Group; pos: Float32Array; nor: Float32Array; uv1: Float32Array; idx: Uint16Array | Uint32Array }[]; nor: THREE.Texture[]; arm: THREE.Texture[] };
+export type Base = { meta: Meta; parts: { g: Group; pos: Float32Array; nor: Float32Array; uv1: Float32Array; idx: Uint16Array | Uint32Array }[]; nor: THREE.Texture[]; arm: THREE.Texture[]; /** ombre con i pezzi vicini accostati */ ctx: (THREE.Texture | null)[] };
 const bases = new Map<MeshModelId, Promise<Base>>();
 const ready = new Map<MeshModelId, Base>();
 
@@ -122,7 +126,7 @@ export function onMeshModelReady(f: () => void) {
 export function baseFromBuffer(id: MeshModelId, buf: ArrayBuffer): Base {
   const meta = metaOf(id);
   const k = Array.from({ length: meta.tex ?? 1 }, (_, i) => i);
-  return { meta, parts: decode(meta, buf), nor: k.map((i) => tex(JPGS[`../assets/models/${id}/nor${i}.jpg`], false)), arm: k.map((i) => tex(JPGS[`../assets/models/${id}/arm${i}.jpg`], false)) };
+  return { meta, parts: decode(meta, buf), nor: k.map((i) => tex(JPGS[`../assets/models/${id}/nor${i}.jpg`], false)), arm: k.map((i) => tex(JPGS[`../assets/models/${id}/arm${i}.jpg`], false)), ctx: k.map((i) => (JPGS[`../assets/models/${id}/ctx${i}.jpg`] ? tex(JPGS[`../assets/models/${id}/ctx${i}.jpg`], false) : null)) };
 }
 
 /** byte del file: nell'anteprima a file unico è incorporato nella pagina (data:), e lì si decodifica senza rete */
@@ -254,8 +258,8 @@ function addWeave(m: THREE.MeshStandardMaterial, weave: THREE.Texture, k: number
 
 const M = 0.01;
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, id: MeshModelId, t: number) {
-  const ck = `${id}|${t}|${key}|${tint ?? ''}`;
+export function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, id: MeshModelId, t: number, near = false) {
+  const ck = `${id}|${t}|${near && base.ctx[t] ? 'n' : ''}|${key}|${tint ?? ''}`;
   let m = matCache.get(ck);
   if (!m) {
     m = materialFor(key, tint).clone();
@@ -266,18 +270,24 @@ function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, i
     // y invertita: le texture sono in convenzione glTF (v verso il basso) e la tangente è ricavata dalle coordinate
     m.normalScale = new THREE.Vector2(1, -1);
     if (weave) addWeave(m, weave, k);
-    m.aoMap = base.arm[t] ?? null;
+    m.aoMap = (near && base.ctx[t]) || (base.arm[t] ?? null);
     m.aoMapIntensity = 1;
     matCache.set(ck, m);
   }
   return m;
 }
 
+/** il mobile realistico secondo la sua scheda: montato a pezzi (divani) o adattato alle misure (gli altri) */
+export function buildRealistic(base: Base, rule: Rule, dims: Dims, spec: ModelSpec, tint?: string): THREE.Group {
+  if (rule.mode === 'kit' && spec.family === 'sofa') return buildSofaKit(base, spec, dims, tint);
+  return buildMeshObject(base, rule, dims, spec.mats, tint, spec.modules, spec.plainDoors);
+}
+
 /**
  * Costruisce il modello adattato: gruppo con origine al centro della base e fronte verso +z (come buildObject).
  * `mats` sono i materiali del mobile (dal catalogo o dal prodotto abbinato), `tint` il colore della variante.
  */
-export function buildMeshObject(base: Base, rule: Rule, dims: Dims, mats: ModelSpec['mats'], tint?: string): THREE.Group {
+export function buildMeshObject(base: Base, rule: Rule, dims: Dims, mats: ModelSpec['mats'], tint?: string, modules?: number, plain = false): THREE.Group {
   const { meta } = base;
   const [fx, fy, fz] = fitMaps(meta, rule, dims);
   const g = new THREE.Group();
@@ -287,13 +297,47 @@ export function buildMeshObject(base: Base, rule: Rule, dims: Dims, mats: ModelS
     const d = meta.doors;
     const X0 = fx.f(d.x0);
     const X1 = fx.f(d.x1);
-    const n = Math.max(1, Math.round((X1 - X0) / (rule.door ?? 80)));
+    const n = modules ?? Math.max(1, Math.round((X1 - X0) / (rule.door ?? 80)));
     const w = (X1 - X0 - (n - 1) * d.gap) / n;
     doors = Array.from({ length: n }, (_, k) => ({ x0: X0 + k * (w + d.gap), w, sx: w / d.dw }));
   }
+  if (meta.doors) {
+    // pannello dell'anta: dietro i listelli (non si vede l'interno) oppure, con le ante lisce, al loro posto
+    const parts = base.parts.filter((p) => p.g.node === 'door');
+    const y0 = Math.min(...parts.map((p) => fy.f(p.g.q0[1])));
+    const y1 = Math.max(...parts.map((p) => fy.f(p.g.q1[1])));
+    const zb = Math.min(...parts.map((p) => fz.f(p.g.q0[2])));
+    const zf = Math.max(...parts.map((p) => fz.f(p.g.q1[2])));
+    const z1 = plain ? zf - 0.6 : zb + (zf - zb) * 0.35;
+    const key = partMaterial(rule, 'front', mats);
+    const rep = MAT_TEX[key]?.cm ?? 100;
+    for (const dr of doors) {
+      const W = dr.w + (plain ? 0 : meta.doors.gap);
+      const geo = new THREE.BoxGeometry(W * M, (y1 - y0) * M, 1 * M);
+      const uv = geo.attributes.uv as THREE.BufferAttribute;
+      // venatura in verticale, in centimetri veri
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * (y1 - y0)) / rep, (dr.x0 + uv.getX(i) * W) / rep);
+      const mesh = new THREE.Mesh(geo, materialFor(key, tint && (key === mats.body || key === mats.front) ? tint : undefined));
+      mesh.position.set((dr.x0 + dr.w / 2) * M, ((y0 + y1) / 2) * M, (z1 - 0.5) * M);
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+      if (plain) {
+        // maniglia a barra vicino al bordo di apertura
+        const H = Math.min(32, (y1 - y0) * 0.35);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.2 * M, H * M, 1.6 * M), materialFor(mats.detail ?? 'metallo-nero'));
+        bar.position.set((dr.x0 + dr.w - 4) * M, ((y0 + y1) / 2) * M, (zf + 0.2) * M);
+        bar.castShadow = true;
+        g.add(bar);
+      }
+    }
+  }
   for (const p of base.parts) {
-    const role = rule.roles[p.g.part];
-    const key = partMaterial(rule, p.g.part, mats);
+    const door = p.g.node === 'door';
+    if (plain && door) continue;
+    // tutta l'anta (cornice e listelli) è del materiale dei frontali
+    const part = door ? 'front' : p.g.part;
+    const role = rule.roles[part];
+    const key = partMaterial(rule, part, mats);
     const useTint = tint && (role === 'body' || role === 'front') && (key === mats.body || key === mats.front) ? tint : undefined;
     const look = LOOKS[key];
     const rep = MAT_TEX[key]?.cm ?? (look.tex === 'fabric' ? 25 : look.tex ? 120 : 100);

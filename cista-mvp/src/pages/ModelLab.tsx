@@ -14,26 +14,27 @@ import { RenderDialog } from '../editor/RenderDialog';
 
 const M = 0.01;
 
+/** etichetta della quota: sempre grande uguale sullo schermo, qualunque sia la distanza (un armadio o un comodino) */
 function labelSprite(text: string) {
   const c = document.createElement('canvas');
   const g = c.getContext('2d')!;
   const fs = 44;
-  g.font = `600 ${fs}px "Barlow Condensed", system-ui, sans-serif`;
+  g.font = `700 ${fs}px "DM Sans", system-ui, sans-serif`;
   const tw = g.measureText(text).width;
-  c.width = Math.ceil(tw + 28);
-  c.height = fs + 20;
-  g.font = `600 ${fs}px "Barlow Condensed", system-ui, sans-serif`;
-  g.fillStyle = '#1f4fd8';
+  c.width = Math.ceil(tw + 40);
+  c.height = fs + 28;
+  g.font = `700 ${fs}px "DM Sans", system-ui, sans-serif`;
+  g.fillStyle = '#16181d';
   g.beginPath();
-  g.roundRect(0, 0, c.width, c.height, 12);
+  g.roundRect(0, 0, c.width, c.height, 22);
   g.fill();
   g.fillStyle = '#fff';
   g.textBaseline = 'middle';
-  g.fillText(text, 14, c.height / 2 + 2);
+  g.fillText(text, 20, c.height / 2 + 2);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
-  const hM = 0.065;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false }));
+  const hM = 1;
   s.scale.set((hM * c.width) / c.height, hM, 1);
   s.renderOrder = 10;
   return s;
@@ -43,7 +44,7 @@ function labelSprite(text: string) {
 export function Quotes({ w, d, h }: { w: number; d: number; h: number }) {
   const group = useMemo(() => {
     const g = new THREE.Group();
-    const mat = new THREE.LineBasicMaterial({ color: '#1f4fd8', depthTest: false });
+    const mat = new THREE.LineBasicMaterial({ color: '#16181d', depthTest: false });
     const off = 10;
     const tick = 4;
     const seg = (a: number[], b: number[]) => {
@@ -66,17 +67,28 @@ export function Quotes({ w, d, h }: { w: number; d: number; h: number }) {
     seg([xr - tick, 0.5, -d / 2], [xr + tick, 0.5, -d / 2]);
     seg([xr - tick, 0.5, d / 2], [xr + tick, 0.5, d / 2]);
     const ld = labelSprite(`${fmtCm(d)} cm`);
-    ld.position.set(xr * M + 0.06, 0.04, 0);
+    ld.position.set(xr * M + 0.06, 0.04, (-d / 6) * M);
     g.add(ld);
     // altezza: spigolo davanti a destra
     seg([xr, 0, zf], [xr, h, zf]);
     seg([xr - tick, h, zf], [xr + tick, h, zf]);
     const lh = labelSprite(`${fmtCm(h)} cm`);
-    lh.position.set(xr * M + 0.08, (h / 2) * M, zf * M);
+    lh.position.set(xr * M + 0.02, h * 0.66 * M, zf * M);
     g.add(lh);
     g.userData.overlay = true;
     return g;
   }, [w, d, h]);
+  // alte 26 px (22 sui riquadri piccoli) a qualunque distanza e in qualunque finestra
+  const size = useThree((x) => x.size);
+  const fov = useThree((x) => (x.camera as THREE.PerspectiveCamera).fov);
+  useMemo(() => {
+    const k = ((size.height < 420 ? 22 : 26) / size.height) * 2 * Math.tan((fov * Math.PI) / 360);
+    group.traverse((o) => {
+      if (!(o instanceof THREE.Sprite)) return;
+      o.userData.ratio ??= o.scale.x / o.scale.y;
+      o.scale.set(k * o.userData.ratio, k, 1);
+    });
+  }, [group, size.height, fov]);
   return <primitive object={group} />;
 }
 
@@ -113,6 +125,7 @@ export function Orbit({ w, d, h, view }: { w: number; d: number; h: number; view
     };
   }, [camera, gl, invalidate]);
   const { size } = useThree();
+  const fit = useRef<{ view: LabView; dist: number } | null>(null);
   useEffect(() => {
     // inquadra tutto il mobile, quote comprese, anche in verticale sul telefono
     const c = ref.current!;
@@ -121,9 +134,14 @@ export function Orbit({ w, d, h, view }: { w: number; d: number; h: number; view
     const vf = (cam.fov * Math.PI) / 180;
     const hf = 2 * Math.atan(Math.tan(vf / 2) * (size.width / size.height));
     const dist = (r / Math.sin(Math.min(vf, hf) / 2)) * 1.05;
+    const oldTarget = c.target.clone();
     c.target.set(0, (h / 2) * M * 0.9, 0);
-    const dir = new THREE.Vector3(...LAB_VIEWS[view].dir).normalize();
-    camera.position.copy(c.target).addScaledVector(dir, dist);
+    // cambiano solo le misure (configuratore): resta l'angolo scelto col dito, si adatta la distanza
+    const keep = fit.current?.view === view;
+    const dir = keep ? camera.position.clone().sub(oldTarget).normalize() : new THREE.Vector3(...LAB_VIEWS[view].dir).normalize();
+    const zoom = keep ? camera.position.distanceTo(oldTarget) / fit.current!.dist : 1;
+    fit.current = { view, dist };
+    camera.position.copy(c.target).addScaledVector(dir, dist * zoom);
     c.minDistance = dist * 0.35;
     c.maxDistance = dist * 3;
     c.maxPolarAngle = Math.PI / 2 - 0.03;

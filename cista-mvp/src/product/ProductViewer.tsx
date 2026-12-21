@@ -31,7 +31,7 @@ export default function ProductViewer({ product }: { product: Product }) {
         <color attach="background" args={['#eef0f0']} />
         <StudioEnvironment intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#b9b2a8', 0.35]} />
-        <directionalLight position={[2.5, 4.5, 3.2]} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.02} />
+        <directionalLight position={[-3.4, 4.6, 2.2]} intensity={1.8} shadow-radius={5} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.02} />
         {real && <ProductObject spec={real.spec} dims={dims} />}
         {generic && (
           <FurnitureObject type={product.category} spec={generic.spec} dims={generic.dims} tint={generic.tint} />

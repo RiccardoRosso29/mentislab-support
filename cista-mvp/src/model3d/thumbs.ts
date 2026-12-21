@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildObject, disposeObject } from './three';
-import { buildMeshObject, loadMeshModel, meshModelNow, meshRuleFor } from './meshModels';
+import { buildRealistic, loadMeshModel, meshModelNow, meshRuleFor } from './meshModels';
 import type { Item } from '../model/types';
 import { texturesSettled } from './texlib';
 import type { ModelSpec } from './spec';
@@ -44,7 +44,7 @@ function shoot(spec: ModelSpec, dims: Dims, tint?: string, type?: Item['type']):
   // mobili con un modello realistico (meshModels): la foto è quella del modello adattato alle misure
   const rule = type ? meshRuleFor(type) : null;
   const base = rule ? meshModelNow(rule.id) : null;
-  const obj = rule && base ? buildMeshObject(base, rule, dims, spec.mats, tint) : buildObject(spec, dims, { tint });
+  const obj = rule && base ? buildRealistic(base, rule, dims, spec, tint) : buildObject(spec, dims, { tint });
   scene.add(obj);
   const sun = new THREE.DirectionalLight('#fff6ea', 1.6);
   const big = Math.max(dims.w, dims.d, dims.h) / 100;

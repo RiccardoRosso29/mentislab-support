@@ -2,7 +2,9 @@ import type { Item } from '../model/types';
 import type { CustomPart, MaterialKey, ModelSpec } from './spec';
 import type { Dims } from './build';
 import { applyStyle } from './styles';
+import { applyConfig } from './config';
 import { moreSpec } from './genericMore';
+import { chaiseArmW } from '../model/furniture';
 
 /**
  * Mobili generici (quelli senza un prodotto vero) costruiti con le stesse famiglie dei prodotti reali:
@@ -322,7 +324,7 @@ export function genericSpec(it: Item): ModelSpec | null {
     case 'sofa-bed':
     case 'armchair': {
       const arm = it.type === 'armchair' ? 14 : 18;
-      const seats = it.type === 'armchair' ? 1 : w > 190 ? 3 : 2;
+      const seats = it.type === 'armchair' ? 1 : Math.max(1, Math.min(5, Math.round((w - 36) / 75)));
       return {
         family: 'sofa',
         seatH: Math.min(45, h * 0.52),
@@ -333,7 +335,7 @@ export function genericSpec(it: Item): ModelSpec | null {
         seatCushions: seats,
         backCushions: seats,
         backD: Math.min(22, d * 0.24),
-        legH: 9,
+        legH: it.type === 'armchair' ? 9 : 11,
         legStyle: 'taper',
         mats: { body: fabric, front: fabric, detail: 'noce' },
         source: src,
@@ -475,32 +477,33 @@ export function genericSpec(it: Item): ModelSpec | null {
 export function genericModel(it: Item): { spec: ModelSpec; dims: Dims; dy: number } | null {
   if (it.type === 'sofa-chaise') {
     const cd = Math.max(it.d + 20, it.params?.chaiseDepth ?? 160);
-    const cw = it.params?.chaiseWidth ?? 90;
+    const arm = chaiseArmW(it);
+    const cw = Math.max(40 + arm, it.params?.chaiseWidth ?? 90);
     const side = (it.params?.chaiseSide ?? 1) > 0 ? 'right' : 'left';
     const seatW = it.w - cw - 18;
-    const n = Math.max(1, Math.round(seatW / 65));
+    const n = Math.max(1, Math.round(seatW / 75));
     return {
-      spec: applyStyle({
+      spec: applyConfig(applyStyle({
         family: 'sofa',
         seatH: Math.min(45, it.h * 0.52),
         armW: 18,
         armH: Math.min(it.h - 18, 62),
-        arms: side === 'right' ? 'left' : 'right',
+        arms: arm ? 'both' : side === 'right' ? 'left' : 'right',
         armStyle: 'square',
         seatCushions: n,
         backCushions: n + 1,
         backD: Math.min(22, it.d * 0.24),
-        legH: 9,
+        legH: 11,
         legStyle: 'taper',
-        chaise: { side, w: cw, d: cd - it.d },
+        chaise: { side, w: cw, d: cd - it.d, underArm: arm > 0 },
         mats: { body: 'tessuto-grigio-chiaro', front: 'tessuto-grigio-chiaro', detail: 'noce' },
         source: src,
-      }, it.style, it.type),
+      }, it.style, it.type), it.config, it),
       dims: { w: it.w, d: cd, h: it.h },
       dy: (cd - it.d) / 2,
     };
   }
   const raw = genericSpec(it);
-  const spec = raw && applyStyle(raw, it.style, it.type);
+  const spec = raw && applyConfig(applyStyle(raw, it.style, it.type), it.config, it);
   return spec ? { spec, dims: { w: it.w, d: it.d, h: it.h }, dy: 0 } : null;
 }

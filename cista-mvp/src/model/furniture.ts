@@ -79,6 +79,21 @@ const legs = (w: number, d: number, h: number, s = 4, mat: Mat = 'wood'): Part[]
 ];
 const P = (i: Item, k: string, def: number) => i.params?.[k] ?? def;
 
+/** bracciolo dal lato della chaise: la chaise prosegue la seduta, quindi parte dopo il bracciolo (0 = lato aperto) */
+export function chaiseArmW(i: Pick<Item, 'w' | 'params' | 'config' | 'style'>): number {
+  if (i.params?.chaiseArmW != null) return i.params.chaiseArmW;
+  const c = i.config;
+  if (c?.chaiseArm === false) return 0;
+  const slim = c?.arm ? c.arm === 'slim' : i.style === 'industriale' || i.style === 'scandinavo';
+  return Math.min(Math.max(c?.armW ?? (slim ? 11 : 18), 8), 32, Math.floor(i.w * 0.18));
+}
+/** la parte che sporge della chaise: larghezza (senza bracciolo) e centro lungo il divano; «chaiseWidth» comprende il bracciolo */
+function chaiseSpan(i: Item) {
+  const arm = chaiseArmW(i);
+  const cw = Math.max(40, P(i, 'chaiseWidth', 90) - arm);
+  return { cw, cx: P(i, 'chaiseSide', 1) * (i.w / 2 - arm - cw / 2) };
+}
+
 function sofaParts(i: Item, chaise = false): Part[] {
   const { w, d, h } = i;
   const arm = 14;
@@ -99,9 +114,7 @@ function sofaParts(i: Item, chaise = false): Part[] {
   }
   if (chaise) {
     const cd = P(i, 'chaiseDepth', 160);
-    const cwid = P(i, 'chaiseWidth', 90);
-    const side = P(i, 'chaiseSide', 1);
-    const cx = side * (w / 2 - cwid / 2);
+    const { cw: cwid, cx } = chaiseSpan(i);
     out.push(p(cx, -d / 2 + cd / 2, 6, cwid, cd, seatH - 16, 'main', 'round'));
     out.push(p(cx, -d / 2 + cd / 2 + 6, seatH - 10, cwid - 4, cd - 14, 12, 'cushion', 'round'));
   }
@@ -206,11 +219,10 @@ export const FURNITURE: FurnitureDef[] = [
     parts: (i) => sofaParts(i, true),
     footprint: (i) => {
       const cd = P(i, 'chaiseDepth', 160);
-      const cw = P(i, 'chaiseWidth', 90);
-      const side = P(i, 'chaiseSide', 1);
+      const { cw, cx } = chaiseSpan(i);
       return [
         { x: 0, y: 0, w: i.w, d: i.d },
-        { x: side * (i.w / 2 - cw / 2), y: -i.d / 2 + cd / 2, w: cw, d: cd },
+        { x: cx, y: -i.d / 2 + cd / 2, w: cw, d: cd },
       ];
     },
   },

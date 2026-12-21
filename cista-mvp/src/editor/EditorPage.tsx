@@ -1,3 +1,4 @@
+import ConfiguratorHost from '../configurator/ConfiguratorHost';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore, type Tool } from '../model/store';
 import Plan2D from './Plan2D';
@@ -61,7 +62,7 @@ const TOOLS: [Tool, string, string?][] = [
 const KEYS = Object.fromEntries(TOOLS.filter((t) => t[2]).map(([id, , k]) => [k!.toLowerCase(), id])) as Record<string, Tool>;
 
 const HINT: Partial<Record<Tool, string>> = {
-  select: 'Clic per selezionare, trascina per spostare (si aggancia a muri e mobili; Maiusc = libero). Nel 3D: tieni premuto un mobile per spostarlo. Canc elimina, R ruota.',
+  select: 'Clic per selezionare, trascina per spostare (Maiusc = senza aggancio). Nel 3D tieni premuto per spostare. Canc elimina, R ruota.',
   wall: 'Clic per ogni vertice. Digita la lunghezza in cm e premi Invio. Torna al primo punto per chiudere la stanza. Esc per finire. Maiusc disattiva l’aggancio.',
   room: 'Trascina da un angolo all’angolo opposto.',
   garden: 'Trascina il prato del giardino. Poi aggiungi recinzione, alberi, piscina e vialetti dal catalogo Esterno.',
@@ -289,6 +290,7 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
       {pro && <ProDialog onClose={() => setPro(false)} />}
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {versions && <VersionsDialog onClose={() => setVersions(false)} />}
+      <ConfiguratorHost />
       <PhoneNote />
     </div>
   );

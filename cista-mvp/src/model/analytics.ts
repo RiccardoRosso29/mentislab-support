@@ -9,6 +9,8 @@ export type EventName =
   | 'room_closed'
   | 'item_placed'
   | 'slot_search_opened'
+  | 'configurator_opened'
+  | 'configurator_applied'
   | 'product_viewed'
   | 'product_tried_in_3d'
   | 'product_chosen'
