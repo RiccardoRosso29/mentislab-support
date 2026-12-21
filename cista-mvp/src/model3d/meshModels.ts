@@ -30,7 +30,7 @@ const BINS = import.meta.glob('../assets/models/*/mesh.bin', { eager: true, quer
 const JPGS = import.meta.glob('../assets/models/*/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const metaOf = (id: string) => METAS[`../assets/models/${id}/meta.json`];
 
-export type MeshModelId = 'table' | 'chair' | 'cabinet' | 'coffee' | 'armchair' | 'nightstand' | 'stool' | 'pendant';
+export type MeshModelId = 'table' | 'chair' | 'cabinet' | 'coffee' | 'armchair' | 'nightstand' | 'stool' | 'pendant' | 'sofa';
 type Rule = {
   id: MeshModelId;
   mode: 'zones' | 'proportional';
@@ -59,6 +59,8 @@ const RULES: Partial<Record<Item['type'], Rule>> = {
   chair: { id: 'chair', mode: 'proportional', roles: { body: 'body', front: 'front', detail: 'body' }, soft: 'front' },
   sideboard: { id: 'cabinet', mode: 'zones', door: 80, roles: SAME },
   'tv-unit': { id: 'cabinet', mode: 'zones', door: 70, roles: SAME },
+  // divano nostro (scripts/models/sofa): cuscini ripetuti, uno ogni ~75 cm
+  sofa: { id: 'sofa', mode: 'zones', door: 75, roles: SAME, soft: 'front' },
   wardrobe: { id: 'cabinet', mode: 'zones', door: 50, roles: SAME },
 };
 
@@ -225,6 +227,31 @@ export function partMaterial(rule: Rule, part: Group['part'], mats: ModelSpec['m
   return key;
 }
 
+/** somma al rilievo del modello (pieghe, cuciture) quello fine del nostro materiale (trama, venature) */
+function addWeave(m: THREE.MeshStandardMaterial, weave: THREE.Texture, k: number) {
+  m.userData.weave = weave;
+  m.userData.weaveScale = k;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.weaveMap = { value: weave };
+    sh.uniforms.weaveScale = { value: k };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\nuniform sampler2D weaveMap;\nuniform float weaveScale;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+#if defined( USE_NORMALMAP_TANGENTSPACE ) && defined( USE_MAP )
+  vec3 weaveN = texture2D( weaveMap, vMapUv ).xyz;
+  if ( weaveN.z > 0.1 ) { // finché la texture non è caricata è nera
+    weaveN = weaveN * 2.0 - 1.0;
+    weaveN.xy *= weaveScale;
+    normal = normalize( getTangentFrame( - vViewPosition, normal, vMapUv ) * weaveN );
+  }
+#endif`,
+      );
+  };
+  m.customProgramCacheKey = () => 'mesh-model-weave';
+}
+
 const M = 0.01;
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, id: MeshModelId, t: number) {
@@ -233,8 +260,12 @@ function modelMaterial(key: MaterialKey, tint: string | undefined, base: Base, i
   if (!m) {
     m = materialFor(key, tint).clone();
     // rilievo e ombre di contatto del modello vero (secondo set di coordinate), colore e ruvidezza dal nostro materiale
+    const weave = m.normalMap;
+    const k = m.normalScale.x;
     m.normalMap = base.nor[t] ?? null;
-    m.normalScale = new THREE.Vector2(1, 1);
+    // y invertita: le texture sono in convenzione glTF (v verso il basso) e la tangente è ricavata dalle coordinate
+    m.normalScale = new THREE.Vector2(1, -1);
+    if (weave) addWeave(m, weave, k);
     m.aoMap = base.arm[t] ?? null;
     m.aoMapIntensity = 1;
     matCache.set(ck, m);

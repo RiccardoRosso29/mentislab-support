@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { axisMap, baseFromBuffer, fitMaps, meshRuleFor, partMaterial, type MeshModelId } from '../src/model3d/meshModels';
+import { axisMap, baseFromBuffer, buildMeshObject, fitMaps, meshRuleFor, partMaterial, type MeshModelId } from '../src/model3d/meshModels';
 
 const base = (id: MeshModelId) => {
   const b = readFileSync(new URL(`../src/assets/models/${id}/mesh.bin`, import.meta.url));
@@ -39,6 +39,8 @@ describe('modelli realistici adattati alle misure', () => {
       ['dining-table', 180, 90, 75],
       ['sideboard', 160, 45, 75],
       ['wardrobe', 120, 60, 220],
+      ['sofa', 160, 85, 78],
+      ['sofa', 300, 105, 92],
     ];
     for (const [type, w, d, h] of cases) {
       const rule = meshRuleFor(type)!;
@@ -46,9 +48,10 @@ describe('modelli realistici adattati alle misure', () => {
       const [fx, fy, fz] = fitMaps(b.meta, rule, { w, d, h });
       let mn = [Infinity, Infinity, Infinity];
       let mx = [-Infinity, -Infinity, -Infinity];
-      for (const p of b.parts.filter((q) => q.g.node === 'body')) {
+      for (const p of b.parts) {
         for (let i = 0; i < p.g.v; i++) {
-          const v = [fx.f(p.pos[i * 3]), fy.f(p.pos[i * 3 + 1]), fz.f(p.pos[i * 3 + 2])];
+          // i moduli ripetuti (ante, cuscini) in larghezza si dispongono a parte
+          const v = [p.g.node === 'body' ? fx.f(p.pos[i * 3]) : 0, fy.f(p.pos[i * 3 + 1]), fz.f(p.pos[i * 3 + 2])];
           mn = mn.map((a, k) => Math.min(a, v[k]));
           mx = mx.map((a, k) => Math.max(a, v[k]));
         }
@@ -70,6 +73,16 @@ describe('modelli realistici adattati alle misure', () => {
     expect(fy.f(18) - fy.f(0)).toBeCloseTo(18, 1);
   });
 
+  it('il divano si allunga aggiungendo cuscini: braccioli uguali, un cuscino ogni ~75 cm', () => {
+    const b = base('sofa');
+    const rule = meshRuleFor('sofa')!;
+    const count = (w: number) => buildMeshObject(b, rule, { w, d: 95, h: 85 }, { body: 'tessuto-grigio-chiaro', front: 'tessuto-grigio-chiaro', detail: 'noce' }).children.length - 2;
+    expect([150, 200, 240, 300].map(count)).toEqual([2, 2, 3, 4]);
+    const [a] = fitMaps(b.meta, rule, { w: 160, d: 95, h: 85 });
+    const [c] = fitMaps(b.meta, rule, { w: 300, d: 95, h: 85 });
+    expect(a.f(-116) - a.f(-133)).toBeCloseTo(c.f(-116) - c.f(-133), 1);
+  });
+
   it('la sedia cresce in proporzione: nessun asse si allontana più del 12% dagli altri', () => {
     const b = base('chair');
     const maps = fitMaps(b.meta, meshRuleFor('chair')!, { w: 60, d: 50, h: 90 });
@@ -83,7 +96,8 @@ describe('modelli realistici adattati alle misure', () => {
     expect(meshRuleFor('desk')?.id).toBe('table');
     expect(meshRuleFor('armchair')?.id).toBe('armchair');
     expect(meshRuleFor('coffee-table')?.id).toBe('coffee');
-    expect(meshRuleFor('sofa')).toBeNull();
+    expect(meshRuleFor('sofa')?.id).toBe('sofa');
+    expect(meshRuleFor('sofa-chaise')).toBeNull();
     expect(meshRuleFor('rug')).toBeNull();
   });
 
@@ -96,7 +110,7 @@ describe('modelli realistici adattati alle misure', () => {
   });
 
   it('ogni modello si carica e ha tutte le sue texture', () => {
-    for (const id of ['table', 'chair', 'cabinet', 'coffee', 'armchair', 'nightstand', 'stool', 'pendant'] as MeshModelId[]) {
+    for (const id of ['table', 'chair', 'cabinet', 'coffee', 'armchair', 'nightstand', 'stool', 'pendant', 'sofa'] as MeshModelId[]) {
       const b = base(id);
       expect(b.parts.length).toBeGreaterThan(0);
       for (const p of b.parts) expect(p.g.tex).toBeLessThan(b.nor.length);

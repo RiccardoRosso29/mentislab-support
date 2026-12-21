@@ -55,7 +55,8 @@ export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera, opts: { 
   });
   remove.forEach((ob) => ob.removeFromParent());
   // modelli scaricati (meshModels): rilievo e ombre di contatto stanno sul secondo set di coordinate, che il path tracer
-  // non legge (li applicherebbe con le coordinate sbagliate). Nel render restano forma e materiale, le ombre le calcola lui.
+  // non legge (li applicherebbe con le coordinate sbagliate). Nel render restano la forma e la trama del nostro materiale;
+  // le ombre di contatto le calcola lui.
   const ptMats = new Map<THREE.Material, THREE.Material>();
   snap.traverse((ob) => {
     const mesh = ob as THREE.Mesh;
@@ -63,7 +64,10 @@ export function snapshotScene(scene: THREE.Scene, camera: THREE.Camera, opts: { 
     let m = ptMats.get(mesh.material);
     if (!m) {
       const c = (mesh.material as THREE.MeshStandardMaterial).clone();
-      c.normalMap = null;
+      const src = mesh.material.userData;
+      const k = (src.weaveScale as number | undefined) ?? 1;
+      c.normalMap = (src.weave as THREE.Texture | undefined) ?? null;
+      c.normalScale.set(k, k);
       c.aoMap = null;
       ptMats.set(mesh.material, (m = c));
     }
