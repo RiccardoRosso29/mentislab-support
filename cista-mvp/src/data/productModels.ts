@@ -1,10 +1,11 @@
 import type { ProductModel } from '../model3d/spec';
+import { REAL_PRODUCTS } from '../model/features';
 
 // Primi modelli di prova. L'ingombro viene dal prodotto (sito del negozio); le proporzioni interne
 // (spessori, numero di vani, altezze di braccioli e testiere) sono stimate dalle foto e dalle schede,
 // e lo diciamo nel campo `source`.
 
-export const PRODUCT_MODELS: ProductModel[] = [
+const BY_HAND: ProductModel[] = !REAL_PRODUCTS ? [] : [
   {
     productId: 'ikea-it-80275887',
     spec: {
@@ -94,6 +95,8 @@ export const PRODUCT_MODELS: ProductModel[] = [
     notes: 'Materasso e biancheria sono decorativi: non sono nel prezzo.',
   },
 ];
+
+export const PRODUCT_MODELS: ProductModel[] = BY_HAND;
 
 /**
  * Modelli prodotti dalla catena «foto → modello» (scripts/photo2model.ts): un file JSON per prodotto in src/data/models.

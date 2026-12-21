@@ -21,6 +21,7 @@ import { ProfileTab } from './mobile/ProfileTab';
 import { ProductPage, ModelsPage } from './product/ProductPage';
 import StartDialog from './editor/StartDialog';
 import Logo from './brand/Logo';
+import { REAL_PRODUCTS } from './model/features';
 import { getMarket, MARKETS, setMarket, type Market } from './model/market';
 
 /** rotte nell'hash, così il sito funziona su qualsiasi hosting statico */
@@ -68,11 +69,11 @@ export default function App() {
   }, [r]);
 
   const isEditor = !!demoByRoute(r) || r === 'editor' || r.startsWith('progetto-');
-  const seo = SEO_PAGES.find((p) => p.id === r);
+  const seo = REAL_PRODUCTS ? SEO_PAGES.find((p) => p.id === r) : undefined;
   const nav: [string, string][] = [
     ['demo', 'Demo'],
     ['progetti', 'Progetti'],
-    ['esplora', 'Esplora'],
+    ['esplora', 'Mobili'],
     ['lista', 'Lista'],
     ['come-funziona', 'Come funziona'],
   ];
@@ -84,8 +85,8 @@ export default function App() {
   if (tab) return <AppShell tab={tab} />;
   if (r === 'render') return <MyRenders />;
   // scheda di un prodotto e catalogo dei modelli 3D: pagine a sé, con il pulsante per tornare indietro
-  if (r.startsWith('prodotto-')) return <ProductPage id={r.slice('prodotto-'.length)} />;
-  if (r === 'mobili') return <ModelsPage />;
+  if (REAL_PRODUCTS && r.startsWith('prodotto-')) return <ProductPage id={r.slice('prodotto-'.length)} />;
+  if (REAL_PRODUCTS && r === 'mobili') return <ModelsPage />;
   if (isEditor && phone) return <MobileEditor key={project.id} readOnlyHint={r.startsWith('progetto-')} />;
   // la lista sul telefono fa parte dell'app: si apre dentro il progetto, con la barra in basso
   if (r === 'lista' && phone) return <MobileEditor key={project.id} pane="list" />;
@@ -119,14 +120,14 @@ export default function App() {
           {r === 'come-guadagniamo' && <HowWeEarn />}
           {r === 'privacy' && <Privacy />}
           {r === 'metriche' && <Metrics />}
-          {r === 'revisione' && <Review />}
-          {r === 'modelli' && (
+          {REAL_PRODUCTS && r === 'revisione' && <Review />}
+          {REAL_PRODUCTS && r === 'modelli' && (
             <Suspense fallback={<p className="page-in">Carico i modelli 3D…</p>}>
               <ModelLab />
             </Suspense>
           )}
           {seo && <SeoPage page={seo} />}
-          {!r.startsWith('lista-') && !['home', 'lista', 'progetti', 'esplora', 'profilo', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', 'revisione', 'modelli'].includes(r) && !seo && (
+          {!r.startsWith('lista-') && !['home', 'lista', 'progetti', 'esplora', 'profilo', 'come-funziona', 'come-guadagniamo', 'privacy', 'metriche', ...(REAL_PRODUCTS ? ['revisione', 'modelli'] : [])].includes(r) && !seo && (
             <div className="page-in narrow">
               <h1>Pagina non trovata</h1>
               <p>
@@ -136,7 +137,7 @@ export default function App() {
           )}
           <footer className="footer">
             <span>CiSta! · mobili che ci stanno, al centimetro</span>
-            <label className="market">
+            {REAL_PRODUCTS && <label className="market">
               Negozi
               <select
                 value={getMarket()}
@@ -152,16 +153,16 @@ export default function App() {
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
             <a href="#come-guadagniamo">Come guadagniamo</a>
             <a href="#privacy">Privacy</a>
-            {SEO_PAGES.map((p) => (
+            {(REAL_PRODUCTS ? SEO_PAGES : []).map((p) => (
               <a key={p.id} href={`#${p.id}`}>
                 {p.short}
               </a>
             ))}
             <a href="#metriche">Metriche</a>
-            <a href="#revisione">Revisione misure</a>
+            {REAL_PRODUCTS && <a href="#revisione">Revisione misure</a>}
           </footer>
         </div>
       )}

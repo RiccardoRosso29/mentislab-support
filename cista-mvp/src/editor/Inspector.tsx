@@ -6,7 +6,8 @@ import { useStore } from '../model/store';
 import type { Fixture, Item, Opening, Project, Room, Wall } from '../model/types';
 import { DOOR_STYLES, FLOORS, WINDOW_STYLES } from '../model/finishes';
 import WallPaint from './WallPaint';
-import { openConfigurator } from '../configurator/store';
+import { REAL_PRODUCTS } from '../model/features';
+import { configureNew, openConfigurator } from '../configurator/store';
 import { resizeItem } from '../model/resize';
 import { defOf } from '../model/furniture';
 import { deleteSel, duplicateSel, rotateSel } from '../model/edit';
@@ -100,7 +101,15 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
         <h3>Nessuna selezione</h3>
         <p className="note">Tocca un mobile, un muro, una porta o una stanza nella pianta (o un mobile nel 3D) per vederne le misure e modificarle.</p>
         <div className="callout">
-          Il cuore di CiSta!: seleziona un mobile e apri <b>Prodotti</b> per vedere solo i prodotti reali che ci stanno in quello spazio, con il motivo in centimetri.
+          {REAL_PRODUCTS ? (
+            <>
+              Il cuore di CiSta!: seleziona un mobile e apri <b>Prodotti</b> per vedere solo i prodotti reali che ci stanno in quello spazio, con il motivo in centimetri.
+            </>
+          ) : (
+            <>
+              Dalla scheda <b>Mobili</b> ne scegli uno, lo configuri in 3D e poi entra in casa. Per cambiarlo in ogni momento: selezionalo e apri <b>Configura</b>.
+            </>
+          )}
         </div>
       </>
     );
@@ -334,10 +343,10 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
         {!project.items.some((it) => roomAt(project, it)?.id === r.id) && (
           <div className="callout suggest">
             <b>Cosa ti serve qui?</b>
-            <span className="note">Scegli un mobile e fai clic nella stanza: vicino a un muro si aggancia da solo. Poi apri «Prodotti» per vedere quelli che ci stanno.</span>
+            <span className="note">Scegli un mobile, configuralo e lo mettiamo in questa stanza, contro la parete giusta. Poi lo sposti dove vuoi.</span>
             <div className="chips">
               {suggestionsFor(r.name).map((t) => (
-                <button key={t} className="btn small" onClick={() => useStore.getState().setTool('place', t)} data-testid={`suggest-${t}`}>
+                <button key={t} className="btn small" onClick={() => configureNew(t, { roomId: r.id })} data-testid={`suggest-${t}`}>
                   + {defOf(t).label}
                 </button>
               ))}

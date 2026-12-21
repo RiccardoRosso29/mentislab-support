@@ -1,6 +1,7 @@
 /**
  * Test end-to-end dei flussi principali (Playwright, Chromium).
  *   npm run build && npm run e2e
+ * Con i prodotti dei negozi accesi: VITE_REAL_PRODUCTS=1 sia per la build sia per il test.
  * Avvia `vite preview`, percorre demo → stendino → prodotto → prova nel 3D → scegli → lista → uscita verso il negozio,
  * poi disegna una stanza, ne cambia una quota, esporta la planimetria e controlla il layout su telefono.
  */
@@ -9,6 +10,7 @@ const { chromium } = require('playwright');
 
 const PORT = 4179;
 const BASE = `http://localhost:${PORT}/`;
+const REAL = process.env.VITE_REAL_PRODUCTS === '1';
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok, detail });
@@ -36,6 +38,7 @@ const check = (name, ok, detail = '') => {
     await page.waitForTimeout(2500);
     check('La demo si apre con pianta e 3D', (await page.locator('[data-testid="view3d"] canvas').count()) === 1);
 
+    if (REAL) {
     // 2. stendino → prodotti compatibili
     await page.locator('[data-testid="item-drying-rack"]').first().click({ force: true });
     await page.click('[data-testid="find-products"]');
@@ -88,7 +91,25 @@ const check = (name, ok, detail = '') => {
     await popup.close();
     const outs = await page.evaluate(() => JSON.parse(localStorage.getItem('cista:events') || '[]').filter((e) => e.name === 'outbound_click'));
     check('Il clic verso il negozio è tracciato', outs.length >= 1, outs[0] ? `${outs[0].props.retailer}` : '');
-
+    }
+// nessun riferimento ai negozi nelle pagine
+    if (!REAL) {
+      const seen = [];
+      for (const h of ['', '#lista', '#come-funziona', '#guadagni', '#privacy', '#demo', '#app', '#esplora', '#profilo']) {
+        await page.goto(BASE + h);
+        await page.waitForTimeout(500);
+        const t = await page.locator('body').innerText();
+        const hit = /IKEA|Leroy|Amazon|KIVIK|prodotti veri|mobili veri/i.exec(t);
+        if (hit) seen.push(`${h || 'home'}: ${hit[0]}`);
+      }
+      check('Nessun prodotto o negozio reale nelle pagine', seen.length === 0, seen.join(', '));
+      await page.goto(BASE + '#lista');
+      const li = page.locator('[data-testid="list-item"]');
+      const nb0 = Number(await page.locator('[data-testid="list-n-bought"]').innerText());
+      await li.first().locator('[data-testid="list-status"]').click();
+      await page.locator('[data-testid="list-buy-bought"]').click();
+      check('Nella lista si segna cosa è acquistato', Number(await page.locator('[data-testid="list-n-bought"]').innerText()) === nb0 + 1 && (await li.count()) > 10, `${await li.count()} righe`);
+    }
     // 6. editor: nuova stanza trascinando, area calcolata, quota modificata
     await page.evaluate(() => localStorage.removeItem('cista:project'));
     await page.goto(BASE + '#editor');
@@ -157,11 +178,13 @@ const check = (name, ok, detail = '') => {
     const area = await page.locator('svg text').filter({ hasText: 'm²' }).first().textContent();
     check('Avvio rapido: stanza 340 × 280 cm da misure in m e mm', /9,5 m²/.test(area), area);
     await page.click('[data-testid="suggest-bed"]');
-    const pb = await plan.boundingBox();
-    await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2);
-    await page.waitForTimeout(400);
-    const beds = await page.locator('[data-testid="product-card"]').count();
-    check('Stanza vuota → «+ Letto» → prodotti del letto subito visibili', beds >= 3, `${beds} letti`);
+    await page.waitForSelector('[data-testid=cfg-view] canvas');
+    const before0 = await page.locator('[data-testid^="item-"]').count();
+    await page.click('[data-testid=cfg-preset-172]');
+    await page.click('[data-testid=cfg-apply]');
+    await page.waitForSelector('[data-testid=configurator]', { state: 'detached' });
+    const bedN = await page.locator('[data-testid="item-bed"]').count();
+    check('Stanza vuota → «+ Letto» → si configura → entra nella pianta', before0 === 0 && bedN === 1, `${before0} → ${bedN}`);
     await page.waitForTimeout(700);
     const saved = await page.locator('[data-testid="save-status"]').innerText();
     check('Lo stato del salvataggio è visibile', /Salvato alle \d\d:\d\d/.test(saved), saved);
@@ -182,11 +205,12 @@ const check = (name, ok, detail = '') => {
     }
     check('Strumento recinzione con i suoi tipi', (await page.locator('[data-testid="fence-kind"] option').count()) >= 4);
 
+    if (REAL) {
     // 8. pagina «per misura»
     await page.goto(BASE + '#stendini-sotto-140');
     const seoCards = await page.locator('[data-testid="product-card"]').count();
     check('La pagina «stendini sotto i 140 cm» elenca prodotti', seoCards >= 5, `${seoCards} prodotti`);
-
+    }
     // 9. telefono: niente scorrimento orizzontale della pagina
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     for (const r of ['', '#lista', '#come-funziona', '#demo']) {
@@ -206,6 +230,7 @@ const check = (name, ok, detail = '') => {
     });
     const ptWarn = [];
     m.on('console', (msg) => /path tracing non disponibile/.test(msg.text()) && ptWarn.push(msg.text()));
+    if (REAL) {
     // dalla home del telefono: un mobile apre la sua scheda a tutto schermo, senza il menu del sito, e si torna indietro
     await m.goto(BASE + '#');
     await m.locator('[data-testid^=h-prod-]').first().click();
@@ -214,6 +239,7 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=pd-close]');
     await m.waitForTimeout(400);
     check('Telefono: dalla home la scheda prodotto si apre senza menu vecchio e si torna indietro', noOldNav && (await m.locator('[data-testid^=h-prod-]').count()) > 0, await m.evaluate(() => location.hash));
+    }
     await m.goto(BASE + '#app');
     await m.evaluate(() => localStorage.removeItem('cista:project'));
     await m.reload();
@@ -222,6 +248,40 @@ const check = (name, ok, detail = '') => {
     await m.fill('#start-d', '300');
     await m.click('[data-testid=start-room]');
     check('Telefono: il nuovo progetto apre l’editor a tutto schermo', (await m.locator('[data-testid=m-editor]').count()) === 1);
+    // un mobile nuovo passa sempre dal configuratore prima di entrare in casa
+    const addKind = async (pg, label, type) => {
+      await pg.click('[data-testid=m-add]');
+      await pg.fill('.m-searchbox input', label);
+      await pg.click(`[data-testid=m-generic-${type}]`);
+      await pg.waitForSelector('[data-testid=configurator]');
+      await pg.click('[data-testid=cfg-apply]');
+      await pg.waitForSelector('[data-testid=configurator]', { state: 'detached' });
+      await pg.waitForTimeout(250);
+    };
+    if (!REAL) {
+      const nItems = () => m.evaluate(() => JSON.parse(localStorage.getItem('cista:project') || '{"items":[]}').items.length);
+      await m.click('[data-testid=m-add]');
+      await m.fill('.m-searchbox input', 'letto');
+      await m.click('[data-testid=m-generic-bed]');
+      await m.waitForSelector('[data-testid=cfg-view] canvas');
+      await m.waitForTimeout(700);
+      const n0 = await nItems();
+      await m.goBack();
+      await m.waitForTimeout(400);
+      const kept = (await m.locator('[data-testid=configurator]').count()) === 0 && (await m.locator('[data-testid=m-sheet-add]').count()) === 1;
+      check('Telefono: dal catalogo si apre il configuratore; «indietro» torna al catalogo e la casa non cambia', n0 === 0 && kept && (await nItems()) === 0, `${n0} mobili`);
+      await m.click('[data-testid=m-sheet-add] header button');
+      await addKind(m, 'letto', 'bed');
+      await addKind(m, 'comodino', 'nightstand');
+      await addKind(m, 'scrivania', 'desk');
+      await m.waitForTimeout(1000);
+      const its = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.map((i) => i.type));
+      check('Telefono: tre mobili configurati e posati', its.join() === 'bed,nightstand,desk', its.join());
+      check('Telefono: ogni mobile trova un posto libero (nessuna sovrapposizione)', (await m.locator('.m-warn').count()) === 0);
+      await m.click('[data-testid=m-tab-list]');
+      check('Telefono: la Lista si apre dentro il progetto, con la barra in basso', (await m.locator('[data-testid=m-list]').count()) === 1 && (await m.locator('.m-tabs').count()) === 1 && (await m.locator('header.top').count()) === 0);
+    }
+    if (REAL) {
     for (const id of ['ikea-it-20522046', 'ikea-it-50341148', 'ikea-it-s49416776']) {
       await m.click('[data-testid=m-add]');
       await m.click('[data-testid=m-tab-real]');
@@ -248,6 +308,7 @@ const check = (name, ok, detail = '') => {
     const pdList = await m.waitForSelector('[data-testid=product-detail] canvas', { timeout: 8000 }).then(() => true, () => false);
     await m.click('[data-testid=pd-close]');
     check('Telefono: dalla Lista si apre la scheda del prodotto, con il modello 3D', pdList && (await m.locator('[data-testid=product-detail]').count()) === 0 && (await m.locator('[data-testid=m-list]').count()) === 1);
+    }
     await m.goBack();
     await m.waitForTimeout(300);
     check('Telefono: «indietro» dalla Lista torna alla casa, senza uscire dal progetto', (await m.locator('[data-testid=m-editor]').count()) === 1 && (await m.locator('[data-testid=m-list]').count()) === 0);
@@ -255,6 +316,7 @@ const check = (name, ok, detail = '') => {
     await m.goBack();
     await m.waitForTimeout(300);
     check('Telefono: «indietro» chiude il foglio aperto', (await m.locator('[data-testid=m-sheet-add]').count()) === 0 && (await m.locator('[data-testid=m-editor]').count()) === 1);
+    if (REAL) {
     // dal catalogo: «Dettagli» apre la scheda; il suo pulsante principale aggiunge il mobile
     const nBefore = await m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items.length);
     await m.click('[data-testid=m-add]');
@@ -275,13 +337,10 @@ const check = (name, ok, detail = '') => {
     check('Telefono: dal mobile nella casa si apre la scheda, con il giudizio «ci sta»', fitShown);
     await m.click('[data-testid=m-delete]');
     await m.waitForTimeout(400);
+    }
     // agganci intelligenti: la TV aggiunta va sul mobile TV, alla sua altezza
     for (const [t, l] of [['tv-unit', 'Mobile TV'], ['tv', 'Televisore']]) {
-      await m.click('[data-testid=m-add]');
-      await m.click('[data-testid=m-tab-generic]');
-      await m.fill('input[type=search]', l);
-      await m.click(`[data-testid=m-generic-${t}]`);
-      await m.waitForTimeout(250);
+      await addKind(m, l, t);
     }
     await m.waitForTimeout(700);
     const hp = JSON.parse(await m.evaluate(() => localStorage.getItem('cista:project')));
@@ -294,12 +353,13 @@ const check = (name, ok, detail = '') => {
     await m.click('[data-testid=m-delete]');
     await m.waitForTimeout(1200);
     await m.locator('[data-testid=item-desk], [data-testid^=item-]').last().click({ force: true }).catch(() => null);
-    check('Telefono: la barra del mobile selezionato mostra il prodotto', /LAGKAPTEN/.test(await m.locator('[data-testid=m-selbar]').innerText()));
+    check('Telefono: la barra del mobile selezionato ne mostra il nome', (REAL ? /LAGKAPTEN/ : /Scrivania/).test(await m.locator('[data-testid=m-selbar]').innerText()));
     await m.click('[data-testid=m-lock]');
     check('Telefono: «Blocca» lo blocca e lo dice', /Bloccato/.test(await m.locator('[data-testid=m-move]').innerText()));
     await m.click('[data-testid=m-lock]');
-    // mobile abbinato: c'è «Info» e non «Abbina» né «Sostituisci»; dalla scheda si cambia prodotto tra i simili
     const proj = () => m.evaluate(() => JSON.parse(localStorage.getItem('cista:project')));
+    if (REAL) {
+    // mobile abbinato: c'è «Info» e non «Abbina» né «Sostituisci»; dalla scheda si cambia prodotto tra i simili
     const before = (await proj()).items.at(-1);
     const ring = { info: await m.locator('[data-testid=m-info]').count(), match: await m.locator('[data-testid=m-products]').count(), repl: await m.locator('[data-testid=m-replace]').count() };
     await m.click('[data-testid=m-info]');
@@ -313,6 +373,24 @@ const check = (name, ok, detail = '') => {
     const afterP = await proj();
     const after = afterP.items.find((i) => i.id === before.id);
     check('Telefono: mobile abbinato con solo «Info»; dalla scheda si abbina un prodotto simile al suo posto', ring.info === 1 && ring.match === 0 && ring.repl === 0 && nSim > 0 && after && after.productId !== before.productId && after.chosen && afterP.items.length === 3, `${JSON.stringify(ring)}, ${nSim} simili`);
+    }
+    if (!REAL) {
+      // mobile componibile: vani scelti uno per uno, e «Sostituisci» passa dal configuratore
+      const old = (await proj()).items.at(-1);
+      await m.click('[data-testid=m-replace]');
+      await m.fill('.m-searchbox input', 'cassettiera');
+      await m.click('[data-testid=m-generic-dresser]');
+      await m.waitForSelector('[data-testid=configurator]');
+      await m.click('[data-testid=cfg-tab-vani]');
+      await m.click('[data-testid=cfg-cell-0-0]');
+      await m.click('[data-testid=cfg-split]');
+      await m.click('[data-testid=cfg-kind-open]');
+      await m.click('[data-testid=cfg-apply]');
+      await m.waitForTimeout(700);
+      const now = (await proj()).items.find((i) => i.id === old.id);
+      const c0 = now?.config?.modules?.[0]?.cells ?? [];
+      check('Telefono: «Sostituisci» con un contenitore: vano diviso, sopra a giorno e sotto cassetti', now?.type === 'dresser' && c0.length === 2 && c0[0].k === 'open' && c0[1].k === 'drawers', `${now?.type} ${c0.map((c) => c.k).join('+')}`);
+    }
     // niente spunta verde: muovere la vista chiude l'anello
     const noDone = (await m.locator('[data-testid=m-done]').count()) === 0;
     const rb = await m.locator('polygon[data-k=room]').first().boundingBox();
@@ -376,9 +454,8 @@ const check = (name, ok, detail = '') => {
     check('Telefono: l’avviso «Render avviato» si chiude subito', closable === 1 && (await m.locator('[data-testid=render-started]').count()) === 0);
     // mentre il render lavora l'app resta usabile: si apre il catalogo
     await m.click('[data-testid=m-add]');
-    await m.click('[data-testid=m-tab-real]');
-    await m.click('[data-testid=m-cat-all]');
-    const usable = await m.locator('[data-testid^=m-add-ikea]').first().isVisible();
+    await m.fill('.m-searchbox input', 'divano');
+    const usable = await m.locator('[data-testid=m-generic-sofa]').isVisible();
     check('Telefono: durante il render si continua a lavorare', usable);
     const ready = await m.waitForSelector('[data-testid=render-open]', { timeout: 120000 }).then(() => true, () => false);
     if (ready) await m.click('[data-testid=render-open]');
@@ -399,6 +476,7 @@ const check = (name, ok, detail = '') => {
     check('Telefono: «Annulla render» ferma il render', (await m.locator('[data-testid=render-pill]').count()) === 0 && (await m.locator('[data-testid=render-ready]').count()) === 0);
     await m.close();
 
+    if (REAL) {
     // 11. laboratorio modelli: il modello ha le misure del sito
     const lab = await browser.newPage({ viewport: { width: 390, height: 844 } });
     lab.on('pageerror', (e) => errors.push(e.message));
@@ -413,6 +491,7 @@ const check = (name, ok, detail = '') => {
     await lab.setInputFiles('[data-testid=lab-photo-input]', { name: 'foto.png', mimeType: 'image/png', buffer: png });
     check('Laboratorio: «Confronta con una foto» mette la foto sopra il modello', await lab.locator('[data-testid=lab-photo]').isVisible());
     await lab.close();
+    }
     // 12. spazio d'uso, budget e condivisione della lista, stanza a L, planimetria → 3D
     const n = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     n.setDefaultTimeout(10000);
@@ -515,7 +594,6 @@ const check = (name, ok, detail = '') => {
     await n.reload();
     await n.waitForTimeout(1000);
     await n.click('[data-testid=m-add]');
-    await n.click('[data-testid=m-tab-generic]');
     await n.click('text=Illuminazione');
     const lamps = await n.locator('text=Lampadario a sospensione').count() + await n.locator('text=Applique').count() + await n.locator('text=Plafoniera').count();
     check('Telefono: categoria Illuminazione con lampadario, applique e plafoniera', lamps >= 3, `${lamps}`);
@@ -525,13 +603,11 @@ const check = (name, ok, detail = '') => {
     await n.click('[data-testid=m-sheet-add] header button');
     const tabs = await n.locator('nav.m-tabs > *').allInnerTexts();
     await n.click('[data-testid=m-outdoor]');
-    await n.click('[data-testid=m-tab-real]');
-    const realOut = await n.locator('[data-testid=m-cat-parasol]').count();
-    await n.click('[data-testid=m-tab-generic]');
+    const realTab = await n.locator('[data-testid=m-tab-real]').count();
     const outCats = await n.locator('.m-cats .m-cat, .m-cats button').count();
     await n.click('text=Ombra e luce');
     const umb = await n.locator('[data-testid=m-generic-umbrella]').count();
-    check('Telefono: barra Casa · Interni · Esterni · Costruzione · Lista; Esterni con prodotti veri e generici', tabs.map((t) => t.trim()).join('|') === 'Casa|Interni|Esterni|Costruzione|Lista' && realOut === 1 && outCats === 8 && umb === 1 && noOut === 0, `${tabs.join('|')} · ombrelloni veri ${realOut}, ${outCats} sottogruppi, ombrellone ${umb}, negli interni ${noOut}`);
+    check('Telefono: barra Casa · Interni · Esterni · Costruzione · Lista; Esterni solo con mobili da fuori', tabs.map((t) => t.trim()).join('|') === 'Casa|Interni|Esterni|Costruzione|Lista' && realTab === (REAL ? 1 : 0) && outCats === 8 && umb === 1 && noOut === 0, `${tabs.join('|')} · scheda negozi ${realTab}, ${outCats} sottogruppi, ombrellone ${umb}, negli interni ${noOut}`);
     await n.click('[data-testid=m-sheet-outdoor] header button');
     await n.click('[data-testid=m-build]');
     const tools = await n.locator('[data-testid=m-tool-wall], [data-testid=m-tool-terrace], [data-testid=m-tool-roof], [data-testid=m-tool-garden], [data-testid=m-tool-fence]').count();
@@ -572,15 +648,16 @@ const check = (name, ok, detail = '') => {
     check('App: più progetti salvati, duplica, elimina e riapri dall’elenco', nProj === 2 && nDup === 3 && nDel === 2 && openedWalls === 6, `${nProj} → ${nDup} → ${nDel}, muri ${openedWalls}`);
     await n.goto(BASE + '#esplora');
     await n.waitForSelector('[data-testid=explore-item]');
-    const nExAll = Number((await n.locator('[data-testid=explore-count]').innerText()).replace(/\D/g, ''));
-    await n.fill('[data-testid=explore-search]', 'divano');
-    const nSofa = Number((await n.locator('[data-testid=explore-count]').innerText()).replace(/\D/g, ''));
+    const count = async () => (REAL ? Number((await n.locator('[data-testid=explore-count]').innerText()).replace(/\D/g, '')) : n.locator('[data-testid=explore-item]').count());
+    const nExAll = await count();
+    await n.fill('[data-testid=explore-search]', REAL ? 'divano' : 'comodino');
+    const nSofa = await count();
     await n.click('[data-testid=ab-profilo]');
     await n.fill('[data-testid=profile-name]', 'Giulia');
     await n.press('[data-testid=profile-name]', 'Enter');
     await n.click('[data-testid=ab-home]');
     const hi = await n.locator('.h-hi').innerText();
-    check('App: Esplora cerca tra i mobili, il Profilo ricorda il nome', nExAll > 50 && nSofa > 0 && nSofa < nExAll && /Giulia/.test(hi), `${nExAll} → ${nSofa} · ${hi}`);
+    check('App: Esplora cerca tra i mobili, il Profilo ricorda il nome', nExAll > (REAL ? 50 : 5) && nSofa > 0 && nSofa < nExAll && /Giulia/.test(hi), `${nExAll} → ${nSofa} · ${hi}`);
     // planimetria disegnata al volo: casa 600 × 400 px con un tramezzo e una porta
     const planPng = await n.evaluate(() => {
       const c = document.createElement('canvas');
@@ -623,8 +700,8 @@ const check = (name, ok, detail = '') => {
     await cf.locator('[data-testid="item-sofa-chaise"]').first().click({ force: true });
     await cf.click('[data-testid=configure]');
     await cf.waitForSelector('[data-testid=cfg-view] canvas');
-    check('Configuratore: un prodotto vero si può personalizzare solo scollegandolo', (await cf.locator('[data-testid=cfg-arm-round]').count()) === 0 && (await cf.locator('[data-testid=cfg-unlink]').count()) === 1);
-    await cf.click('[data-testid=cfg-unlink]');
+    if (REAL) check('Configuratore: un prodotto vero si può personalizzare solo scollegandolo', (await cf.locator('[data-testid=cfg-arm-round]').count()) === 0 && (await cf.locator('[data-testid=cfg-unlink]').count()) === 1);
+    if (REAL) await cf.click('[data-testid=cfg-unlink]');
     await cf.click('[data-testid=cfg-tab-forma]');
     await cf.click('[data-testid=cfg-arm-round]');
     await cf.click('[data-testid=cfg-legs-metal]');
@@ -639,6 +716,15 @@ const check = (name, ok, detail = '') => {
     const cw = await cf.locator('[data-testid=cfg-w]').inputValue();
     const arm = await cf.locator('[data-testid=cfg-arm-round]').getAttribute('aria-pressed').catch(() => null) ?? await cf.locator('[data-testid=cfg-arm-round]').getAttribute('aria-checked');
     check('Configuratore: «Applica» salva misure e forma', cw === '260' && arm === 'true', `${cw} cm, ${arm}`);
+    // dal divano normale si passa alla chaise a sinistra, senza cambiare mobile
+    await cf.click('[data-testid=cfg-chaise-none]');
+    const plain = (await cf.locator('[data-testid=cfg-chaiseD]').count()) === 0;
+    await cf.click('[data-testid=cfg-chaise-left]');
+    check('Configuratore: chaise longue sì, no e da che lato', plain && (await cf.locator('[data-testid=cfg-chaiseD]').count()) === 1 && (await cf.getAttribute('[data-testid=cfg-chaise-left]', 'aria-pressed')) === 'true');
+    // i campioni di colore sono cerchi perfetti
+    await cf.click('[data-testid=cfg-tab-materiali]');
+    const sw = await cf.locator('.cfg-sw.round').evaluateAll((e) => e.map((x) => x.getBoundingClientRect()).map((b) => [b.width, b.height]));
+    check('Configuratore: i colori sono tondi, non ovali', sw.length > 3 && sw.every(([w, h]) => Math.abs(w - h) < 0.6), `${sw.length} colori, ${sw[0]}`);
     await cf.close();
 
     check('Nessun errore JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));

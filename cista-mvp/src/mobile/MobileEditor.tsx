@@ -8,16 +8,19 @@ import ProductPanel from '../editor/ProductPanel';
 import StartDialog from '../editor/StartDialog';
 import PlanImport from '../editor/PlanImport';
 import { SaveStatus, VersionsDialog } from '../editor/EditorChrome';
-import { addItemFree, collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
+import { collisions, deleteSel, duplicateSel, rotateSel } from '../model/edit';
 import { CATALOG_LABEL, defOf, FURNITURE, newItem } from '../model/furniture';
 import { allProducts, eur, photosOf } from '../model/catalog';
-import { labelPoint, fmtCm } from '../model/geometry';
-import { roomAt, roomPolygon } from '../model/project';
+import { fmtCm } from '../model/geometry';
+import { roomPolygon } from '../model/project';
 import { startRender, useRenders } from '../model/renders';
 import { RenderPill, RenderToasts } from './Renders';
 import ListPage from '../pages/ListPage';
 import UsageList, { issueSummary, useIssues } from '../editor/UsageList';
-import { autoHost } from '../model/hosts';
+import { dropRoom, placeItem } from '../model/placing';
+import { KINDS, kindsOf, searchKinds } from '../model/kinds';
+import { REAL_PRODUCTS } from '../model/features';
+import { KindShot } from '../brand/KindShot';
 import { Icon, type IconName } from '../brand/Drawings';
 import { Scene, EmptyState } from '../brand/Illustrations';
 import { FLOORS } from '../model/finishes';
@@ -25,7 +28,7 @@ import { OUTDOOR_SUBS } from '../model/furnitureMore';
 import RoofPanel from '../editor/RoofPanel';
 import { RAIL } from '../model/outdoor';
 import { useBackLayer } from '../model/backLayer';
-import { openConfigurator } from '../configurator/store';
+import { configureNew, configureReplacement, openConfigurator } from '../configurator/store';
 import ConfiguratorHost from '../configurator/ConfiguratorHost';
 import RailPicker from '../editor/RailPicker';
 import WallPaint from '../editor/WallPaint';
@@ -84,33 +87,12 @@ function selName(p: Project, sel: NonNullable<ReturnType<typeof useStore.getStat
   }
 }
 
-/** dove posare un mobile aggiunto dal catalogo: nella stanza selezionata o in quella del mobile selezionato, altrimenti nella più grande */
-function dropRoom(p: Project) {
-  const { sel } = useStore.getState();
-  let room = sel?.kind === 'room' ? p.rooms.find((r) => r.id === sel.id) : undefined;
-  if (!room && sel?.kind === 'item') {
-    const it = p.items.find((i) => i.id === sel.id);
-    if (it) room = roomAt(p, it);
-  }
-  if (!room && p.rooms.length) {
-    room = [...p.rooms].sort((a, b) => area(roomPolygon(p, b)) - area(roomPolygon(p, a)))[0];
-  }
-  return room;
-}
-function dropPoint(p: Project): { at: Vec; poly: Vec[] } {
-  const room = dropRoom(p);
-  if (!room) return { at: { x: 300, y: 300 }, poly: [] };
-  const poly = roomPolygon(p, room);
-  return { at: labelPoint(poly), poly };
-}
-const area = (poly: Vec[]) => Math.abs(poly.reduce((s, q, i) => s + q.x * poly[(i + 1) % poly.length].y - poly[(i + 1) % poly.length].x * q.y, 0)) / 2;
-
 function addProduct(p: Product) {
   const def = FURNITURE.find((f) => f.catalog === p.category) ?? defOf('sideboard');
   const { apply, select } = useStore.getState();
   const pr = useStore.getState().project;
-  const { at, poly } = dropPoint(pr);
-  const base = newItem(def.type, at.x, at.y);
+  const sel = useStore.getState().sel;
+  const base = newItem(def.type, 0, 0);
   const it = {
     ...base,
     w: p.w ?? base.w,
@@ -121,28 +103,10 @@ function addProduct(p: Product) {
     chosen: true,
     params: { ...(base.params ?? {}), ...(p.openDepth ? { openDepth: p.openDepth } : {}) },
   };
-  apply((q) => addSmart(q, it, poly));
+  apply((q) => placeItem(q, it, dropRoom(pr, sel, def.type), sel));
   const placed = useStore.getState().project.items.at(-1);
   if (placed) select({ kind: 'item', id: placed.id });
   track('product_chosen', { product: p.id, from: 'catalog' });
-}
-
-/**
- * Aggiunge un mobile: se c'è un mobile che lo può ospitare (la TV e il mobile TV, la sedia e il tavolo…)
- * lo mette lì, preferendo quello selezionato; altrimenti cerca un posto libero contro un muro.
- */
-function addSmart(q: Project, it: Item, poly: Vec[]): Project {
-  const sel = useStore.getState().sel;
-  const hosted = autoHost(q, it, sel?.kind === 'item' ? sel.id : undefined);
-  return hosted ? { ...q, items: [...q.items, hosted] } : addItemFree(q, it, poly);
-}
-
-function addGeneric(type: string) {
-  const { apply, select } = useStore.getState();
-  const { at, poly } = dropPoint(useStore.getState().project);
-  apply((q) => addSmart(q, newItem(type, at.x, at.y), poly));
-  const placed = useStore.getState().project.items.at(-1);
-  if (placed) select({ kind: 'item', id: placed.id });
 }
 
 /**
@@ -185,11 +149,6 @@ function replaceWithProduct(id: string, p: Product) {
   const base = newItem(def.type, 0, 0);
   replaceItem(id, { type: def.type, w: p.w ?? base.w, d: p.d ?? base.d, h: p.h ?? base.h, productId: p.id, params: { ...(base.params ?? {}), ...(p.openDepth ? { openDepth: p.openDepth } : {}) } });
 }
-function replaceWithGeneric(id: string, type: string) {
-  const base = newItem(type, 0, 0);
-  replaceItem(id, { type, w: base.w, d: base.d, h: base.h, params: base.params });
-}
-
 function CatTile({ pic, label, count, onClick, testId, tone }: { pic: string; label: string; count?: number; onClick: () => void; testId?: string; tone?: number }) {
   return (
     <button className="m-cat" onClick={onClick} data-testid={testId}>
@@ -244,17 +203,17 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
   const rdef = replace ? defOf(replace.type) : undefined;
   const scope: Scope = scope0 ?? (rdef?.group === 'Esterno' ? 'outdoor' : 'indoor');
   const outdoor = scope === 'outdoor';
-  const [tab, setTab] = useState<'real' | 'generic'>(replace?.productId && rdef?.catalog ? 'real' : 'generic');
-  const [cat, setCat] = useState<string>(replace ? (rdef?.catalog ?? (outdoor ? (rdef?.sub ?? '') : (rdef?.group ?? ''))) : '');
+  const [tab, setTab] = useState<'real' | 'generic'>(REAL_PRODUCTS && replace?.productId && rdef?.catalog ? 'real' : 'generic');
+  const [cat, setCat] = useState<string>(replace ? ((tab === 'real' ? rdef?.catalog : undefined) ?? (outdoor ? (rdef?.sub ?? '') : (rdef?.group ?? ''))) : '');
   const pickProduct = (p: Product) => {
     if (replace) replaceWithProduct(replace.id, p);
     else addProduct(p);
     onDone();
   };
   const pickGeneric = (type: string) => {
-    if (replace) replaceWithGeneric(replace.id, type);
-    else addGeneric(type);
-    onDone();
+    // prima si configura: il catalogo resta aperto sotto, così chiudendo si torna a scegliere
+    if (replace) configureReplacement(replace.id, type, onDone);
+    else configureNew(type, { onDone });
   };
   const verb = replace ? 'Sostituisci' : 'Aggiungi';
   const [q, setQ] = useState('');
@@ -264,12 +223,12 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
     for (const p of products) if (CATALOG_LABEL[p.category]) n.set(p.category, (n.get(p.category) ?? 0) + 1);
     return [...n.entries()].sort((a, b) => b[1] - a[1]);
   }, [products]);
-  const groups = [...new Set(FURNITURE.filter((f) => f.group !== 'Esterno').map((f) => f.group))];
+  const groups = [...new Set(KINDS.filter((f) => f.group !== 'Esterno').map((f) => f.group))];
   const ql = q.trim().toLowerCase();
   const realShown = products
     .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === 'all' || p.category === cat))
     .slice(0, 240);
-  const genShown = FURNITURE.filter((f) => outdoor === (f.group === 'Esterno') && (ql ? `${f.label} ${f.group} ${f.sub ?? ''}`.toLowerCase().includes(ql) : outdoor ? f.sub === cat : f.group === cat));
+  const genShown = ql ? searchKinds(ql, outdoor) : outdoor ? kindsOf('Esterno', cat) : kindsOf(cat);
   const switchTab = (t: 'real' | 'generic') => {
     setTab(t);
     setCat('');
@@ -285,17 +244,17 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
           </p>
         </div>
       )}
-      <div className="seg m-seg" role="tablist">
+      {REAL_PRODUCTS && <div className="seg m-seg" role="tablist">
         <button role="tab" aria-pressed={tab === 'generic'} onClick={() => switchTab('generic')} data-testid="m-tab-generic">
           Mobili
         </button>
         <button role="tab" aria-pressed={tab === 'real'} onClick={() => switchTab('real')} data-testid="m-tab-real">
           Dai negozi
         </button>
-      </div>
+      </div>}
       <label className="m-searchbox">
         <Icon name="search" size={20} />
-        <input type="search" placeholder={outdoor ? (tab === 'real' ? 'Cerca: ombrellone, lettino, tavolo…' : 'Cerca: piscina, gazebo, siepe…') : tab === 'real' ? 'Cerca: Billy, divano letto, scrivania…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder={outdoor ? (tab === 'real' ? 'Cerca: ombrellone, lettino, tavolo…' : 'Cerca: piscina, gazebo, siepe…') : tab === 'real' ? 'Cerca: divano letto, scrivania…' : 'Cerca: letto, lavatrice, tappeto…'} value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {!ql && cat && (
         <div className="m-cathead">
@@ -338,21 +297,19 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
         <div className="m-grid m-types">
           {genShown.map((f) => (
             <button
-              key={f.type}
+              key={f.id}
               className="m-type"
-              data-testid={`m-generic-${f.type}`}
+              data-testid={`m-generic-${f.id}`}
               onClick={() => pickGeneric(f.type)}
             >
-              <FurniturePic type={f.type} size={56} />
+              <KindShot type={f.type} size={84} />
               <b>{f.label}</b>
-              <span>
-                {f.w} × {f.d} cm
-              </span>
+              {f.hint && <span>{f.hint}</span>}
             </button>
           ))}
           {!genShown.length && (
             <EmptyState scene="search" title="Nessun mobile con questo nome">
-              Prova con un nome più semplice: letto, divano, tavolo…
+              Prova con un nome più semplice: letto, divano, armadio…
             </EmptyState>
           )}
         </div>
@@ -932,7 +889,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
               <>
                 <span>
                   <b>Ora metti i mobili</b>
-                  Scegli prodotti veri dei negozi: ti diciamo se ci stanno.
+                  Li configuri come vuoi e ti diciamo se ci stanno.
                 </span>
                 <button className="btn primary small" onClick={() => setSheet('add')} data-testid="m-next-add">
                   Arreda
@@ -1257,7 +1214,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
           <Inspector onFindProducts={() => setSheet('products')} />
         </Sheet>
       )}
-      {sheet === 'products' && (
+      {REAL_PRODUCTS && sheet === 'products' && (
         <Sheet title="Abbina un prodotto" onClose={() => setSheet(null)} testId="m-sheet-products">
           <ProductPanel onChosen={() => setSheet(null)} onTried={() => setSheet(null)} />
         </Sheet>

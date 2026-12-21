@@ -2,6 +2,7 @@ import type { Dimension, Fixture, Item, Opening, Project, Room, Vec } from '../m
 import { addWall } from '../model/project';
 import seed from '../../data/seed-products.json';
 import type { Product } from '../model/types';
+import { REAL_PRODUCTS } from '../model/features';
 
 /**
  * Appartamento demo (trilocale reale, ≈ 63 m²). Le coordinate sono state ricostruite dalla planimetria
@@ -67,7 +68,7 @@ function it(type: string, cxPx: number, cyPx: number, rot: number, w: number, d:
   return { id: id('i'), type, x: X(cxPx), y: Y(cyPx), rot, w, d, h, ...extra };
 }
 
-const SEED = seed as Product[];
+const SEED = (REAL_PRODUCTS ? seed : []) as Product[];
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /**

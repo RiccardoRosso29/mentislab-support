@@ -7,13 +7,14 @@ const Configurator = lazy(() => import('./Configurator'));
 
 /** apre la pagina «Configura» sopra l'editor (computer e telefono); «indietro» la chiude senza applicare */
 export default function ConfiguratorHost() {
-  const id = useConfigurator((s) => s.id);
+  const { id, draft } = useConfigurator();
   const exists = useStore((s) => !!id && s.project.items.some((i) => i.id === id));
-  useBackLayer(exists, closeConfigurator);
-  if (!id || !exists) return null;
+  const open = exists || !!draft;
+  useBackLayer(open, closeConfigurator);
+  if (!open) return null;
   return (
     <Suspense fallback={<div className="cfg cfg-wait" aria-busy="true">Preparo il mobile in 3D…</div>}>
-      <Configurator key={id} id={id} />
+      <Configurator key={draft?.item.id ?? id} id={id ?? undefined} draft={draft ?? undefined} />
     </Suspense>
   );
 }

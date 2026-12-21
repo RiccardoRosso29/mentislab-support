@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // prodotti reali: spenti nel sito, accesi nei test (vedi src/model/features.ts)
+  define: { __REAL_PRODUCTS__: JSON.stringify(process.env.VITE_REAL_PRODUCTS === '1' || !!process.env.VITEST) },
   build: {
     chunkSizeWarningLimit: 1500,
     // per l'anteprima Artifact serve un unico file JS (npm run build:artifact)

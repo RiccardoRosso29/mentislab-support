@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { REAL_PRODUCTS } from '../model/features';
 import { clearEvents, events, type EventName } from '../model/analytics';
 
-const FUNNEL: [EventName, string][] = [
+const SHOP: [EventName, string][] = [
   ['project_created', 'Progetti iniziati'],
   ['item_placed', 'Mobili posati'],
   ['slot_search_opened', 'Ricerche per spazio'],
@@ -11,6 +12,15 @@ const FUNNEL: [EventName, string][] = [
   ['list_viewed', 'Liste aperte'],
   ['outbound_click', 'Clic verso i negozi'],
 ];
+const FUNNEL: [EventName, string][] = REAL_PRODUCTS
+  ? SHOP
+  : [
+      ['project_created', 'Progetti iniziati'],
+      ['configurator_opened', 'Configuratore aperto'],
+      ['item_placed', 'Mobili posati'],
+      ['render_created', 'Render creati'],
+      ['list_viewed', 'Liste aperte'],
+    ];
 
 /** metriche locali per validare il modello di business (CTR verso i negozi, compatibilità dei clic) */
 export default function Metrics() {
@@ -36,7 +46,7 @@ export default function Metrics() {
         <h1>Metriche</h1>
         <p className="lead">Gli stessi eventi vanno a un servizio di statistiche quando è configurato (VITE_ANALYTICS_URL). Qui servono a provare il funnel durante i test con gli utenti.</p>
       </div>
-      <div className="kpis">
+      {REAL_PRODUCTS && <div className="kpis">
         <div className="kpi">
           <b>{pct(clicks.length, views)}</b>
           <span>Clic verso i negozi su prodotti visti (CTR)</span>
@@ -53,7 +63,7 @@ export default function Metrics() {
           <b>{clicks.length}</b>
           <span>Clic verso i negozi</span>
         </div>
-      </div>
+      </div>}
       <h2>Funnel</h2>
       <div className="table-wrap">
         <table>
@@ -67,7 +77,7 @@ export default function Metrics() {
           </tbody>
         </table>
       </div>
-      <div className="cards">
+      {REAL_PRODUCTS && <div className="cards">
         {(['retailer', 'category', 'status'] as const).map((k) => (
           <div key={k}>
             <h2 style={{ fontSize: 20 }}>Clic per {k === 'retailer' ? 'negozio' : k === 'category' ? 'categoria' : 'compatibilità'}</h2>
@@ -90,7 +100,7 @@ export default function Metrics() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
       <p>
         <button
           className="btn small"

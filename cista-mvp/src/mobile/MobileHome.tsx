@@ -3,10 +3,10 @@ import { emptyProject, roomArea } from '../model/project';
 import Logo from '../brand/Logo';
 import { Icon, ProjectThumb } from '../brand/Drawings';
 import { Scene } from '../brand/Illustrations';
-import { ProductShot } from '../brand/ProductShot';
 import { TEMPLATES } from '../data/templates';
-import { PRODUCT_MODELS } from '../data/productModels';
-import { productById, eur } from '../model/catalog';
+import { KINDS } from '../model/kinds';
+import { KindShot } from '../brand/KindShot';
+import { tryKind } from './KindsTab';
 import { allItems, allLevels } from '../model/levels';
 import { loadRenders, renderUrl, useRenders } from '../model/renders';
 import { RenderPill } from './Renders';
@@ -106,12 +106,12 @@ export function HomeTab() {
           </>
         ) : (
           <section className="h-hero">
-            <img className="h-hero-img" src={heroImg} alt="Il trilocale di esempio in 3D, arredato con mobili veri" />
+            <img className="h-hero-img" src={heroImg} alt="Il trilocale di esempio in 3D, arredato" />
             <div className="h-hero-txt">
               <h1>
                 La tua casa, con mobili che <em>ci stanno davvero.</em>
               </h1>
-              <p>Disegna le stanze con le tue misure, scegli mobili veri dei negozi e guardali in 3D prima di comprarli.</p>
+              <p>Disegna le stanze con le tue misure, configura i mobili come li vuoi e guardali in 3D dentro casa.</p>
               <div className="h-hero-cta">
                 <button className="btn primary" data-testid="m-new" onClick={() => newProject()}>
                   Nuovo progetto
@@ -143,7 +143,7 @@ export function HomeTab() {
             <span className="h-quick-ic">
               <Icon name="sofa" />
             </span>
-            Mobili dei negozi
+            Mobili
           </a>
           <a href="#render">
             <span className="h-quick-ic">
@@ -175,23 +175,20 @@ export function HomeTab() {
 
         <section className="h-sec">
           <div className="h-sec-head">
-            <h2>Mobili veri, in 3D</h2>
+            <h2>Mobili da configurare</h2>
             <a href="#esplora">Esplora tutti</a>
           </div>
           <div className="h-rail">
-            {PRODUCT_MODELS.map((m) => {
-              const p = productById(m.productId);
-              if (!p) return null;
+            {HOME_KINDS.map((type) => {
+              const k = KINDS.find((x) => x.type === type)!;
               return (
-                <a key={p.id} className="h-prod" href={`#prodotto-${p.id}`} data-testid={`h-prod-${p.id}`}>
+                <button key={type} className="h-prod" onClick={() => tryKind(type)} data-testid={`h-kind-${type}`}>
                   <span className="h-prod-img">
-                    <ProductShot product={p} />
+                    <KindShot type={type} size={150} />
                   </span>
-                  <b>{p.title}</b>
-                  <span>
-                    {p.retailer} · {p.w} × {p.d} × {p.h} cm{p.price ? ` · ${eur(p.price)}` : ''}
-                  </span>
-                </a>
+                  <b>{k.label}</b>
+                  <span>{k.hint}</span>
+                </button>
               );
             })}
           </div>
@@ -230,8 +227,8 @@ export function HomeTab() {
             </div>
             <div className="h-step">
               <Scene name="choose" />
-              <b>Scegli</b>
-              <span>Mobili veri di IKEA, Leroy Merlin e altri.</span>
+              <b>Configura</b>
+              <span>Forma, vani, materiali e colori di ogni mobile.</span>
             </div>
             <div className="h-step">
               <Scene name="fits" />
@@ -245,4 +242,5 @@ export function HomeTab() {
   );
 }
 
+const HOME_KINDS = ['sofa', 'sideboard', 'bed', 'wardrobe', 'dining-table', 'armchair', 'chair', 'desk'];
 const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;

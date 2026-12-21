@@ -142,7 +142,7 @@ export function PhoneNote() {
   if (!show) return null;
   return (
     <div className="phone-note" role="note">
-      <span>Sul telefono puoi guardare la casa, scrivere le misure prese col metro e scegliere i prodotti. Per disegnare la pianta è più comodo un tablet o un computer.</span>
+      <span>Sul telefono puoi guardare la casa, scrivere le misure prese col metro e configurare i mobili. Per disegnare la pianta è più comodo un tablet o un computer.</span>
       <button
         className="btn small"
         onClick={() => {

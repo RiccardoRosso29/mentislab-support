@@ -22,7 +22,7 @@ export const isCabinet = (type: string) => type in START;
 /** questi si chiamano per nome nel configuratore: sono i punti di partenza del «Mobile contenitore» */
 export const CABINET_STARTS = ['wardrobe', 'bookcase', 'sideboard', 'tv-unit', 'dresser', 'nightstand', 'shoe-cabinet'] as const;
 
-export function cabinetSpec(it: Item): ModelSpec {
+export function cabinetSpec(it: Item): Extract<ModelSpec, { family: 'cabinet' }> {
   const s = START[it.type];
   const c = it.config ?? {};
   const baseH = Math.min(s.baseH, it.h * 0.35);

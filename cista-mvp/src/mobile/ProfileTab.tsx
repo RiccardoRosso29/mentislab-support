@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { REAL_PRODUCTS } from '../model/features';
 import { getMarket, MARKETS, setMarket, type Market } from '../model/market';
 import { exportAll, importAll, listProjects, storageKB, wipeAll } from '../model/projects';
 import { setProfile, useProfile } from '../model/profile';
@@ -43,6 +44,8 @@ export function ProfileTab() {
         </section>
         <p className="note pf-note">Non serve registrarsi: i progetti, le liste e le impostazioni restano su questo dispositivo, in questo browser.</p>
 
+        {REAL_PRODUCTS && (
+          <>
         <h2 className="pf-h">Impostazioni</h2>
         <section className="pf-card">
           <label className="pf-row">
@@ -66,6 +69,8 @@ export function ProfileTab() {
             </select>
           </label>
         </section>
+          </>
+        )}
 
         <h2 className="pf-h">I tuoi dati</h2>
         <section className="pf-card">

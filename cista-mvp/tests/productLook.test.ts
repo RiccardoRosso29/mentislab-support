@@ -1,3 +1,4 @@
+import type { Cabinet } from '../src/model3d/spec';
 import { describe, expect, it } from 'vitest';
 import { allProducts, productById } from '../src/model/catalog';
 import { countIn, lookFromColor, productModel, shapeFor } from '../src/model3d/productLook';
@@ -36,14 +37,13 @@ describe('struttura dal nome del prodotto', () => {
   });
   it('MALM con 6 cassetti larga 160: due colonne da tre, presa incassata, senza zoccolo', () => {
     const p = allProducts().find((q) => q.title === 'MALM cassettiera con 6 cassetti' && q.w === 160)!;
-    const s = productModel(p)!.spec as { cols: number; rows: number; handle: string; plinth: number };
-    expect([s.cols, s.rows, s.handle, s.plinth]).toEqual([2, 3, 'groove', 0]);
+    const s = productModel(p)!.spec as Cabinet;
+    expect([s.cols.length, s.cols[0].cells[0].n, s.handle, s.baseH]).toEqual([2, 3, 'groove', 0]);
   });
   it('armadio con 2 ante e 2 cassetti: ante sopra, cassetti sotto', () => {
     const p = allProducts().find((q) => /2 ante battenti e 2 cassetti/.test(q.title))!;
-    const s = productModel(p)!.spec as { doors?: { n: number }; drawers?: { n: number } };
-    expect(s.doors?.n).toBe(2);
-    expect(s.drawers?.n).toBe(2);
+    const s = productModel(p)!.spec as Cabinet;
+    expect(s.cols.map((c) => c.cells.map((q) => q.k))).toEqual([['door', 'drawers'], ['door', 'drawers']]);
   });
   it('KALLAX diventa una griglia di cubi', () => {
     const p = allProducts().find((q) => q.title.startsWith('KALLAX') && q.category === 'bookcase')!;

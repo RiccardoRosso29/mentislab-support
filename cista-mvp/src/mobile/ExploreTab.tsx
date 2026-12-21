@@ -2,13 +2,19 @@ import { useMemo, useState } from 'react';
 import { ProductShot } from '../brand/ProductShot';
 import { allProducts, eur } from '../model/catalog';
 import { CATALOG_LABEL } from '../model/furniture';
+import { REAL_PRODUCTS } from '../model/features';
 import { TabHead } from './AppShell';
+import { KindsTab } from './KindsTab';
 
 const STEP = 40;
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** schermata «Esplora»: i mobili veri dei negozi, per categoria, con il nostro modello 3D alle loro misure */
 export function ExploreTab() {
+  return REAL_PRODUCTS ? <ProductsTab /> : <KindsTab />;
+}
+
+function ProductsTab() {
   const all = useMemo(() => allProducts(), []);
   const cats = useMemo(() => Object.keys(CATALOG_LABEL).filter((c) => all.some((p) => p.category === c)), [all]);
   const [cat, setCat] = useState('');

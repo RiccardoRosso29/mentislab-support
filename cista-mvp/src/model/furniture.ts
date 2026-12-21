@@ -1,4 +1,5 @@
 import type { Item } from './types';
+import { REAL_PRODUCTS } from './features';
 import { MORE_INDOOR, MORE_OUTDOOR } from './furnitureMore';
 
 /** parte di un mobile, in coordinate locali: x lungo la larghezza (centro 0), y verso il fronte (centro 0), z da terra */
@@ -718,6 +719,8 @@ export const FURNITURE: FurnitureDef[] = [
   },
 ];
 FURNITURE.push(...MORE_INDOOR, ...MORE_OUTDOOR);
+// senza prodotti reali nessun mobile ha una categoria da negozio: spariscono «Abbina», conteggi e proposte
+if (!REAL_PRODUCTS) for (const f of FURNITURE) delete f.catalog;
 
 export const DEF: Record<string, FurnitureDef> = Object.fromEntries(FURNITURE.map((f) => [f.type, f]));
 

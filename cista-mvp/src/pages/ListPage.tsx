@@ -3,6 +3,7 @@ import { EmptyState } from '../brand/Illustrations';
 import { FurniturePic } from '../brand/FurnitureIcons';
 import { useEffect, useState } from 'react';
 import { useStore } from '../model/store';
+import { REAL_PRODUCTS } from '../model/features';
 import { affiliateUrl, eur, fmtDate, isAffiliate, productById } from '../model/catalog';
 import { roomAt } from '../model/project';
 import { defOf } from '../model/furniture';
@@ -435,7 +436,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                           )}
                           {!(l.p && l.it.chosen) && (
                             <label className="field">
-                              Link al negozio
+                              Link
                               <TextInput value={l.it.url} onCommit={(t) => setInfo(l.ids, { url: t })} testId="list-url" placeholder="https://…" type="url" />
                             </label>
                           )}
@@ -462,7 +463,9 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
             <p className="note">
               {nBought > 0
                 ? 'Hai già preso tutto quello che avevi scelto.'
-                : 'Nessun mobile abbinato ancora: tocca «Da abbinare» su un mobile e abbina un prodotto vero. Lo ritrovi qui con negozio e prezzo.'}
+                : REAL_PRODUCTS
+                  ? 'Nessun mobile abbinato ancora: tocca «Da abbinare» su un mobile e abbina un prodotto vero. Lo ritrovi qui con negozio e prezzo.'
+                  : 'Niente ancora: tocca la matita accanto a un mobile e scrivi il prezzo. Lo ritrovi qui, con il totale.'}
             </p>
           ) : (
             <div className="l-shop">
@@ -471,7 +474,7 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
                   <header>
                     <b>{x.st}</b>
                     <span className="note">
-                      {x.n} {x.n > 1 ? 'prodotti' : 'prodotto'} · <b>{x.sum > 0 ? eur(Math.round(x.sum)) : 'da verificare'}</b>
+                      {x.n} {x.n > 1 ? 'articoli' : 'articolo'} · <b>{x.sum > 0 ? eur(Math.round(x.sum)) : 'da verificare'}</b>
                     </span>
                   </header>
                   <ul>
@@ -591,15 +594,17 @@ export default function ListPage({ embedded, onShow, onMatch, shared }: { embedd
           )}
           {nBought > 0 && (
             <p className="note l-spent" data-testid="list-spent">
-              Già acquistati: {nBought} {nBought === 1 ? 'prodotto' : 'prodotti'}
+              Già acquistati: {nBought} {nBought === 1 ? 'articolo' : 'articoli'}
               {spent > 0 ? `, circa ${eur(Math.round(spent))}` : ''}.
             </p>
           )}
         </>
       )}
-      <p className="disclosure">
-        Alcuni link sono di affiliazione: se acquisti, riceviamo una commissione senza costi per te. I prezzi sono quelli rilevati alla data indicata e possono cambiare. <a href="#come-guadagniamo">Come guadagniamo</a>
-      </p>
+      {REAL_PRODUCTS && (
+        <p className="disclosure">
+          Alcuni link sono di affiliazione: se acquisti, riceviamo una commissione senza costi per te. I prezzi sono quelli rilevati alla data indicata e possono cambiare. <a href="#come-guadagniamo">Come guadagniamo</a>
+        </p>
+      )}
     </div>
   );
 }

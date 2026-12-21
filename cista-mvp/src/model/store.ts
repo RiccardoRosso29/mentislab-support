@@ -24,8 +24,7 @@ export type Tool =
   | 'obstacle'
   | 'closet'
   | 'measure'
-  | 'calibrate'
-  | 'place';
+  | 'calibrate';
 
 export type Sel =
   | { kind: 'item' | 'fixture' | 'opening' | 'wall' | 'node' | 'room' | 'dim'; id: string }
@@ -41,7 +40,6 @@ type State = {
   future: Project[];
   sel: Sel;
   tool: Tool;
-  placeType: string | null;
   view: ViewMode;
   cam: CamMode;
   lowWalls: boolean;
@@ -72,7 +70,7 @@ type State = {
   undo: () => void;
   redo: () => void;
   select: (s: Sel) => void;
-  setTool: (t: Tool, placeType?: string | null) => void;
+  setTool: (t: Tool) => void;
   set: (patch: Partial<Pick<State, 'view' | 'cam' | 'lowWalls' | 'daytime' | 'lift' | 'showZones' | 'panel' | 'wallKind' | 'wallThickness' | 'wallSide' | 'wallRoom' | 'fenceKind'>>) => void;
 };
 
@@ -160,7 +158,6 @@ export const useStore = create<State>((set, get) => ({
   future: [],
   sel: null,
   tool: 'select',
-  placeType: null,
   view: 'split',
   cam: 'orbit',
   lowWalls: false,
@@ -176,7 +173,7 @@ export const useStore = create<State>((set, get) => ({
   saved: false,
   savedAt: null,
   saveError: false,
-  load: (p) => set({ project: linkGuests(p), past: [], future: [], sel: null, tool: 'select', placeType: null, saved: !isDemo(p.id) }),
+  load: (p) => set({ project: linkGuests(p), past: [], future: [], sel: null, tool: 'select', saved: !isDemo(p.id) }),
   apply: (fn, record = true) => {
     const cur = get().project;
     const next = fn(cur);
@@ -199,7 +196,7 @@ export const useStore = create<State>((set, get) => ({
     set({ project: future[0], future: future.slice(1), past: [...past, project], sel: null });
   },
   select: (s) => set({ sel: s }),
-  setTool: (t, placeType = null) => set({ tool: t, placeType, sel: t === 'select' ? get().sel : null }),
+  setTool: (t) => set({ tool: t, sel: t === 'select' ? get().sel : null }),
   set: (patch) => set(patch),
 }));
 

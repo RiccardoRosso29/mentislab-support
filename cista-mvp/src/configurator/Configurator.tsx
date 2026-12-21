@@ -7,7 +7,7 @@ import { carryGuests } from '../model/hosts';
 import { collisions } from '../model/edit';
 import { usageIssues } from '../model/usage';
 import { evaluateFit } from '../model/compat';
-import { dimRange, presetsFor, resizeItem } from '../model/resize';
+import { dimRange, presetsFor, resizeItem, type Preset } from '../model/resize';
 import { parseLength } from '../model/units';
 import { fmtCm } from '../model/geometry';
 import { productById } from '../model/catalog';
@@ -23,20 +23,25 @@ import { swatchOf } from '../model3d/texlib';
 import type { MaterialKey, ModelSpec } from '../model3d/spec';
 import type { Dims } from '../model3d/build';
 import { LAB_VIEWS, Orbit, Quotes, type LabView } from '../pages/ModelLab';
-import { closeConfigurator } from './store';
+import { placeItem } from '../model/placing';
+import { startsOf, switchType } from '../model/kinds';
+import { KindShot } from '../brand/KindShot';
+import CabinetCells from './CabinetCells';
+import { closeConfigurator, placeDraft, type Draft } from './store';
 import Glyph from './glyphs';
 
 /**
  * Pagina «Configura»: il mobile grande in 3D e tutti i suoi comandi. Si lavora su una copia: la casa cambia solo
  * con «Applica» (un solo passo da annullare). Mentre si regola, dice se in quel punto della stanza ci sta ancora.
+ * Un mobile nuovo passa di qui prima di entrare in casa: si configura, si sceglie la stanza e poi si posa.
  */
 
 const M = 0.01;
 const COLORS = ['#f0ece4', '#d9cdb8', '#c9a98a', '#b5714d', '#8a3f35', '#d08c82', '#d9a441', '#8f9a77', '#56695a', '#7f9bb0', '#3f5873', '#2f3a4a', '#9a9a97', '#4a4c50', '#1f2023'];
 const NBSP = '\u00a0';
 
-type Tab = 'misure' | 'forma' | 'materiali' | 'stile' | 'spazio';
-const TAB_LABEL: Record<Tab, string> = { misure: 'Misure', forma: 'Forma', materiali: 'Materiali', stile: 'Stile', spazio: 'Posizione' };
+type Tab = 'misure' | 'vani' | 'forma' | 'materiali' | 'stile' | 'spazio';
+const TAB_LABEL: Record<Tab, string> = { misure: 'Misure', vani: 'Vani', forma: 'Forma', materiali: 'Materiali', stile: 'Stile', spazio: 'Posizione' };
 
 type Look = { spec: ModelSpec; dims: Dims; tint?: string };
 function lookOf(it: Item): Look | null {
@@ -63,6 +68,18 @@ function fitOf(p: Project, it: Item): Fit {
   const worst = iss.find((i) => i.level === 'no') ?? iss[0];
   if (worst) return { level: 'warn', text: worst.text };
   return { level: 'ok', text: 'Entra e si usa bene in questo punto della stanza.' };
+}
+
+/** mobile ancora da posare: lo si prova nella stanza scelta */
+function fitOfNew(p: Project, it: Item, roomId?: string): Fit {
+  const room = p.rooms.find((r) => r.id === roomId);
+  if (!room) return { level: 'ok', text: 'Dopo averlo aggiunto lo sposti dove vuoi.' };
+  const q = placeItem(p, it, room, null);
+  if (collisions(q).has(it.id)) return { level: 'no', text: `Non trovo un punto libero abbastanza grande in «${room.name}». Riduci le misure o scegli un’altra stanza.` };
+  const iss = usageIssues(q).filter((i) => i.itemId === it.id);
+  const worst = iss.find((i) => i.level === 'no') ?? iss[0];
+  if (worst) return { level: 'warn', text: worst.text };
+  return { level: 'ok', text: `C’è posto in «${room.name}».` };
 }
 
 function useNarrow() {
@@ -189,7 +206,7 @@ function Colors({ label, value, natural, onPick, id }: { label: string; value?: 
   );
 }
 
-function Preview({ it, fit }: { it: Item; fit: Fit }) {
+function Preview({ it, fit, fresh }: { it: Item; fit: Fit; fresh?: boolean }) {
   const [view, setView] = useState<LabView>('3q');
   const [quotes, setQuotes] = useState(true);
   const look = useMemo(() => lookOf(it), [it]);
@@ -229,16 +246,20 @@ function Preview({ it, fit }: { it: Item; fit: Fit }) {
         </button>
       </div>
       <p className={`cfg-fit ${fit.level}`} role="status" data-testid="cfg-fit" data-level={fit.level}>
-        <b>{fit.level === 'ok' ? 'Ci sta' : fit.level === 'warn' ? 'Ci sta, ma scomodo' : 'Non ci sta'}</b>
+        <b>{fit.level === 'ok' ? (fresh ? 'C’è posto' : 'Ci sta') : fit.level === 'warn' ? 'Ci sta, ma scomodo' : 'Non ci sta'}</b>
         <span>{fit.text}</span>
       </p>
     </div>
   );
 }
 
-export default function Configurator({ id }: { id: string }) {
-  const project = useStore((s) => s.project);
-  const orig = useRef(project.items.find((i) => i.id === id)!).current;
+export default function Configurator({ id, draft }: { id?: string; draft?: Draft }) {
+  const house = useStore((s) => s.project);
+  const orig = useRef(draft?.item ?? house.items.find((i) => i.id === id)!).current;
+  // nuovo: non è ancora in casa; sostituzione: la casa si guarda con il mobile nuovo al posto del vecchio
+  const fresh = !!draft && !draft.replaces;
+  const project = useMemo(() => (draft?.replaces ? { ...house, items: house.items.map((i) => (i.id === orig.id ? orig : i)) } : house), [house, draft, orig]);
+  const [roomId, setRoomId] = useState(draft?.roomId);
   const [it, setIt] = useState<Item>(orig);
   const [allStyle, setAllStyle] = useState(false);
   const [twins, setTwins] = useState(false);
@@ -249,19 +270,26 @@ export default function Configurator({ id }: { id: string }) {
 
   // l'anteprima e il controllo dello spazio seguono il cursore senza frenarlo
   const slow = useDeferredValue(it);
-  const fit = useMemo(() => fitOf(project, slow), [project, slow]);
+  const fit = useMemo(() => (fresh ? fitOfNew(project, slow, roomId) : fitOf(project, slow)), [project, slow, fresh, roomId]);
   const spec = useMemo(() => genericModel({ ...it, productId: undefined })?.spec ?? null, [it]);
-  const same = project.items.filter((o) => o.id !== it.id && o.type === it.type && !o.productId).length;
+  const same = draft ? 0 : project.items.filter((o) => o.id !== it.id && o.type === it.type && !o.productId).length;
 
   const up = (patch: Partial<Item>) => setIt((p) => ({ ...p, ...patch }));
   const size = (patch: Partial<Pick<Item, 'w' | 'd' | 'h'>>) =>
     // sempre dal mobile di partenza: avanti e indietro col cursore torna esattamente dov'era
     setIt((p) => {
       const next = { ...p, ...patch };
+      if (fresh) return next;
       const at = resizeItem(project, { ...orig, rot: p.rot }, next);
       return at;
     });
   const cfg = (patch: Partial<FurnitureConfig>) => setIt((p) => ({ ...p, config: { ...p.config, ...patch } }));
+  const pick = (type: string) => setIt((p) => (p.type === type ? p : fresh ? switchType(p, type) : resizeItem(project, orig, switchType(p, type))));
+  const preset = (x: Preset) => {
+    if (x.type && x.type !== it.type) pick(x.type);
+    if (it.type === 'dining-table' || it.type === 'coffee-table') cfg({ shape: x.shape ?? (it.config?.shape === 'round' ? undefined : it.config?.shape) });
+    size({ w: x.w, ...(x.d ? { d: x.d } : {}) });
+  };
   const param = (k: string, v: number) => setIt((p) => ({ ...p, params: { ...p.params, [k]: v } }));
   const control = (c: Control) => {
     if (c.kind === 'choice') return <Choices key={c.key} label={c.label} k={c.key} options={c.options} value={c.value} onPick={(v) => cfg({ [c.key]: v, ...(c.key === 'arm' ? { armW: undefined } : {}) } as Partial<FurnitureConfig>)} />;
@@ -272,7 +300,10 @@ export default function Configurator({ id }: { id: string }) {
 
   const changed = it !== orig && JSON.stringify(it) !== JSON.stringify(orig);
   const apply = () => {
-    if (changed || allStyle || twins)
+    if (fresh) {
+      placeDraft(it, roomId);
+      if (allStyle) useStore.getState().apply((q) => ({ ...q, items: q.items.map((i) => (!i.productId && i.id !== it.id && styleApplies(i.type) ? { ...i, style: it.style, color: undefined, config: configForStyle(i.config) } : i)) }), false);
+    } else if (changed || draft || allStyle || twins)
       useStore.getState().apply((p) => {
         let q = swap(p, it);
         if (twins)
@@ -285,7 +316,9 @@ export default function Configurator({ id }: { id: string }) {
         return q;
       });
     track('configurator_applied', { type: it.type, fit: fit.level });
+    const done = draft?.onDone;
     closeConfigurator();
+    done?.();
   };
   const unlink = () => {
     const look = prod && productModel(prod, it);
@@ -314,6 +347,9 @@ export default function Configurator({ id }: { id: string }) {
   const shapes = !locked && spec ? shapeControls(it, spec) : [];
   const mats = !locked && spec ? matControls(it, spec) : [];
   const chaise = it.type === 'sofa-chaise';
+  const sofa = it.type === 'sofa' || chaise || it.type === 'sofa-bed';
+  const starts = locked ? undefined : startsOf(it.type);
+  const cab = !locked && spec?.family === 'cabinet' && !spec.sliding ? spec : null;
   const cArm = chaise ? chaiseArmW(it) : 0;
 
   const body: Partial<Record<Tab, ReactNode>> = {
@@ -331,10 +367,51 @@ export default function Configurator({ id }: { id: string }) {
       </div>
     ) : (
       <>
+        {starts && (
+          <div className="cfg-block">
+            <p className="cfg-label">{starts.title}</p>
+            <div className="cfg-starts" role="radiogroup" aria-label={starts.title}>
+              {starts.types.map((x) => (
+                <button key={x.type} role="radio" aria-checked={it.type === x.type} onClick={() => pick(x.type)} data-testid={`cfg-start-${x.type}`}>
+                  <KindShot type={x.type} size={58} />
+                  {x.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {sofa && (
+          <>
+            <div className="cfg-row">
+              <span>
+                Chaise longue
+                <small>Guardando il divano da davanti</small>
+              </span>
+              <div className="seg" role="group" aria-label="Chaise longue">
+                {([[0, 'Senza', 'none'], [-1, 'Sinistra', 'left'], [1, 'Destra', 'right']] as const).map(([side, label, key]) => (
+                  <button
+                    key={key}
+                    aria-pressed={side === 0 ? !chaise : chaise && (it.params?.chaiseSide ?? 1) === side}
+                    onClick={() => {
+                      if (side === 0) return chaise && pick('sofa');
+                      pick('sofa-chaise');
+                      param('chaiseSide', side);
+                    }}
+                    data-testid={`cfg-chaise-${key}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {!chaise && <Toggle id="sofabed" label="Divano letto" hint="Si controlla anche lo spazio da aperto" value={it.type === 'sofa-bed'} onChange={(b) => pick(b ? 'sofa-bed' : 'sofa')} />}
+          </>
+        )}
+        {it.type.startsWith('bed') && <p className="cfg-label cfg-lone">Materasso</p>}
         {presetsFor(it.type).length > 0 && (
           <div className="cfg-pre">
             {presetsFor(it.type).map((x) => (
-              <button key={x.label} aria-pressed={it.w === x.w && (!x.d || it.d === x.d)} onClick={() => size({ w: x.w, ...(x.d ? { d: x.d } : {}) })} data-testid={`cfg-preset-${x.w}`}>
+              <button key={x.label} aria-pressed={it.w === x.w && (!x.d || it.d === x.d) && (!x.shape || it.config?.shape === x.shape)} onClick={() => preset(x)} data-testid={`cfg-preset-${x.w}`}>
                 {x.label}
               </button>
             ))}
@@ -345,16 +422,6 @@ export default function Configurator({ id }: { id: string }) {
         <Slider id="h" label="Altezza" value={it.h} {...dimRange(it, 'h')} onChange={(n) => size({ h: n })} />
         {chaise && (
           <>
-            <div className="cfg-row">
-              <span>Lato della chaise (guardando il divano)</span>
-              <div className="seg" role="group" aria-label="Lato della chaise">
-                {[-1, 1].map((s) => (
-                  <button key={s} aria-pressed={(it.params?.chaiseSide ?? 1) === s} onClick={() => param('chaiseSide', s)} data-testid={`cfg-chaise-${s > 0 ? 'right' : 'left'}`}>
-                    {s < 0 ? 'Sinistra' : 'Destra'}
-                  </button>
-                ))}
-              </div>
-            </div>
             <Slider id="chaiseD" label="Profondità della chaise" value={it.params?.chaiseDepth ?? 160} min={it.d + 20} max={Math.max(220, it.params?.chaiseDepth ?? 0)} onChange={(n) => param('chaiseDepth', Math.max(it.d + 20, n))} />
             <Slider id="chaiseW" label="Larghezza della chaise" value={(it.params?.chaiseWidth ?? 90) - cArm} min={50} max={Math.max(70, Math.min(120, Math.floor(it.w * 0.5)))} onChange={(n) => param('chaiseWidth', Math.max(40, Math.min(n, it.w * 0.6)) + cArm)} />
           </>
@@ -362,6 +429,16 @@ export default function Configurator({ id }: { id: string }) {
         {it.type === 'sofa-bed' && <Slider id="open" label="Profondità da aperto" value={it.params?.openDepth ?? 220} min={Math.min(180, it.params?.openDepth ?? 180)} max={260} onChange={(n) => param('openDepth', n)} />}
       </>
     ),
+    vani: cab ? (
+      <CabinetCells
+        key={it.type}
+        spec={cab}
+        dims={{ w: it.w, d: it.d, h: it.h }}
+        onChange={(modules) => cfg({ modules })}
+        slider={(p) => <Slider key={p.id} {...p} />}
+        stepper={(p) => <Stepper key={p.id} {...p} />}
+      />
+    ) : undefined,
     forma: shapes.length ? (
       <>
         {it.type === 'wardrobe' && (
@@ -391,10 +468,11 @@ export default function Configurator({ id }: { id: string }) {
             onPick={(v) => setIt((p) => ({ ...p, config: setMat(p, p.config, m.key, v), color: m.key === 'detail' ? p.color : undefined }))}
           />
         ))}
-        <Colors id="cfg-color" label="Colore" value={it.color} natural="Naturale" onPick={(c) => up({ color: c })} />
+        <Colors id="cfg-color" label={spec?.family === 'bed-frame' ? 'Colore della struttura' : 'Colore'} value={it.color} natural="Naturale" onPick={(c) => up({ color: c })} />
         {spec?.family === 'sofa' && it.type !== 'armchair' && spec.pillows !== false && spec.pillows !== 0 && (
           <Colors id="cfg-pillow" label="Cuscini decorativi" value={it.config?.pillowTint} natural="Lana" onPick={(c) => cfg({ pillowTint: c })} />
         )}
+        {spec?.family === 'bed-frame' && spec.studio && <Colors id="cfg-duvet" label="Piumone" value={it.config?.duvetTint} natural="Bianco" onPick={(c) => cfg({ duvetTint: c })} />}
       </>
     ),
     stile:
@@ -409,12 +487,25 @@ export default function Configurator({ id }: { id: string }) {
               </button>
             ))}
           </div>
-          <Toggle id="style-all" label="Usa questo stile per tutta la casa" hint="Cambia i mobili non abbinati a un prodotto" value={allStyle} onChange={setAllStyle} />
+          <Toggle id="style-all" label="Usa questo stile per tutta la casa" hint="Cambia lo stile anche agli altri mobili" value={allStyle} onChange={setAllStyle} />
         </>
       ) : undefined,
     spazio: (
       <>
-        <Slider id="rot" label="Rotazione" value={it.rot} min={0} max={345} step={15} unit="°" onChange={(n) => up({ rot: ((n % 360) + 360) % 360 })} />
+        {fresh && project.rooms.length > 0 && (
+          <div className="cfg-block">
+            <p className="cfg-label">In quale stanza lo metto?</p>
+            <div className="cfg-pre" role="radiogroup" aria-label="Stanza">
+              {project.rooms.map((r) => (
+                <button key={r.id} role="radio" aria-checked={roomId === r.id} aria-pressed={roomId === r.id} onClick={() => setRoomId(r.id)} data-testid="cfg-room">
+                  {r.name}
+                </button>
+              ))}
+            </div>
+            <p className="note">Si appoggia alla parete o al mobile giusto; poi lo sposti con un dito.</p>
+          </div>
+        )}
+        {!fresh && <Slider id="rot" label="Rotazione" value={it.rot} min={0} max={345} step={15} unit="°" onChange={(n) => up({ rot: ((n % 360) + 360) % 360 })} />}
         {def.z != null && <Slider id="z" label="Altezza da terra" value={it.z ?? def.z} min={0} max={260} onChange={(n) => up({ z: n })} />}
         <Slider id="pass" label="Passaggio minimo davanti" value={it.passage?.min ?? def.passage.min} min={0} max={150} step={5} onChange={(n) => up({ passage: { min: n, comfort: Math.max(n, it.passage?.comfort ?? def.passage.comfort) } })} />
         <Slider id="comfort" label="Passaggio comodo davanti" value={it.passage?.comfort ?? def.passage.comfort} min={0} max={200} step={5} onChange={(n) => up({ passage: { min: Math.min(n, it.passage?.min ?? def.passage.min), comfort: n } })} />
@@ -435,7 +526,7 @@ export default function Configurator({ id }: { id: string }) {
   return (
     <div className="cfg" role="dialog" aria-modal="true" aria-label={`Configura: ${it.label ?? def.label}`} data-testid="configurator">
       <header className="cfg-top">
-        <button className="cfg-x" onClick={closeConfigurator} aria-label="Chiudi senza applicare" data-testid="cfg-close">
+        <button className="cfg-x" onClick={closeConfigurator} aria-label={fresh ? 'Chiudi senza aggiungere' : 'Chiudi senza applicare'} data-testid="cfg-close">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -453,10 +544,10 @@ export default function Configurator({ id }: { id: string }) {
           </button>
         )}
         <button className="btn primary" onClick={apply} data-testid="cfg-apply">
-          Applica
+          {fresh ? 'Aggiungi alla casa' : draft ? 'Sostituisci' : 'Applica'}
         </button>
       </header>
-      <Preview it={slow} fit={fit} />
+      <Preview it={slow} fit={fit} fresh={fresh} />
       <section className="cfg-panel">
         <nav className="cfg-tabs" role="tablist" aria-label="Cosa configurare">
           {tabs.map((t) => (

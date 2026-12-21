@@ -20,7 +20,7 @@ const TABS: { id: AppTab; label: string; icon: ReactNode }[] = [
   },
   {
     id: 'esplora',
-    label: 'Esplora',
+    label: 'Mobili',
     icon: (
       <>
         <circle cx="11" cy="11" r="7" />

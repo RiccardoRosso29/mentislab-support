@@ -170,7 +170,7 @@ export function ListExtras({ project, apply, shared, filter }: { project: Projec
                         </label>
                         <label className="field">
                           Negozio
-                          <TextInput value={x.shop} onCommit={(t) => setItem(s.id, x.id, { shop: t.slice(0, 60) })} testId="list-x-shop" placeholder="es. IKEA, mercato" />
+                          <TextInput value={x.shop} onCommit={(t) => setItem(s.id, x.id, { shop: t.slice(0, 60) })} testId="list-x-shop" placeholder="es. mercato, online" />
                         </label>
                         <label className="field">
                           Link

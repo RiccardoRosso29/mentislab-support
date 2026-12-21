@@ -1,8 +1,9 @@
+import type { CabColumn } from '../model/types';
 import type { Item, Product } from '../model/types';
 import { FURNITURE, newItem } from '../model/furniture';
 import { genericModel } from './generic';
 import type { Dims } from './build';
-import type { MaterialKey, ModelSpec, Sofa } from './spec';
+import type { Cabinet, MaterialKey, ModelSpec, Sofa } from './spec';
 
 /**
  * Prodotti veri senza un modello approvato: come renderli il più possibile fedeli, con un metodo ripetibile.
@@ -151,7 +152,25 @@ export function structureFromTitle(title: string, spec: ModelSpec, m: Dims): { s
   const doors = countIn(title, /ante|anta/);
   const shelves = countIn(title, /ripian[io]|livell[io]/);
   const comparts = countIn(title, /scomparti/);
-  if (spec.family === 'drawer-chest') {
+  if (spec.family === 'cabinet') {
+    // mobile componibile: i vani dal numero di ante, cassetti e ripiani dichiarati
+    const rep = (n: number, cells: CabColumn['cells']): CabColumn[] => Array.from({ length: n }, () => ({ w: 1, cells }));
+    if (doors) {
+      const cells: CabColumn['cells'] = [{ k: 'door', h: 1, n: 1 }];
+      spec = { ...spec, cols: rep(doors, cells).map((c, i) => (drawers && i < drawers ? { ...c, cells: [{ k: 'door', h: m.h - 28 }, { k: 'drawers', h: 20, n: 1 }] } : c)) };
+      read.push(`${doors} ante`, ...(drawers ? [`${drawers} cassetti`] : []));
+    } else if (drawers ?? comparts) {
+      const n = (drawers ?? comparts)!;
+      const wide = m.w > m.h * 1.15;
+      let cols = m.h < 70 && m.w > 100 ? n : wide && n % 2 === 0 && n >= 4 ? 2 : wide && n <= 4 ? n : 1;
+      while ((m.h - spec.baseH) / Math.ceil(n / cols) < 8 && cols < n) cols++;
+      spec = { ...spec, cols: rep(cols, [{ k: drawers ? 'drawers' : 'flap', h: 1, n: Math.ceil(n / cols) }]) };
+      read.push(`${n} ${drawers ? 'cassetti' : 'scomparti'}`);
+    } else if (shelves && spec.cols.every((c) => c.cells.every((q) => q.k === 'open'))) {
+      spec = { ...spec, cols: spec.cols.map((c) => ({ ...c, cells: [{ k: 'open', h: 1, n: Math.max(0, shelves - 1) }] })) };
+      read.push(`${shelves} ripiani`);
+    }
+  } else if (spec.family === 'drawer-chest') {
     const fronts = spec.rows * spec.cols;
     let n = drawers ?? comparts ?? (doors && !drawers ? doors : undefined);
     const mixed = /mobile tv|porta tv/i.test(title) && !!doors && !!drawers;
@@ -341,7 +360,12 @@ export function productModel(p: Product, it?: Item): ProductModel | null {
   }
   const struct = structureFromTitle(p.title, spec, g.dims);
   spec = struct.spec;
-  if (shape?.patch) spec = { ...spec, ...shape.patch(g.dims, spec) } as ModelSpec;
+  if (shape?.patch) {
+    const add = shape.patch(g.dims, spec) as Partial<ModelSpec> & { plinth?: number; shelves?: number };
+    // mobile componibile: zoccolo e ripiani della scheda diventano base e vani
+    const cab: Partial<Cabinet> = spec.family === 'cabinet' ? { ...(add.plinth !== undefined ? { baseH: add.plinth, base: add.plinth ? 'plinth' : 'hidden' } : {}), ...(add.shelves !== undefined ? { cols: spec.cols.map((c) => ({ ...c, cells: [{ k: 'open' as const, h: 1, n: add.shelves }] })) } : {}) } : {};
+    spec = { ...spec, ...cab, ...add } as ModelSpec;
+  }
   const look = lookFromColor(p.color, p.category);
   const mats = { ...spec.mats };
   if (look.mats.body) mats.body = look.mats.body;

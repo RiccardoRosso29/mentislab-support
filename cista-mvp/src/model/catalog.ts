@@ -1,5 +1,6 @@
 import seed from '../../data/seed-products.json';
 import type { Product } from './types';
+import { REAL_PRODUCTS } from './features';
 import { getMarket, marketOf } from './market';
 
 /** correzioni manuali alle misure fatte nella pagina «Revisione misure» (salvate nel browser) */
@@ -27,10 +28,11 @@ export function saveOverride(id: string, o: DimsOverride) {
 
 let cache: Product[] | null = null;
 export function allProducts(): Product[] {
+  if (!REAL_PRODUCTS) return [];
   if (cache) return cache;
   const ov = readOverrides();
   const m = getMarket();
-  cache = (seed as Product[])
+  cache = ((REAL_PRODUCTS ? seed : []) as Product[])
     .filter((p) => (marketOf(p) ?? m) === m)
     .map((p) => (ov[p.id] ? { ...p, ...ov[p.id], dimsConfidence: 1, dimsSource: 'manual' as const } : p));
   return cache;

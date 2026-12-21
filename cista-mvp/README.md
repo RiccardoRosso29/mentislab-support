@@ -42,6 +42,10 @@ Il mercato (Italia di default, Spagna selezionabile nel piè di pagina) decide q
 
 ## Variabili d'ambiente
 
+**Prodotti dei negozi: spenti.** Per ora l'app ha solo mobili nostri, da configurare. Catalogo, schede, abbinamenti e pagine
+dei negozi restano nel codice dietro un solo interruttore (`src/model/features.ts`): si riaccendono con `VITE_REAL_PRODUCTS=1`
+nella build. I test unitari girano con i prodotti accesi, `npm run e2e` nella versione pubblicata.
+
 Copia `.env.example` in `.env`. Le variabili `VITE_*` finiscono nel sito (sono pubbliche: ID di affiliazione,
 non segreti); le altre restano negli script. Nessuna credenziale va nel repository.
 

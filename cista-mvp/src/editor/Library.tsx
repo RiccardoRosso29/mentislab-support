@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { useStore } from '../model/store';
-import { FURNITURE, newItem, type FurnitureDef } from '../model/furniture';
+import { KINDS, kindsOf } from '../model/kinds';
+import { KindShot } from '../brand/KindShot';
+import { configureNew } from '../configurator/store';
 import { TEMPLATES } from '../data/templates';
 import { emptyProject } from '../model/project';
 import type { Project, RailKind } from '../model/types';
@@ -8,27 +10,7 @@ import RoofPanel from './RoofPanel';
 import { OUTDOOR_SUBS } from '../model/furnitureMore';
 import { FENCE_KINDS, RAIL } from '../model/outdoor';
 
-function MiniPlan({ def }: { def: FurnitureDef }) {
-  const it = newItem(def.type, 0, 0);
-  const parts = def.parts(it).slice().sort((a, b) => a.z + a.h - (b.z + b.h));
-  const pad = 6;
-  const vb = `${-it.w / 2 - pad} ${-it.d / 2 - pad} ${it.w + pad * 2} ${it.d + pad * 2}`;
-  return (
-    <svg viewBox={vb} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-      {parts.map((p, i) =>
-        p.shape === 'cyl' ? (
-          <ellipse key={i} cx={p.x} cy={p.y} rx={p.w / 2} ry={p.d / 2} fill="var(--sheet)" stroke="currentColor" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        ) : (
-          <rect key={i} x={p.x - p.w / 2} y={p.y - p.d / 2} width={p.w} height={p.d} fill="var(--sheet)" stroke="currentColor" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        ),
-      )}
-    </svg>
-  );
-}
-
 export default function Library() {
-  const tool = useStore((s) => s.tool);
-  const placeType = useStore((s) => s.placeType);
   const project = useStore((s) => s.project);
   const wallKind = useStore((s) => s.wallKind);
   const wallThickness = useStore((s) => s.wallThickness);
@@ -36,7 +18,7 @@ export default function Library() {
   const { setTool, apply, load, set } = useStore.getState();
   const fileRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
-  const groups = [...new Set(FURNITURE.map((f) => f.group))];
+  const groups = [...new Set(KINDS.map((f) => f.group))];
 
   const onImage = (f: File) => {
     const r = new FileReader();
@@ -97,9 +79,9 @@ export default function Library() {
             <div key={sub ?? g}>
               {sub && <p className="note lib-sub">{sub}</p>}
               <div className="lib-grid" style={{ marginTop: 6 }}>
-                {FURNITURE.filter((f) => f.group === g && (!sub || f.sub === sub)).map((f) => (
-                  <button key={f.type} aria-pressed={tool === 'place' && placeType === f.type} onClick={() => setTool('place', f.type)} data-testid={`lib-${f.type}`}>
-                    <MiniPlan def={f} />
+                {kindsOf(g, sub).map((f) => (
+                  <button key={f.id} title={f.hint} onClick={() => configureNew(f.type)} data-testid={`lib-${f.id}`}>
+                    <KindShot type={f.type} size={64} />
                     {f.label}
                   </button>
                 ))}

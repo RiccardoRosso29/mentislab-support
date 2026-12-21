@@ -1,3 +1,4 @@
+import { REAL_PRODUCTS } from '../model/features';
 import ConfiguratorHost from '../configurator/ConfiguratorHost';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore, type Tool } from '../model/store';
@@ -71,7 +72,6 @@ const HINT: Partial<Record<Tool, string>> = {
   terrace: 'Trascina dalla facciata verso l’esterno: il lato contro la casa resta aperto, gli altri diventano ringhiera.',
   measure: 'Clic sul primo punto e poi sul secondo: la quota resta fissata.',
   calibrate: 'Clic su due punti dell’immagine di cui conosci la distanza reale.',
-  place: 'Clic nella pianta per posare il mobile: vicino a un muro si aggancia da solo.',
 };
 
 export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean }) {
@@ -271,7 +271,7 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
             [
               ['library', 'Mobili'],
               ['inspector', 'Proprietà'],
-              ['products', 'Prodotti'],
+              ...(REAL_PRODUCTS ? ([['products', 'Prodotti']] as const) : []),
               ['survey', 'Rilievo'],
             ] as const
           ).map(([id, label]) => (
@@ -283,7 +283,7 @@ export default function EditorPage({ readOnlyHint }: { readOnlyHint?: boolean })
         <div className="panelbody">
           {panel === 'library' && <Library />}
           {panel === 'inspector' && <Inspector />}
-          {panel === 'products' && <ProductPanel />}
+          {REAL_PRODUCTS && panel === 'products' && <ProductPanel />}
           {panel === 'survey' && <Survey />}
         </div>
       </aside>

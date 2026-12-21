@@ -9,8 +9,8 @@ import type { Dimension, Fixture, Item, Opening, Project, Vec } from '../model/t
 import { useStore, type Tool } from '../model/store';
 import { add, dist, fmtCm, labelPoint, mul, norm, perp, sub, uid, v } from '../model/geometry';
 import { addWall, changeWallLength, ensureNode, moveNode, roomArea, roomPolygon, snapToWall, solidSpans, wallGeom } from '../model/project';
-import { defOf, newItem, zonesOf, type Part } from '../model/furniture';
-import { addFixtureAt, addItem, addOpeningAt, clearances, collisions, slideOpening, dragTo } from '../model/edit';
+import { defOf, zonesOf, type Part } from '../model/furniture';
+import { addFixtureAt, addOpeningAt, clearances, collisions, slideOpening, dragTo } from '../model/edit';
 import { track } from '../model/analytics';
 import { usageIssues } from '../model/usage';
 
@@ -46,7 +46,6 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
   const tool = useStore((s) => s.tool);
   const isChain = tool === 'wall' || tool === 'fence';
   const fenceKind = useStore((s) => s.fenceKind);
-  const placeType = useStore((s) => s.placeType);
   const showZones = useStore((s) => s.showZones);
   const wallKind = useStore((s) => s.wallKind);
   const wallThickness = useStore((s) => s.wallThickness);
@@ -212,17 +211,6 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
       apply(() => r.p);
       select({ kind: 'fixture', id: r.id });
       setTool('select');
-      return;
-    }
-    if (tool === 'place' && placeType) {
-      const it = newItem(placeType, w.x, w.y, 0);
-      // un clic dentro la stanza basta: letti, armadi e divani si appoggiano al muro più vicino (entro 1,5 m)
-      apply((p) => addItem(p, it, 150));
-      select({ kind: 'item', id: it.id });
-      track('item_placed', { type: placeType });
-      setTool('select');
-      // il mobile appena messo è uno «spazio»: si passa subito ai prodotti che ci stanno
-      if (defOf(placeType).catalog) useStore.getState().set({ panel: 'products' });
       return;
     }
     if (tool === 'measure') {

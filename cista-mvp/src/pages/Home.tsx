@@ -4,12 +4,14 @@ import { DEMOS } from '../data/demos';
 import { evaluateFit } from '../model/compat';
 import { productById } from '../model/catalog';
 import { ProductCard } from '../editor/ProductPanel';
+import { REAL_PRODUCTS } from '../model/features';
 import { getMarket } from '../model/market';
 import heroImg from '../assets/hero.jpg';
 
 /** pagina iniziale: un esempio vero (lo stendino della demo) calcolato al momento */
 export default function Home() {
   const example = useMemo(() => {
+    if (!REAL_PRODUCTS) return [];
     const p = demoProject();
     const slot = p.items.find((i) => i.type === 'drying-rack')!;
     // un esempio per mercato: gli stessi stendini sui negozi italiani o spagnoli
@@ -25,7 +27,7 @@ export default function Home() {
         <div className="hero-txt">
           <h1>Mobili che ci stanno. Al centimetro.</h1>
           <p className="lead">
-            Disegni la casa con le misure vere, la arredi in 3D e scegli i prodotti di IKEA, Leroy Merlin e Amazon che entrano davvero in quello spazio. Se uno non ci sta, ti diciamo di quanti centimetri.
+            Disegni la casa con le misure vere e la arredi in 3D con mobili da configurare: forma, vani, materiali e colori. Se uno non ci sta, te lo diciamo prima di metterlo.
           </p>
           <div className="cta">
             <a className="btn primary" href="#demo" data-testid="cta-demo">
@@ -53,7 +55,7 @@ export default function Home() {
           ))}
         </div>
       </section>
-      <section className="home-ex" aria-label="Esempio reale">
+      {example.length > 0 && <section className="home-ex" aria-label="Esempio reale">
         <div className="home-head">
           <h2>Lo stesso spazio, tre risposte diverse</h2>
           <p className="note">Dalla demo: uno stendino in lavanderia, con 99 × 80 cm a terra e un motore del condizionatore a 144 cm.</p>
@@ -63,7 +65,7 @@ export default function Home() {
             <ProductCard key={prod.id} p={prod} fit={fit} />
           ))}
         </div>
-      </section>
+      </section>}
       <section className="steps" aria-label="Come funziona">
         <div className="step">
           <span className="n">1</span>
@@ -72,13 +74,13 @@ export default function Home() {
         </div>
         <div className="step">
           <span className="n">2</span>
-          <h3>Metti i mobili e guarda in 3D</h3>
-          <p className="note">Oltre 120 mobili ed elementi da esterno parametrici che si agganciano ai muri. Vista dall’alto, panoramica o camminando dentro casa.</p>
+          <h3>Configura i mobili</h3>
+          <p className="note">Un divano con o senza chaise, un mobile con ante, cassetti e vani a giorno dove vuoi tu. Misure, materiali e colori si cambiano in 3D.</p>
         </div>
         <div className="step">
           <span className="n">3</span>
-          <h3>Scegli prodotti che ci stanno</h3>
-          <p className="note">Per ogni mobile: prodotti IKEA, Leroy Merlin e Amazon ordinati per compatibilità, «Prova nel 3D» e lista della spesa.</p>
+          <h3>Guarda se ci sta</h3>
+          <p className="note">Ogni mobile entra nella stanza al posto giusto, con passaggi e aperture controllati. Poi cammini dentro casa o fai un render.</p>
         </div>
       </section>
       <section style={{ display: 'grid', gap: 10 }}>
@@ -89,8 +91,8 @@ export default function Home() {
             ['Passaggi', 'Minimo e comodo davanti a letti, comò, armadi e scarpiere: sotto i 40 cm non si passa.'],
             ['Aperture', 'Porte che si aprono, ante degli armadi, cassetti, divani letto aperti, sportello del frigo.'],
             ['Ostacoli in alto', 'Motore del condizionatore, pensili e mensole decidono l’altezza massima dei mobili sotto.'],
-            ['Mobili spostabili', 'Se basta spostare un comodino o una sedia, te lo dice invece di scartare il prodotto.'],
-            ['Misure da verificare', 'Se il negozio non indica una misura, il prodotto è «con riserva» e lo vedi subito.'],
+            ['Mobili spostabili', 'Se basta spostare un comodino o una sedia, te lo dice invece di scartare il mobile.'],
+            ['Mentre configuri', 'Allarghi un mobile e vedi subito se in quella stanza c’è ancora posto.'],
           ].map(([t, d]) => (
             <div key={t} className="step">
               <h3>{t}</h3>
