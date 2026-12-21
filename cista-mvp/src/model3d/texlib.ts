@@ -108,6 +108,11 @@ export function onTexLoad(f: () => void) {
   return () => void listeners.delete(f);
 }
 const pending = new Set<Promise<unknown>>();
+/** anche le ombre e i rilievi dei modelli a pezzi contano come texture in arrivo */
+export function waitTexture(p: Promise<unknown>) {
+  pending.add(p);
+  void p.finally(() => pending.delete(p));
+}
 /** si risolve quando tutte le texture richieste finora sono arrivate (per le foto dei mobili e i render) */
 export function texturesSettled(): Promise<void> {
   return Promise.all([...pending]).then(() => undefined);

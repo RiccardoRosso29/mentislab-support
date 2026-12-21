@@ -173,7 +173,7 @@ export type FurnitureConfig = {
   armH?: number;
   seatH?: number;
   seats?: number;
-  legs?: 'taper' | 'metal' | 'block' | 'hidden';
+  legs?: 'taper' | 'metal' | 'block' | 'hidden' | 'plinth' | 'pedestal' | 'trestle' | 'panel';
   legH?: number;
   piping?: boolean;
   pillows?: number;
@@ -181,14 +181,42 @@ export type FurnitureConfig = {
   chaiseArm?: boolean;
   /** contenitori, librerie, letti */
   doors?: number;
-  doorStyle?: 'slats' | 'plain';
+  doorStyle?: DoorStyle;
+  /** mobile componibile: colonne da sinistra a destra, ognuna con i suoi vani dall'alto in basso */
+  modules?: CabColumn[];
+  /** piano spesso che sporge */
+  topOver?: boolean;
+  /** schiena aperta (si vede il muro) */
+  openBack?: boolean;
+  /** libri e oggetti sui ripiani a giorno */
+  decor?: boolean;
   rows?: number;
   cols?: number;
   handle?: 'groove' | 'knob' | 'bar' | 'none';
   shelves?: number;
-  head?: 'panel' | 'slats' | 'upholstered';
+  head?: 'panel' | 'slats' | 'upholstered' | 'soft' | 'none';
   headH?: number;
+  /** letto: biancheria */
+  duvetTint?: string;
+  throwOn?: boolean;
+  /** tavoli */
+  shape?: 'rect' | 'soft' | 'round' | 'oval';
+  topT?: number;
+  edge?: 'square' | 'round' | 'thin';
+  lowShelf?: boolean;
+  /** cassettiera sotto la scrivania */
+  pedestal?: 'none' | 'left' | 'right' | 'both';
+  /** sedie e sgabelli */
+  back?: 'none' | 'low' | 'soft' | 'curved' | 'slats';
+  armrests?: boolean;
+  /** lampade */
+  shade?: 'cone' | 'drum' | 'dome' | 'globe';
 };
+
+export type DoorStyle = 'plain' | 'slats' | 'shaker' | 'rattan' | 'mirror';
+/** vano di una colonna: a giorno, anta, anta in vetro, cassetti, ribalte; h = peso in altezza, n = ripiani o cassetti */
+export type CabCell = { k: 'open' | 'door' | 'glass' | 'drawers' | 'flap'; h: number; n?: number };
+export type CabColumn = { w: number; cells: CabCell[] };
 
 export type FurnitureStyle = 'moderno' | 'scandinavo' | 'classico' | 'industriale' | 'naturale' | 'scuro';
 

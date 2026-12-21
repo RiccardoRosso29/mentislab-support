@@ -51,7 +51,7 @@ const PALETTE: Record<Exclude<FurnitureStyle, 'moderno'>, Record<Role, MaterialK
 };
 
 /** tipi che restano come sono (elettrodomestici, sanitari, piante, tv) */
-const KEEP = new Set(['tv', 'washing-machine', 'fridge', 'toilet', 'bidet', 'shower', 'bathtub', 'drying-rack', 'plant', 'rug', 'stairs', 'kitchen-base', 'kitchen-wall']);
+const KEEP = new Set(['tv', 'washing-machine', 'fridge', 'toilet', 'bidet', 'shower', 'bathtub', 'drying-rack', 'plant', 'rug', 'stairs']);
 
 export function styleApplies(type: string) {
   return !KEEP.has(type);
@@ -71,7 +71,28 @@ export function applyStyle(spec: ModelSpec, style: FurnitureStyle | undefined, t
   }
   if (s.family === 'sofa' && s.armStyle === 'slim' && s.armW > 11) s.armW = 11;
   if (s.family === 'drawer-chest') s.handle = style === 'classico' ? 'knob' : style === 'industriale' ? 'bar' : style === 'scandinavo' ? 'knob' : s.handle;
-  if (s.family === 'bed-frame') s.headStyle = style === 'classico' ? 'panel' : style === 'scandinavo' || style === 'naturale' ? 'slats' : 'upholstered';
+  if (s.family === 'bed-frame') {
+    s.headStyle = style === 'classico' ? 'panel' : style === 'scandinavo' || style === 'naturale' ? 'slats' : style === 'industriale' ? 'soft' : 'upholstered';
+    s.legs = style === 'industriale' ? 'metal' : style === 'classico' ? 'block' : 'taper';
+  }
+  if (s.family === 'cabinet') {
+    s.handle = style === 'classico' || style === 'scandinavo' ? 'knob' : style === 'naturale' ? 'groove' : 'bar';
+    s.doorStyle = style === 'classico' ? 'shaker' : style === 'naturale' ? 'rattan' : style === 'scuro' ? 'slats' : 'plain';
+    if (s.base === 'taper' || s.base === 'metal') s.base = style === 'industriale' || style === 'scuro' ? 'metal' : style === 'classico' ? 'block' : 'taper';
+    if (s.top?.mat) s.top = { ...s.top, mat: swap(s.top.mat) };
+    // piedini di legno come la scocca, quando non sono di metallo
+    if (s.base === 'block') s.mats.detail = s.mats.body;
+  }
+  if (s.family === 'table') {
+    if (s.legs === 'taper') s.legs = style === 'industriale' ? 'metal' : style === 'scuro' ? 'panel' : style === 'classico' ? 'block' : 'taper';
+    if (style === 'industriale') s.mats.detail = 'metallo-nero';
+    s.edge = style === 'classico' ? 'round' : style === 'industriale' ? 'square' : s.edge;
+  }
+  if (s.family === 'seat' && s.legs !== 'hidden') {
+    if (s.legs === 'taper') s.legs = style === 'industriale' ? 'metal' : style === 'classico' ? 'block' : 'taper';
+    if (style === 'industriale' || style === 'scuro') s.mats.detail = 'metallo-nero';
+    if (s.back === 'curved') s.back = style === 'classico' || style === 'scandinavo' ? 'slats' : style === 'scuro' ? 'soft' : 'curved';
+  }
   if (s.family === 'desk') s.legStyle = style === 'industriale' ? 'trestle' : style === 'scandinavo' ? 'round' : s.legStyle;
   return s;
 }

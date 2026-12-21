@@ -3,7 +3,7 @@ import type { Dims } from './build';
 import type { MaterialKey, ModelSpec, Sofa } from './spec';
 import { LOOKS, materialFor } from './three';
 import { MAT_TEX } from './texlib';
-import { isSoft, modelMaterial, type Base } from './meshModels';
+import { isSoft, modelMaterial, type Base, type MeshModelId } from './meshModels';
 
 /**
  * Divano a pezzi componibili (modello nostro, scripts/models/sofa).
@@ -177,25 +177,37 @@ export function spanMap(lo: number, hi: number, [t0, t1]: Span, e: number) {
 
 const M = 0.01;
 
+/** pezzo da montare con il suo materiale: vale per il divano e per gli altri kit (letto) */
+export type Mount = { node: string; x: Span; y: Span; z: Span; e: [number, number, number]; key: MaterialKey; tint?: string; wood?: boolean; near?: boolean; flip?: [boolean, boolean]; tilt?: number; yaw?: number; /** usa il riquadro di un altro pezzo: il plaid segue il piumone */ like?: string };
+
 export function buildSofaKit(base: Base, s: Sofa & Pick<ModelSpec, 'mats'>, dims: Dims, tint?: string): THREE.Group {
-  const g = new THREE.Group();
-  const size = base.meta.pieces!;
   const soft = (k: MaterialKey | undefined): MaterialKey | undefined => (k && isSoft(k) ? k : undefined);
   const mats = s.mats;
   const cloth = soft(mats.front) ?? soft(mats.body) ?? 'tessuto-grigio-chiaro';
   const keys = { body: soft(mats.body) ?? cloth, front: cloth, detail: mats.detail ?? 'noce', pillow: s.pillowMat ?? 'lana' };
-  for (const pl of layoutSofa(s, dims)) {
-    const box = size[pl.piece];
-    const e = EDGE[pl.piece];
+  return mountKit(
+    base,
+    'sofa',
+    layoutSofa(s, dims).map((pl) => ({ ...pl, node: pl.piece, e: EDGE[pl.piece], key: keys[pl.part], tint: pl.part === 'body' || pl.part === 'front' ? tint : pl.part === 'pillow' ? s.pillowTint : undefined, wood: pl.part === 'detail', near: !pl.open })),
+    s.piping !== false,
+  );
+}
+
+export function mountKit(base: Base, id: MeshModelId, list: Mount[], piping = true): THREE.Group {
+  const g = new THREE.Group();
+  const size = base.meta.pieces!;
+  for (const pl of list) {
+    const box = size[pl.like ?? pl.node];
+    const e = pl.e;
     const maps = [spanMap(box.lo[0], box.hi[0], pl.x, e[0]), spanMap(box.lo[1], box.hi[1], pl.y, e[1]), spanMap(box.lo[2], box.hi[2], pl.z, e[2])];
-    const key = keys[pl.part];
-    const t = pl.part === 'body' || pl.part === 'front' ? tint : pl.part === 'pillow' ? s.pillowTint : undefined;
+    const key = pl.key;
+    const t = pl.tint;
     const rep = MAT_TEX[key]?.cm ?? (LOOKS[key].tex === 'fabric' ? 25 : LOOKS[key].tex ? 120 : 100);
     // pezzi girati (cuscini decorativi): si montano dritti attorno all'origine e poi si inclinano
     const pivot = pl.tilt || pl.yaw ? [(pl.x[0] + pl.x[1]) / 2, pl.y[0], (pl.z[0] + pl.z[1]) / 2] : [0, 0, 0];
     const [mx, mz] = pl.flip ?? [false, false];
     for (const p of base.parts) {
-      if (p.g.node !== pl.piece || (p.g.pipe && s.piping === false)) continue;
+      if (p.g.node !== pl.node || (p.g.pipe && !piping)) continue;
       const n = p.g.v;
       const pos = new Float32Array(n * 3);
       const nor = new Float32Array(n * 3);
@@ -225,8 +237,8 @@ export function buildSofaKit(base: Base, s: Sofa & Pick<ModelSpec, 'mats'>, dims
         }
         // trama in centimetri veri; sul legno la venatura corre in verticale (piedini)
         const [u, w] = ay >= ax && ay >= az ? [c[0], c[2]] : ax >= az ? [c[2], c[1]] : [c[0], c[1]];
-        uv[i * 2] = (pl.part === 'detail' ? w : u) / rep;
-        uv[i * 2 + 1] = (pl.part === 'detail' ? u : w) / rep;
+        uv[i * 2] = (pl.wood ? w : u) / rep;
+        uv[i * 2 + 1] = (pl.wood ? u : w) / rep;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -240,7 +252,7 @@ export function buildSofaKit(base: Base, s: Sofa & Pick<ModelSpec, 'mats'>, dims
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       const baked = p.g.tex >= 0;
       if (baked) geo.setAttribute('uv1', new THREE.BufferAttribute(p.uv1, 2));
-      const mesh = new THREE.Mesh(geo, baked ? modelMaterial(key, t, base, 'sofa', p.g.tex, !pl.open) : materialFor(key, t));
+      const mesh = new THREE.Mesh(geo, baked ? modelMaterial(key, t, base, id, p.g.tex, pl.near) : materialFor(key, t));
       mesh.castShadow = mesh.receiveShadow = true;
       if (baked) mesh.userData.meshModel = true;
       if (pl.tilt || pl.yaw) {

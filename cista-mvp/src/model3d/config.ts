@@ -1,6 +1,7 @@
 import type { FurnitureConfig, Item } from '../model/types';
 import type { MaterialKey, ModelSpec } from './spec';
-import { isSoft, meshRuleFor } from './meshModels';
+import { softHead } from './bed';
+import { isSoft } from './meshModels';
 
 /**
  * Personalizzazione del mobile: le scelte fatte nel configuratore, applicate sopra la scheda del tipo e dello stile.
@@ -15,12 +16,16 @@ export type Control =
   | { kind: 'toggle'; key: keyof FurnitureConfig; label: string; value: boolean };
 
 const METALS = new Set<MaterialKey>(['metallo-nero', 'metallo-cromo', 'ottone', 'metallo-bianco', 'metallo-antracite']);
-const MODULES = new Set(['wardrobe', 'sideboard', 'tv-unit']);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/** quante ante mostra il modello se non le si sceglie (una ogni 50–80 cm, vedi meshModels) */
-const DOOR: Record<string, number> = { wardrobe: 50, sideboard: 80, 'tv-unit': 70 };
-const doorsFor = (type: string, w: number) => Math.max(1, Math.round((w - 6) / DOOR[type]));
+const BASE_H: Record<string, number> = { taper: 14, metal: 12, block: 8, plinth: 6, hidden: 0 };
+/** gambe di metallo o di legno secondo la forma, a meno che il materiale non sia scelto a mano */
+function legMat(legs: string, m: ModelSpec['mats']): MaterialKey | undefined {
+  const metal = !!m.detail && METALS.has(m.detail);
+  if (legs === 'metal') return metal ? m.detail : 'metallo-nero';
+  if (legs === 'pedestal' || legs === 'plinth' || legs === 'hidden') return m.detail;
+  return metal ? (isSoft(m.body) || !WOOD_MATS.includes(m.body) ? 'noce' : m.body) : m.detail;
+}
 
 export function applyConfig(spec: ModelSpec, c: FurnitureConfig | undefined, it: Pick<Item, 'type' | 'w' | 'd' | 'h'>): ModelSpec {
   if (!c) return spec;
@@ -37,7 +42,7 @@ export function applyConfig(spec: ModelSpec, c: FurnitureConfig | undefined, it:
     if (c.seatH) s.seatH = clamp(c.seatH, r.seatH[0], r.seatH[1]);
     if (c.armH) s.armH = c.armH;
     s.armH = clamp(s.armH, s.seatH + 4, it.h - 2);
-    if (c.legs) {
+    if (c.legs === 'taper' || c.legs === 'metal' || c.legs === 'block' || c.legs === 'hidden') {
       s.legStyle = c.legs;
       // slitta di metallo, piedini di legno: a meno che il materiale non sia scelto a mano
       const metal = !!mats.detail && METALS.has(mats.detail);
@@ -56,25 +61,50 @@ export function applyConfig(spec: ModelSpec, c: FurnitureConfig | undefined, it:
       s.seatCushions = n;
       s.backCushions = s.chaise ? n + 1 : n;
     }
-  } else if (s.family === 'drawer-chest') {
-    if (c.doorStyle) s.plainDoors = c.doorStyle === 'plain';
-    if (c.rows) {
-      s.rows = c.rows;
-      s.rowRatios = undefined;
-    }
-    if (c.cols) s.cols = c.cols;
+  } else if (s.family === 'cabinet') {
+    if (c.doorStyle) s.doorStyle = c.doorStyle;
     if (c.handle) s.handle = c.handle;
-    if (c.doors && MODULES.has(it.type)) s.cols = s.modules = c.doors;
-  } else if (s.family === 'bookcase') {
-    if (c.doorStyle) s.plainDoors = c.doorStyle === 'plain';
-    if (c.shelves != null) s.shelves = c.shelves;
-    if (c.doors && s.doors) {
-      s.doors = { ...s.doors, n: c.doors };
-      s.modules = c.doors;
+    if (c.legs && c.legs !== 'pedestal' && c.legs !== 'trestle' && c.legs !== 'panel') {
+      if (s.base === 'hidden' || s.base === 'plinth') s.baseH = Math.max(s.baseH, BASE_H[c.legs]);
+      s.base = c.legs;
+      if (!c.detail) s.mats.detail = legMat(c.legs, s.mats);
     }
+    if (c.legH != null && s.base !== 'hidden') s.baseH = clamp(c.legH, 3, Math.max(3, it.h * 0.4));
+    if (s.base === 'hidden') s.baseH = 0;
+    if (c.topOver != null) s.top = c.topOver ? (s.top ?? { t: 3, over: 1.5 }) : undefined;
+    if (c.openBack != null) s.back = !c.openBack;
+    if (c.decor != null) s.decor = c.decor;
+  } else if (s.family === 'table') {
+    if (c.shape) s.shape = c.shape;
+    if (c.topT) s.topT = clamp(c.topT, 1.5, 8);
+    if (c.edge) s.edge = c.edge;
+    if (c.legs && c.legs !== 'hidden' && c.legs !== 'plinth') {
+      s.legs = c.legs;
+      if (!c.detail) s.mats.detail = legMat(c.legs, s.mats);
+    }
+    if (c.lowShelf != null) s.lowShelf = c.lowShelf;
+    if (c.pedestal) s.pedestal = c.pedestal;
+    if (c.rows) s.pedDrawers = c.rows;
+    if (c.handle) s.handle = c.handle;
+  } else if (s.family === 'seat') {
+    if (c.back) s.back = c.back;
+    if (c.armrests != null) s.arms = c.armrests;
+    if (c.shape) s.shape = c.shape === 'round' ? 'round' : 'soft';
+    if (c.legs && s.legs !== 'hidden' && ['taper', 'metal', 'block', 'pedestal'].includes(c.legs)) {
+      s.legs = c.legs as 'taper';
+      if (!c.detail) s.mats.detail = legMat(c.legs, s.mats);
+    }
+    if (c.seatH) s.seatH = clamp(c.seatH, 30, it.h);
+    if (c.piping != null) s.piping = c.piping;
   } else if (s.family === 'bed-frame') {
     if (c.head) s.headStyle = c.head;
     if (c.headH) s.headH = clamp(c.headH, s.deckZ + 10, it.h);
+    if (c.legs && ['taper', 'metal', 'block', 'hidden'].includes(c.legs)) {
+      s.legs = c.legs as 'taper';
+      if (!c.detail) s.mats.detail = legMat(c.legs, s.mats);
+    }
+    if (c.duvetTint) s.duvetTint = c.duvetTint;
+    if (c.throwOn != null) s.throwOn = c.throwOn;
   }
   return s;
 }
@@ -100,7 +130,7 @@ const opt = (o: Record<string, string>): Choice<string>[] => Object.entries(o).m
 /** i comandi di forma per questo mobile, con il valore di adesso */
 export function shapeControls(it: Item, spec: ModelSpec): Control[] {
   const out: Control[] = [];
-  if (spec.family === 'sofa' && it.type !== 'armchair') {
+  if (spec.family === 'sofa') {
     const r = sofaLimits(it);
     const [n0, n1] = seatRange(it, spec);
     out.push(
@@ -117,27 +147,56 @@ export function shapeControls(it: Item, spec: ModelSpec): Control[] {
       { kind: 'toggle', key: 'piping', label: 'Bordino cucito sui cuscini', value: spec.piping !== false },
       { kind: 'count', key: 'pillows', label: 'Cuscini decorativi', min: 0, max: 4, value: spec.pillows === false ? 0 : typeof spec.pillows === 'number' ? spec.pillows : spec.seatCushions >= 2 ? 2 : 0 },
     );
-  } else if (MODULES.has(it.type)) {
-    const w = it.w;
-    const now = spec.modules ?? doorsFor(it.type, w);
-    out.push({ kind: 'count', key: 'doors', label: 'Ante', min: Math.min(now, Math.max(1, Math.ceil(w / 110))), max: Math.max(now, clamp(Math.floor(w / 32), 1, 10)), value: now });
-    out.push({ kind: 'choice', key: 'doorStyle', label: 'Tipo di anta', value: spec.plainDoors ? 'plain' : 'slats', options: opt({ slats: 'A listelli', plain: 'Lisce' }) });
-  } else if (it.type === 'dresser' || it.type === 'shoe-cabinet') {
-    if (spec.family === 'drawer-chest')
-      out.push(
-        { kind: 'count', key: 'rows', label: it.type === 'dresser' ? 'File di cassetti' : 'File di ribalte', min: 1, max: clamp(Math.floor((it.h - spec.plinth) / 12), 1, 8), value: spec.rows },
-        { kind: 'count', key: 'cols', label: 'Colonne', min: 1, max: clamp(Math.floor(it.w / 35), 1, 5), value: spec.cols },
-        { kind: 'choice', key: 'handle', label: 'Maniglie', value: spec.handle, options: opt({ groove: 'Gola', knob: 'Pomolo', bar: 'Barra', none: 'Senza' }) },
-      );
-  } else if (it.type === 'bookcase' && spec.family === 'bookcase') {
-    out.push({ kind: 'count', key: 'shelves', label: 'Ripiani interni', min: 0, max: clamp(Math.floor(it.h / 20), 1, 12), value: spec.shelves });
-  } else if (spec.family === 'bed-frame') {
+  } else if (spec.family === 'cabinet') {
+    const fronts = spec.cols.some((c) => c.cells.some((q) => q.k !== 'open')) || !!spec.sliding;
+    if (fronts) {
+      out.push({ kind: 'choice', key: 'doorStyle', label: 'Tipo di anta', value: spec.doorStyle, options: opt({ plain: 'Lisce', slats: 'A listelli', shaker: 'A telaio', rattan: 'Rattan', mirror: 'Specchio' }) });
+      if (!spec.sliding) out.push({ kind: 'choice', key: 'handle', label: 'Maniglie', value: spec.handle, options: opt({ groove: 'Gola', knob: 'Pomolo', bar: 'Barra', none: 'A pressione' }) });
+    }
+    if (it.type !== 'kitchen-wall') {
+      out.push({ kind: 'choice', key: 'legs', label: 'Base', value: spec.base, options: opt({ taper: 'Conici', metal: 'A slitta', block: 'A blocco', plinth: 'Zoccolo', hidden: 'Nessuna' }) });
+      if (spec.base !== 'hidden') out.push({ kind: 'range', key: 'legH', label: 'Altezza della base', min: 3, max: Math.max(4, Math.min(30, Math.floor(it.h * 0.4))), step: 1, unit: 'cm', value: spec.baseH });
+      out.push({ kind: 'toggle', key: 'topOver', label: 'Piano superiore sporgente', value: !!spec.top });
+    }
+    if (spec.cols.some((c) => c.cells.some((q) => q.k === 'open'))) out.push({ kind: 'toggle', key: 'openBack', label: 'Senza schiena (si vede il muro)', value: !spec.back });
+    if (spec.cols.some((c) => c.cells.some((q) => q.k === 'open' || q.k === 'glass'))) out.push({ kind: 'toggle', key: 'decor', label: 'Libri e oggetti sui ripiani', value: spec.decor !== false });
+  } else if (spec.family === 'table') {
+    const desk = it.type === 'desk';
+    if (!desk && it.type !== 'console') out.push({ kind: 'choice', key: 'shape', label: 'Forma del piano', value: spec.shape, options: opt({ rect: 'Dritto', soft: 'Angoli tondi', round: 'Tondo' }) });
+    else out.push({ kind: 'choice', key: 'shape', label: 'Forma del piano', value: spec.shape, options: opt({ rect: 'Dritto', soft: 'Angoli tondi' }) });
+    out.push({ kind: 'choice', key: 'legs', label: 'Gambe', value: spec.legs, options: opt({ taper: 'Coniche', block: 'Quadre', metal: 'Telaio', ...(desk ? {} : { pedestal: 'Colonna' }), ...(it.h > 58 ? { trestle: 'Cavalletto' } : {}), panel: 'Lastre' }) });
+    if (desk) {
+      out.push({ kind: 'choice', key: 'pedestal', label: 'Cassettiera', value: spec.pedestal ?? 'none', options: opt({ none: 'Senza', left: 'A sinistra', right: 'A destra', both: 'Due' }) });
+      if (spec.pedestal && spec.pedestal !== 'none') {
+        out.push({ kind: 'count', key: 'rows', label: 'Cassetti', min: 1, max: 5, value: spec.pedDrawers ?? 3 });
+        out.push({ kind: 'choice', key: 'handle', label: 'Maniglie', value: spec.handle ?? 'groove', options: opt({ groove: 'Gola', knob: 'Pomolo', bar: 'Barra', none: 'A pressione' }) });
+      }
+    }
     out.push(
-      { kind: 'choice', key: 'head', label: 'Testiera', value: spec.headStyle, options: opt({ upholstered: 'Imbottita', panel: 'Piena', slats: 'A doghe' }) },
-      { kind: 'range', key: 'headH', label: 'Altezza della testiera', min: Math.round(spec.deckZ + 10), max: Math.round(it.h), step: 1, unit: 'cm', value: spec.headH },
+      { kind: 'range', key: 'topT', label: 'Spessore del piano', min: 2, max: 8, step: 1, unit: 'cm', value: spec.topT },
+      { kind: 'choice', key: 'edge', label: 'Bordo', value: spec.edge, options: opt({ square: 'Dritto', round: 'Tondo', thin: 'Sottile' }) },
+    );
+    if (spec.legs !== 'pedestal' && spec.legs !== 'trestle' && !desk) out.push({ kind: 'toggle', key: 'lowShelf', label: 'Ripiano sotto', value: !!spec.lowShelf });
+  } else if (spec.family === 'seat') {
+    if (spec.legs === 'hidden') out.push({ kind: 'choice', key: 'shape', label: 'Forma', value: spec.shape, options: opt({ round: 'Tondo', soft: 'Quadrato' }) });
+    else {
+      const stool = it.type === 'stool';
+      if (it.type === 'chair' || stool) out.push({ kind: 'choice', key: 'back', label: 'Schienale', value: spec.back, options: stool ? (it.h > 60 ? opt({ none: 'Senza', low: 'Basso' }) : []) : opt({ curved: 'Legno curvo', slats: 'A stecche', soft: 'Imbottito', low: 'Basso' }) });
+      if (stool) out.push({ kind: 'choice', key: 'shape', label: 'Seduta', value: spec.shape, options: opt({ round: 'Tonda', soft: 'Quadrata' }) });
+      out.push({ kind: 'choice', key: 'legs', label: 'Gambe', value: spec.legs, options: opt({ taper: 'Coniche', block: 'Quadre', metal: 'A slitta', ...(it.w < 70 ? { pedestal: 'Colonna' } : {}) }) });
+      if (it.type === 'chair') out.push({ kind: 'toggle', key: 'armrests', label: 'Braccioli', value: spec.arms });
+      if (spec.back !== 'none') out.push({ kind: 'range', key: 'seatH', label: 'Altezza della seduta', min: Math.min(40, Math.round(spec.seatH)), max: Math.max(Math.round(spec.seatH), Math.round(it.h - 15)), step: 1, unit: 'cm', value: spec.seatH });
+    }
+    if (spec.shape !== 'round' || spec.legs === 'hidden') out.push({ kind: 'toggle', key: 'piping', label: 'Bordino cucito', value: spec.piping !== false });
+  } else if (spec.family === 'bed-frame') {
+    out.push({ kind: 'choice', key: 'head', label: 'Testiera', value: spec.headStyle, options: opt({ soft: 'A cuscini', upholstered: 'A canali', panel: 'In legno', slats: 'A stecche', none: 'Senza' }) });
+    if (spec.headStyle !== 'none') out.push({ kind: 'range', key: 'headH', label: 'Altezza della testiera', min: Math.min(Math.round(spec.headH), 60), max: Math.round(it.h), step: 1, unit: 'cm', value: spec.headH });
+    out.push(
+      { kind: 'choice', key: 'legs', label: 'Base', value: spec.legs ?? 'taper', options: opt({ taper: 'Conici', block: 'A blocco', metal: 'A slitta', hidden: 'Contenitore' }) },
+      { kind: 'toggle', key: 'throwOn', label: 'Plaid ai piedi del letto', value: spec.throwOn !== false },
     );
   }
-  return out;
+  return out.filter((c) => c.kind !== 'choice' || c.options.length > 1);
 }
 
 export const FABRIC_MATS: MaterialKey[] = ['tessuto-grigio-chiaro', 'tessuto-grigio-scuro', 'boucle', 'velluto-coste', 'velluto-blu', 'jacquard', 'pelle-cognac', 'pelle-marrone', 'similpelle-bianca'];
@@ -150,30 +209,33 @@ export type MatControl = { key: 'body' | 'front' | 'detail'; label: string; valu
 const family = (k: MaterialKey): MaterialKey[] | null =>
   isSoft(k) ? FABRIC_MATS : METALS.has(k) ? DETAIL_MATS : WOOD_MATS.includes(k) || ['marrone-nero', 'mordente-bianco', 'bambu'].includes(k) ? WOOD_MATS : null;
 
-const FRONT_LABEL: Record<string, string> = { chair: 'Seduta', wardrobe: 'Ante', sideboard: 'Ante', 'tv-unit': 'Ante', nightstand: 'Cassetti', dresser: 'Cassetti', 'shoe-cabinet': 'Ante', armchair: 'Rivestimento' };
+const FRONT_LABEL: Record<string, string> = { chair: 'Seduta', stool: 'Seduta', bench: 'Seduta', 'dining-bench': 'Seduta', desk: 'Cassetti', wardrobe: 'Ante', sideboard: 'Ante', 'tv-unit': 'Ante', nightstand: 'Cassetti', dresser: 'Cassetti', 'shoe-cabinet': 'Ante', armchair: 'Rivestimento' };
 /** imbottiti: struttura e cuscini cambiano insieme */
-const ONE_COVER = new Set(['sofa', 'sofa-chaise', 'sofa-bed', 'bed', 'bed-single']);
+const ONE_COVER = new Set(['sofa', 'sofa-chaise', 'sofa-bed', 'armchair', 'pouf']);
 /** modelli in cui il rivestimento o il corpo hanno materiali propri (piante, tappeti, elettrodomestici…) */
 const NO_MATS = new Set(['rug', 'plant', 'tv', 'washing-machine', 'fridge', 'toilet', 'bidet', 'shower', 'bathtub', 'drying-rack', 'stairs']);
 
 /** quali materiali si possono scegliere per questo mobile: solo quelli che nel modello si vedono davvero */
 export function matControls(it: Pick<Item, 'type'>, spec: ModelSpec): MatControl[] {
   if (NO_MATS.has(it.type)) return [];
-  const rule = meshRuleFor(it.type);
-  const seen = (r: 'body' | 'front' | 'detail') => !rule || (['body', 'front', 'detail'] as const).some((p) => rule.roles[p] === r && !rule.fixed?.[p]);
   const { body, detail } = spec.mats;
   const front = spec.mats.front;
   const out: MatControl[] = [];
   const add = (key: MatControl['key'], label: string, value: MaterialKey | undefined) => {
     const options = value && family(value) && (key === 'detail' ? DETAIL_MATS : family(value));
-    if (value && options && seen(key)) out.push({ key, label, value, options: options.includes(value) ? options : [value, ...options] });
+    if (value && options) out.push({ key, label, value, options: options.includes(value) ? options : [value, ...options] });
   };
-  if (ONE_COVER.has(it.type)) add('body', isSoft(body) || !['bed', 'bed-single'].includes(it.type) ? 'Rivestimento' : 'Struttura', body);
+  if (spec.family === 'bed-frame' && spec.studio) {
+    // testiera imbottita: si sceglie il rivestimento; in legno o senza: il legno
+    if (softHead(spec.headStyle)) add('front', 'Rivestimento', front);
+    else add('body', 'Legno', body);
+  } else if (ONE_COVER.has(it.type)) add('body', 'Rivestimento', body);
   else {
     add('body', isSoft(body) ? 'Rivestimento' : 'Struttura', body);
     if (front) add('front', FRONT_LABEL[it.type] ?? 'Frontali', front);
   }
-  if (detail) add('detail', ['sofa', 'sofa-chaise', 'sofa-bed', 'armchair', 'bed', 'bed-single'].includes(it.type) ? 'Piedini' : 'Gambe e dettagli', detail);
+  const legless = (spec.family === 'seat' && spec.legs === 'hidden') || (spec.family === 'bed-frame' && spec.legs === 'hidden');
+  if (detail && !legless) add('detail', ['sofa', 'sofa-chaise', 'sofa-bed', 'armchair', 'bed', 'bed-single'].includes(it.type) ? 'Piedini' : 'Gambe e dettagli', detail);
   return out;
 }
 
@@ -182,7 +244,7 @@ export const setMat = (it: Pick<Item, 'type'>, c: FurnitureConfig | undefined, k
   key === 'body' && ONE_COVER.has(it.type) ? { ...c, body: v, front: v } : { ...c, [key]: v };
 
 /** le voci che lo stile decide: scegliendo uno stile si azzerano, le altre (misure interne, ripiani…) restano */
-const STYLE_KEYS: (keyof FurnitureConfig)[] = ['body', 'front', 'detail', 'arm', 'armW', 'legs', 'handle', 'head', 'pillowTint', 'doorStyle'];
+const STYLE_KEYS: (keyof FurnitureConfig)[] = ['body', 'front', 'detail', 'arm', 'armW', 'legs', 'handle', 'head', 'pillowTint', 'doorStyle', 'back', 'edge'];
 export function configForStyle(c: FurnitureConfig | undefined): FurnitureConfig | undefined {
   if (!c) return undefined;
   const r = { ...c };

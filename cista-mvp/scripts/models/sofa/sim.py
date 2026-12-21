@@ -9,6 +9,7 @@ elif kind=='arm': W,D,H=.95,.51,.165
 elif kind=='slim': W,D,H=.95,.51,.085
 elif kind=='round': W,D,H=.18,.50,.95     # cucito sul fronte e sul retro: la fascia passa sopra tutta tonda
 elif kind=='pillow': W,D,H=.48,.48,.012
+elif kind=='bedpillow': W,D,H=.74,.47,.012
 else: raise SystemExit(kind)
 res=g('res',.013)
 nx,ny,nz=[max(2,round(v/res)) for v in (W,D,H)]

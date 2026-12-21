@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildPieces, renderInsets, type Dims, type Piece } from './build';
 import type { MaterialKey, ModelSpec } from './spec';
 import { MAT_TEX, pbrMaps } from './texlib';
+import { isShape, projectUV, shapeGeometry } from './shapes';
 import { latheGeometry, leavesGeometry } from './organic';
 
 const M = 0.01; // cm → m
@@ -203,55 +204,9 @@ function scaleBoxUV(geo: THREE.BufferGeometry, p: Piece, rep: number) {
   uv.needsUpdate = true;
 }
 
-/**
- * Cuscino: scatola a spigoli molto morbidi con le facce bombate come un'imbottitura vera.
- * La forma di partenza è più piccola, così il rigonfiamento arriva esattamente alle misure dichiarate.
- */
-function cushionGeometry(w: number, h: number, d: number, r: number, uvRep: number): THREE.BufferGeometry {
-  const k = 0.16; // quanto si gonfia la faccia, in proporzione
-  // si gonfia lungo lo spessore (l'asse più corto) e un poco sugli altri due
-  const ax = [w, h, d];
-  const thin = ax.indexOf(Math.min(...ax));
-  const kk = [0, 1, 2].map((i) => (i === thin ? k : k * 0.25));
-  const base = ax.map((a, i) => a / (1 + kk[i]));
-  const rad = Math.min(r * 1.6, Math.min(...base) * 0.45);
-  let g: THREE.BufferGeometry = new RoundedBoxGeometry(base[0], base[1], base[2], 6, rad);
-  g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  g = mergeVertices(g);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const half = base.map((a) => a / 2);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n = [v.x / half[0], v.y / half[1], v.z / half[2]];
-    const out = [0, 1, 2].map((a) => {
-      const o1 = n[(a + 1) % 3];
-      const o2 = n[(a + 2) % 3];
-      const crown = Math.max(0, 1 - o1 * o1) * Math.max(0, 1 - o2 * o2);
-      return 1 + kk[a] * crown;
-    });
-    pos.setXYZ(i, v.x * out[0], v.y * out[1], v.z * out[2]);
-  }
-  g.computeVertexNormals();
-  // UV proiettate dalla direzione dominante della normale, in centimetri reali (per la trama del tessuto)
-  const nor = g.attributes.normal as THREE.BufferAttribute;
-  const uv = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i++) {
-    const ax2 = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
-    const dom = ax2.indexOf(Math.max(...ax2));
-    const p3 = [pos.getX(i), pos.getY(i), pos.getZ(i)];
-    const [a, b] = dom === 0 ? [2, 1] : dom === 1 ? [0, 2] : [0, 1];
-    uv[i * 2] = p3[a] / uvRep;
-    uv[i * 2 + 1] = p3[b] / uvRep;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
-
 function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
   // rientro (cm per lato) contro le facce coincidenti: vedi renderInsets
-  const e = p.shape === 'leaves' || p.shape === 'lathe' ? 0 : inset;
+  const e = p.shape === 'leaves' || p.shape === 'lathe' || p.shape === 'strut' || p.shape === 'tube' ? 0 : inset;
   const w = Math.max(p.w - 2 * e, 0.05) * M;
   const h = Math.max(p.h - 2 * e, 0.05) * M;
   const d = Math.max(p.d - 2 * e, 0.05) * M;
@@ -273,7 +228,11 @@ function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
   }
   if (p.shape === 'lathe') return latheGeometry(w, h, d, p.prof ?? [1, 1], !!p.open);
   if (p.shape === 'leaves') return leavesGeometry(w, h, d, p.leaf ?? 'crown', p.seed ?? 1);
-  if (p.shape === 'cushion') return cushionGeometry(w, h, d, Math.max(0.001, (p.r ?? 4) * M), rep * M);
+  if (isShape(p)) {
+    const g = shapeGeometry(p, w / M, h / M, d / M);
+    projectUV(g, rep, p.grain ?? (p.shape === 'strut' ? 'z' : undefined));
+    return g.scale(M, M, M);
+  }
   if (p.shape === 'rbox') {
     const g = new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, (p.r ?? 1) * M));
     scaleBoxUV(g, p, rep);
@@ -316,13 +275,43 @@ function twoSided(m: THREE.MeshStandardMaterial) {
   return x;
 }
 
+/** i pezzi con lo stesso materiale diventano un oggetto solo: un armadio a listelli non pesa come cento mobili */
+function mergeByMaterial(meshes: THREE.Mesh[], g: THREE.Group) {
+  const by = new Map<THREE.Material, THREE.Mesh[]>();
+  for (const m of meshes) by.set(m.material as THREE.Material, [...(by.get(m.material as THREE.Material) ?? []), m]);
+  for (const [mat, list] of by) {
+    if (list.length === 1 || Object.keys(list[0].geometry.attributes).includes('color')) {
+      g.add(...list);
+      continue;
+    }
+    const geos = list.map((m) => {
+      m.updateMatrix();
+      const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+      const c = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'uv']) c.setAttribute(k, src.attributes[k]);
+      return c.applyMatrix4(m.matrix);
+    });
+    const merged = mergeGeometries(geos);
+    list.forEach((m) => m.geometry.dispose());
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = list[0].castShadow;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+}
+
 /** costruisce il modello 3D: gruppo con origine al centro della base, fronte verso +z (come il resto della scena) */
 export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string } = {}): THREE.Group {
+  return buildFromPieces(buildPieces(spec, dims), spec.mats, opts.tint);
+}
+
+export function buildFromPieces(pieces: Piece[], mats: ModelSpec['mats'], color?: string): THREE.Group {
   const g = new THREE.Group();
-  const pieces = buildPieces(spec, dims);
+  const meshes: THREE.Mesh[] = [];
   const insets = renderInsets(pieces);
   for (const [i, p] of pieces.entries()) {
-    const tint = opts.tint && (p.mat === spec.mats.body || p.mat === spec.mats.front) ? opts.tint : undefined;
+    const tint = p.tint ?? (color && (p.mat === mats.body || p.mat === mats.front) ? color : undefined);
     const base = materialFor(p.mat, tint);
     const mesh = new THREE.Mesh(geometryFor(p, insets[i]), p.shape === 'leaves' ? leafMaterial(base) : p.open ? twoSided(base) : base);
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
@@ -339,8 +328,9 @@ export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string }
     if (p.yaw) mesh.rotation.y = (-p.yaw * Math.PI) / 180;
     mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro';
     mesh.receiveShadow = true;
-    g.add(mesh);
+    meshes.push(mesh);
   }
+  mergeByMaterial(meshes, g);
   return g;
 }
 

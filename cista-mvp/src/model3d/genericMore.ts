@@ -14,7 +14,6 @@ const custom = (parts: P[], body: MaterialKey, front?: MaterialKey, detail?: Mat
 const legs = (w: number, d: number, h: number, s: number, inset = 1, shape: P['shape'] = 'rbox', r = 0.5): P[] =>
   [-1, 1].flatMap((sx) => [-1, 1].map((sy) => part('gamba', shape, sx * (w / 2 - s / 2 - inset), sy * (d / 2 - s / 2 - inset), 0, s, s, h, 'detail', { r })));
 
-const doors = (w: number, n: number) => Array.from({ length: n }, (_, k) => ({ x: -w / 2 + (w / n) * (k + 0.5), w: w / n - 0.6 }));
 
 function slatTop(w: number, d: number, z: number, t: number, gap = 1): P[] {
   const n = Math.max(3, Math.round(d / 9));
@@ -95,19 +94,13 @@ export function moreSpec(it: Item): ModelSpec | null {
         'specchio',
       );
     case 'pouf':
-      return custom([part('pouf', 'cushion', 0, 0, 0, w, d, h, 'body')], 'velluto-blu');
+      return { family: 'seat', seatH: h, back: 'none', arms: false, legs: 'hidden', shape: 'round', mats: { body: 'velluto-blu', front: 'velluto-blu', detail: 'noce' }, source: src };
+    case 'bench':
+    case 'dining-bench':
+      return { family: 'seat', seatH: h, back: 'none', arms: false, legs: 'taper', shape: 'soft', mats: { body: 'rovere-chiaro', front: 'tessuto-beige', detail: 'rovere-chiaro' }, source: src };
     case 'basket':
       // cesto intrecciato tornito, con il bordo arrotolato
       return custom([part('cesta', 'lathe', 0, 0, 0, w * 0.96, d * 0.96, h - 2, 'body', { prof: [0.78, 0.86, 0.93, 0.98, 1], open: true }), part('bordo', 'lathe', 0, 0, h - 3.5, w, d, 3.5, 'detail', { prof: [0.96, 1, 0.96], open: true })], 'rattan', undefined, 'rattan');
-    case 'side-table':
-      return custom([part('base', 'cyl', 0, 0, 0, w * 0.55, d * 0.55, 1.5, 'detail'), part('stelo', 'cyl', 0, 0, 1.5, 3, 3, h - 4, 'detail'), part('piano', 'cyl', 0, 0, h - 2.5, w, d, 2.5, 'body')], 'rovere-chiaro', undefined, 'metallo-nero');
-    case 'dining-round':
-      return custom(
-        [part('base', 'cyl', 0, 0, 0, w * 0.48, d * 0.48, 3, 'detail'), part('colonna', 'taper', 0, 0, 3, 14, 14, h - 7, 'detail', { r: 0.7 }), part('piano', 'cyl', 0, 0, h - 3.5, w, d, 3.5, 'body')],
-        'rovere-chiaro',
-        undefined,
-        'rovere-chiaro',
-      );
     case 'piano': {
       const keyZ = 72;
       return custom(
@@ -124,21 +117,6 @@ export function moreSpec(it: Item): ModelSpec | null {
         'marrone-nero',
       );
     }
-    case 'console':
-      return custom([...legs(w, d, h - 3, 3, 0.5, 'rbox', 0.4), part('ripiano basso', 'box', 0, 0, 14, w - 4, d - 4, 1.8, 'body'), part('piano', 'rbox', 0, 0, h - 3, w, d, 3, 'body', { r: 0.5 })], 'noce', undefined, 'metallo-nero');
-    case 'bench':
-    case 'dining-bench':
-      return custom(
-        [
-          ...[-1, 1].map((s) => part('fianco', 'rbox', s * (w / 2 - 6), 0, 0, 4, d - 2, h - 4, 'detail', { r: 0.6 })),
-          ...(it.type === 'bench' ? [part('ripiano', 'box', 0, 0, 10, w - 14, d - 6, 2, 'body')] : [part('traverso', 'box', 0, 0, 12, w - 14, 4, 3, 'detail')]),
-          part('seduta', 'rbox', 0, 0, h - 4, w, d, 4, 'body', { r: 0.6 }),
-          ...(it.type === 'bench' ? [part('cuscino', 'cushion', 0, 0, h, w - 2, d - 2, 4, 'front')] : []),
-        ],
-        'rovere-chiaro',
-        'tessuto-beige',
-        'rovere-chiaro',
-      );
     case 'coat-rack':
       return custom(
         [
@@ -171,25 +149,6 @@ export function moreSpec(it: Item): ModelSpec | null {
         'plastica-nera',
       );
     }
-    case 'kitchen-island': {
-      const over = Math.min(25, d * 0.28);
-      const cd = d - over;
-      return custom(
-        [
-          part('zoccolo', 'box', 0, -over / 2, 0, w - 2, cd - 6, 10, 'detail', { mat: 'plastica-nera' }),
-          part('scocca', 'box', 0, -over / 2, 10, w, cd, h - 14, 'body'),
-          ...doors(w, Math.max(2, Math.round(w / 60))).flatMap((x) => [
-            part('anta', 'box', x.x, -d / 2 - 0.4, 10.5, x.w, 1.2, h - 15, 'front'),
-            part('maniglia', 'rbox', x.x, -d / 2 - 1.6, h - 12, Math.min(x.w * 0.5, 28), 1.2, 1.3, 'detail', { r: 0.5, mat: 'metallo-cromo' }),
-          ]),
-          part('piano', 'rbox', 0, 0, h - 4, w, d, 4, 'detail', { r: 0.4, mat: 'ceramica' }),
-          part('lavello', 'box', -w * 0.2, -over / 2, h - 0.4, 50, 38, 0.4, 'detail', { mat: 'metallo-cromo' }),
-        ],
-        'laminato-bianco',
-        'laminato-bianco',
-        'ceramica',
-      );
-    }
     case 'oven-column':
       return custom(
         [
@@ -205,12 +164,6 @@ export function moreSpec(it: Item): ModelSpec | null {
         'laminato-bianco',
         'metallo-cromo',
       );
-    case 'drawer-unit':
-    case 'filing-cabinet': {
-      const rows = it.type === 'drawer-unit' ? 3 : 1;
-      const cols = it.type === 'drawer-unit' ? 1 : 2;
-      return { family: 'drawer-chest', cols, rows, side: 1.6, plinth: it.type === 'drawer-unit' ? 4 : 6, handle: 'bar', mats: { body: 'laminato-bianco', detail: 'metallo-nero' }, source: src };
-    }
     case 'wall-art':
       // stampa astratta: fondo carta, un cerchio e due campiture, dietro un passe-partout bianco
       return custom(

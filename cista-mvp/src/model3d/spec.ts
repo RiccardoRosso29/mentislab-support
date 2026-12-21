@@ -1,3 +1,5 @@
+import type { CabColumn, DoorStyle } from '../model/types';
+
 // Schede costruttive dei modelli 3D dei prodotti reali.
 //
 // Principio: l'ingombro (L × P × A) viene SEMPRE dal prodotto e il modello lo rispetta per costruzione;
@@ -163,7 +165,12 @@ export type BedFrame = {
   railH: number;
   /** quota della rete (piano doghe) */
   deckZ: number;
-  headStyle: 'panel' | 'slats' | 'upholstered';
+  headStyle: 'panel' | 'slats' | 'upholstered' | 'soft' | 'none';
+  /** letto curato (generico): giroletto, piedini, biancheria */
+  legs?: 'taper' | 'metal' | 'block' | 'hidden';
+  duvetTint?: string;
+  throwOn?: boolean;
+  studio?: boolean;
   showMattress?: boolean;
 };
 
@@ -206,7 +213,52 @@ export type CustomPart = {
 };
 export type Custom = { family: 'custom'; parts: CustomPart[] };
 
-export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame | Custom) & {
+/** mobile componibile (armadio, madia, libreria, mobile TV, cassettiera, comodino, cucina): vedi cabinet.ts */
+export type Cabinet = {
+  family: 'cabinet';
+  cols: CabColumn[];
+  side: number;
+  base: 'taper' | 'metal' | 'block' | 'hidden' | 'plinth';
+  baseH: number;
+  doorStyle: DoorStyle;
+  handle: 'groove' | 'knob' | 'bar' | 'none';
+  back: boolean;
+  /** piano superiore: spessore e sporgenza davanti e ai lati */
+  top?: { t: number; over: number; mat?: MaterialKey };
+  /** ante scorrevoli su due binari: quante */
+  sliding?: number;
+  decor?: boolean;
+};
+
+/** tavoli, tavolini, scrivanie: vedi table.ts */
+export type Table = {
+  family: 'table';
+  shape: 'rect' | 'soft' | 'round' | 'oval';
+  topT: number;
+  edge: 'square' | 'round' | 'thin';
+  legs: 'taper' | 'metal' | 'block' | 'pedestal' | 'trestle' | 'panel';
+  lowShelf?: boolean;
+  /** cassetto sotto il piano (scrivania) */
+  drawer?: boolean;
+  pedestal?: 'none' | 'left' | 'right' | 'both';
+  pedDrawers?: number;
+  handle?: 'groove' | 'knob' | 'bar' | 'none';
+};
+
+/** sedie, sgabelli e panche: vedi seating.ts */
+export type Seat = {
+  family: 'seat';
+  seatH: number;
+  back: 'none' | 'low' | 'soft' | 'curved' | 'slats';
+  arms: boolean;
+  /** hidden = pouf: imbottito fino a terra */
+  legs: 'taper' | 'metal' | 'block' | 'pedestal' | 'hidden';
+  shape: 'soft' | 'round';
+  footrest?: boolean;
+  piping?: boolean;
+};
+
+export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame | Cabinet | Table | Seat | Custom) & {
   /** materiali: corpo, frontali/cuscini, gambe/dettagli */
   mats: { body: MaterialKey; front?: MaterialKey; detail?: MaterialKey };
   /** quante ante mostra il modello realistico (senza, si contano dalla larghezza) */

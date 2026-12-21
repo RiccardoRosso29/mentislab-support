@@ -3,6 +3,7 @@ import type { CustomPart, MaterialKey, ModelSpec } from './spec';
 import type { Dims } from './build';
 import { applyStyle } from './styles';
 import { applyConfig } from './config';
+import { cabinetSpec, isCabinet } from './cabinetSpec';
 import { moreSpec } from './genericMore';
 import { chaiseArmW } from '../model/furniture';
 
@@ -12,53 +13,6 @@ import { chaiseArmW } from '../model/furniture';
  * Restituisce null per i tipi che non hanno ancora una famiglia (restano i pezzi semplici).
  */
 const src = 'Mobile generico: proporzioni tipiche, misure dalla pianta.';
-
-function chair(it: Item): CustomPart[] {
-  const { w, d, h } = it;
-  const leg = Math.max(2.4, Math.min(4, w * 0.07));
-  const seatZ = Math.min(46, h * 0.53);
-  const lx = w / 2 - leg / 2 - 1;
-  const ly = d / 2 - leg / 2 - 1;
-  return [
-    ...[-1, 1].flatMap((sx) =>
-      [-1, 1].map<CustomPart>((sy) => ({ name: `gamba ${sy > 0 ? 'ant.' : 'post.'} ${sx < 0 ? 'sx' : 'dx'}`, shape: 'taper', r: 0.75, x: sx * lx, y: sy * ly, z: 0, w: leg, d: leg, h: seatZ - 3, role: 'detail' })),
-    ),
-    { name: 'telaio seduta', shape: 'rbox', r: 0.6, x: 0, y: 0, z: seatZ - 5, w: w - 2, d: d - 2, h: 3, role: 'detail' },
-    { name: 'seduta', shape: 'cushion', x: 0, y: 0.5, z: seatZ - 2, w: w - 1, d: d - 2, h: 4.5, role: 'front' },
-    ...[-1, 1].map<CustomPart>((sx) => ({ name: `montante ${sx < 0 ? 'sx' : 'dx'}`, shape: 'rbox', r: 0.6, x: sx * lx, y: -ly, z: seatZ - 3, w: leg, d: leg, h: h - seatZ + 3, role: 'detail' })),
-    { name: 'schienale', shape: 'rbox', r: 1, x: 0, y: -ly, z: h - Math.min(22, (h - seatZ) * 0.6), w: w - 1, d: 2.2, h: Math.min(22, (h - seatZ) * 0.6), role: 'body', tilt: 6 },
-  ];
-}
-
-/** direzione (tiltDir) verso cui si inclina la cima di una gamba al vertice (sx, sy) perché punti al centro */
-const inward = (sx: number, sy: number) => (Math.atan2(-sx, sy) * 180) / Math.PI;
-
-function stool(it: Item): CustomPart[] {
-  const { w, d, h } = it;
-  const R = Math.min(w, d) / 2;
-  const seatT = 4.5;
-  const legH = h - seatT - 1.5;
-  const splay = 6;
-  const t = Math.tan((splay * Math.PI) / 180);
-  // piedi larghi a terra, cima delle gambe sotto la seduta
-  const foot = R * 0.92 - 1.6;
-  const legAt = (z: number) => foot - (z * t) / Math.SQRT2;
-  const ringZ = h * 0.3;
-  const rail = legAt(ringZ);
-  const parts: CustomPart[] = [
-    // seduta tornita: bordo arrotondato sopra, sotto più stretta (come quelle in legno curvato)
-    { name: 'seduta', shape: 'lathe', prof: [0.8, 0.93, 0.99, 1, 0.985, 0.94], x: 0, y: 0, z: h - seatT, w, d, h: seatT, role: 'body' },
-    // anello sotto la seduta che tiene le gambe
-    { name: 'anello', shape: 'cyl', x: 0, y: 0, z: h - seatT - 2.5, w: 2 * (legAt(legH) + 1.6), d: 2 * (legAt(legH) + 1.6), h: 2.5, role: 'detail' },
-    ...[-1, 1].flatMap((sx) =>
-      [-1, 1].map<CustomPart>((sy) => ({ name: 'gamba', shape: 'taper', r: 0.75, x: (sx * foot) / Math.SQRT2, y: (sy * foot) / Math.SQRT2, z: 0, w: 2.6, d: 2.6, h: legH, role: 'detail', tilt: splay, tiltDir: inward(sx, sy) })),
-    ),
-    // poggiapiedi: quattro traverse tonde all'altezza dei piedi
-    ...[-1, 1].map<CustomPart>((s2) => ({ name: 'poggiapiedi', shape: 'cyl', axis: 'x', x: 0, y: (s2 * rail) / Math.SQRT2, z: ringZ, w: (2 * rail) / Math.SQRT2, d: 1.8, h: 1.8, role: 'detail' })),
-    ...[-1, 1].map<CustomPart>((s2) => ({ name: 'traversa', shape: 'cyl', axis: 'y', x: (s2 * rail) / Math.SQRT2, y: 0, z: ringZ - 4, w: 1.6, d: (2 * rail) / Math.SQRT2, h: 1.6, role: 'detail' })),
-  ];
-  return parts;
-}
 
 function officeChair(it: Item): CustomPart[] {
   const { w, d, h } = it;
@@ -139,26 +93,6 @@ function fridge({ w, d, h }: Item): P[] {
     part('anta freezer', 'rbox', 0, d / 2 - 3.5, split + 0.3, w - 0.4, 2, h - split - 0.8, 'front', { r: 0.8 }),
     part('maniglia frigo', 'rbox', -w / 2 + 5, d / 2 - 1.25, split - 40, 2, 2.5, 32, 'detail', { r: 0.8, mat: 'metallo-cromo' }),
     part('maniglia freezer', 'rbox', -w / 2 + 5, d / 2 - 1.25, split + 5, 2, 2.5, Math.min(30, h - split - 12), 'detail', { r: 0.8, mat: 'metallo-cromo' }),
-  ];
-}
-
-function kitchenBase({ w, d, h }: Item): P[] {
-  const top = 4;
-  const pl = 10;
-  return [
-    part('zoccolo', 'box', 0, -3, 0, w - 1, d - 10, pl, 'detail', { mat: 'plastica-nera' }),
-    part('scocca', 'box', 0, -1.6, pl, w, d - 3.2, h - top - pl, 'body'),
-    part('anta', 'box', 0, d / 2 - 2.1, pl + 0.3, w - 0.6, 1.8, h - top - pl - 0.6, 'front'),
-    part('maniglia', 'rbox', 0, d / 2 - 0.6, h - top - 5, Math.min(w * 0.5, 30), 1.2, 1.3, 'detail', { r: 0.5, mat: 'metallo-cromo' }),
-    part('piano', 'rbox', 0, 0, h - top, w, d, top, 'detail', { r: 0.4, mat: 'rovere-chiaro' }),
-  ];
-}
-
-function kitchenWall({ w, d, h }: Item): P[] {
-  return [
-    part('scocca', 'box', 0, -d / 2 + (d - 2.6) / 2, 0, w, d - 2.6, h, 'body'),
-    part('anta', 'box', 0, d / 2 - 1.7, 0.3, w - 0.6, 1.8, h - 0.6, 'front'),
-    part('maniglia', 'rbox', 0, d / 2 - 0.4, 1.5, Math.min(w * 0.5, 30), 0.8, 1.3, 'detail', { r: 0.35, mat: 'metallo-cromo' }),
   ];
 }
 
@@ -319,6 +253,7 @@ function wallLamp({ w, d, h }: Item): P[] {
 export function genericSpec(it: Item): ModelSpec | null {
   const { w, d, h } = it;
   const fabric: MaterialKey = 'tessuto-grigio-chiaro';
+  if (isCabinet(it.type)) return cabinetSpec(it);
   switch (it.type) {
     case 'sofa':
     case 'sofa-bed':
@@ -342,70 +277,36 @@ export function genericSpec(it: Item): ModelSpec | null {
       };
     }
     case 'coffee-table':
-      return { family: 'desk', top: 4, topR: 1.2, legStyle: 'square', legW: 5, inset: 3, apron: 5, shelf: h > 35 ? 10 : undefined, mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
+    case 'side-table':
+      return { family: 'table', shape: it.type === 'side-table' ? 'round' : 'soft', topT: 2.6, edge: 'round', legs: it.type === 'side-table' ? 'pedestal' : 'taper', mats: { body: 'rovere-chiaro', detail: it.type === 'side-table' ? 'metallo-nero' : 'rovere-chiaro' }, source: src };
     case 'dining-table':
-      return { family: 'desk', top: 3.5, topR: 1, legStyle: 'square', legW: 6, inset: 5, apron: 9, mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
+    case 'dining-round':
+      return { family: 'table', shape: it.type === 'dining-round' ? 'round' : 'soft', topT: 3.2, edge: 'thin', legs: it.type === 'dining-round' ? 'pedestal' : 'taper', mats: { body: 'rovere-chiaro', detail: 'rovere-chiaro' }, source: src };
     case 'desk':
-      return { family: 'desk', top: 2.5, legStyle: 'round', legW: 4, inset: 4, modesty: true, mats: { body: 'laminato-bianco', detail: 'metallo-nero' }, source: src };
-    case 'tv-unit':
-    case 'sideboard':
-      return {
-        family: 'drawer-chest',
-        cols: Math.max(2, Math.round(w / 60)),
-        rows: 1,
-        side: 1.8,
-        plinth: 0,
-        legH: it.type === 'sideboard' ? 14 : 10,
-        handle: 'groove',
-        topOverhang: 0,
-        mats: { body: 'laminato-bianco', front: 'rovere-chiaro', detail: 'metallo-nero' },
-        source: src,
-      };
-    case 'nightstand':
-      return { family: 'drawer-chest', cols: 1, rows: 2, side: 1.8, plinth: 0, legH: 12, handle: 'knob', mats: { body: 'laminato-bianco', detail: 'rovere-chiaro' }, source: src };
-    case 'dresser':
-      return { family: 'drawer-chest', cols: w > 110 ? 2 : 1, rows: Math.max(2, Math.min(6, Math.round((h - 8) / 20))), side: 1.8, plinth: 6, handle: 'bar', mats: { body: 'laminato-bianco', detail: 'metallo-nero' }, source: src };
-    case 'shoe-cabinet':
-      return { family: 'drawer-chest', cols: Math.max(1, Math.round(w / 55)), rows: 2, side: 1.6, plinth: 4, handle: 'groove', mats: { body: 'laminato-bianco' }, source: src };
-    case 'bookcase': {
-      const shelves = Math.max(0, Math.round((h - 8) / 36) - 1);
-      return { family: 'bookcase', shelves, side: 1.8, shelf: 1.8, plinth: 6, mats: { body: 'laminato-bianco' }, source: src };
-    }
-    case 'wardrobe': {
-      const plinth = 6;
-      return {
-        family: 'bookcase',
-        shelves: 1,
-        side: 1.8,
-        shelf: 1.8,
-        plinth,
-        doors: { n: Math.max(2, Math.round(w / 50)), h: Math.max(20, h - plinth - 12 - 4) },
-        mats: { body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-cromo' },
-        source: src,
-      };
-    }
+      return { family: 'table', shape: 'rect', topT: 2.6, edge: 'square', legs: 'taper', drawer: true, pedestal: 'none', mats: { body: 'rovere-chiaro', front: 'laminato-bianco', detail: 'rovere-chiaro' }, source: src };
+    case 'console':
+      return { family: 'table', shape: 'rect', topT: 2.6, edge: 'square', legs: 'metal', lowShelf: true, mats: { body: 'noce', detail: 'metallo-nero' }, source: src };
     case 'bed':
-    case 'bed-single': {
-      const mw = Math.max(70, w - 12);
-      const ml = Math.max(150, d - 16);
+    case 'bed-single':
       return {
         family: 'bed-frame',
-        mattressW: mw,
-        mattressL: ml,
-        mattressH: 20,
+        studio: true,
+        mattressW: Math.max(70, w - 12),
+        mattressL: Math.max(150, d - 16),
+        mattressH: 21,
         headH: Math.max(40, Math.min(h, 140)),
-        footH: 36,
+        footH: 32,
         post: 6,
-        railH: 16,
-        deckZ: 28,
-        headStyle: 'upholstered',
+        railH: 18,
+        deckZ: 27,
+        headStyle: 'soft',
+        legs: 'taper',
         showMattress: true,
-        mats: { body: 'tessuto-beige', front: 'tessuto-beige', detail: 'noce' },
+        mats: { body: 'rovere-chiaro', front: 'tessuto-beige', detail: 'noce' },
         source: src,
       };
-    }
     case 'chair':
-      return { family: 'custom', parts: chair(it), mats: { body: 'rovere-chiaro', front: 'tessuto-grigio-chiaro', detail: 'rovere-chiaro' }, source: src };
+      return { family: 'seat', seatH: Math.min(47, h * 0.56), back: 'curved', arms: false, legs: 'taper', shape: 'soft', mats: { body: 'rovere-chiaro', front: 'tessuto-grigio-chiaro', detail: 'rovere-chiaro' }, source: src };
     case 'office-chair':
       return { family: 'custom', parts: officeChair(it), mats: { body: 'metallo-cromo', front: 'tessuto-grigio-scuro', detail: 'metallo-nero' }, source: src };
     case 'tv':
@@ -414,10 +315,6 @@ export function genericSpec(it: Item): ModelSpec | null {
       return { family: 'custom', parts: washer(it), mats: { body: 'metallo-bianco', detail: 'plastica-nera' }, source: src };
     case 'fridge':
       return { family: 'custom', parts: fridge(it), mats: { body: 'metallo-bianco', front: 'metallo-bianco', detail: 'metallo-cromo' }, source: src };
-    case 'kitchen-base':
-      return { family: 'custom', parts: kitchenBase(it), mats: { body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-cromo' }, source: src };
-    case 'kitchen-wall':
-      return { family: 'custom', parts: kitchenWall(it), mats: { body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-cromo' }, source: src };
     case 'toilet':
       return { family: 'custom', parts: toilet(it), mats: { body: 'ceramica', front: 'similpelle-bianca', detail: 'metallo-cromo' }, source: src };
     case 'bidet':
@@ -464,7 +361,7 @@ export function genericSpec(it: Item): ModelSpec | null {
     case 'wall-lamp':
       return { family: 'custom', parts: wallLamp(it), mats: { body: 'tessuto-beige', detail: 'metallo-nero' }, source: src };
     case 'stool':
-      return { family: 'custom', parts: stool(it), mats: { body: 'rovere-chiaro', detail: 'metallo-nero' }, source: src };
+      return { family: 'seat', seatH: h > 80 ? h - 22 : h, back: h > 80 ? 'low' : 'none', arms: false, legs: 'taper', shape: 'round', footrest: h > 55, mats: { body: 'rovere-chiaro', front: 'tessuto-grigio-chiaro', detail: 'rovere-chiaro' }, source: src };
     default:
       return moreSpec(it);
   }
