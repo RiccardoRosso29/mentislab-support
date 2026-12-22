@@ -15,7 +15,8 @@ Stato nell'MVP: ✅ fatto · ◐ parziale · ⏭ rimandato.
 - ✅ Import dell'immagine della planimetria con calibrazione a due punti, opacità
 - ✅ Annulla/ripeti, elimina, rotazione dei mobili, blocco dei mobili fissi
 - ✅ Esportazione della planimetria quotata (SVG, PNG); ⏭ PDF (si stampa l'SVG dal browser)
-- ⏭ Piani multipli, muri curvi, selezione multipla con riquadro
+- ✅ Piani multipli, tetti, terrazzi e giardino
+- ⏭ Muri curvi, soffitti inclinati, selezione multipla con riquadro, export DXF
 
 ## 3D
 - ✅ 3D sincronizzato in tempo reale (stesso modello dati)
@@ -23,9 +24,11 @@ Stato nell'MVP: ✅ fatto · ◐ parziale · ⏭ rimandato.
 - ✅ Pareti basse (taglio a 110 cm)
 - ✅ Materiali dei pavimenti per stanza, luce e ombre
 - ✅ Clic su un mobile nel 3D → selezione e misure
-- ⏭ Render fotorealistici, texture personalizzate
+- ✅ Render fotorealistici (bozza, HD, 4K)
+- ⏭ Texture caricate dall'utente
 
 ## Mobili
-- ✅ 32 tipi parametrici con misure, colore e zone d'uso (ante, cassetti, letto aperto, sedia)
+- ✅ 109 tipi parametrici con misure, materiali, configurazione dei vani e zone d'uso (ante, cassetti, letto aperto, sedia)
+- ✅ Cucine componibili: lavello, piano cottura, forno, lavastoviglie, cappa, isola con snack
 - ✅ Trascinamento con aggancio al muro, rotazione, collisioni evidenziate, distanze dai muri durante il trascinamento
 - ⏭ Modelli 3D dei produttori (solo dove forniti dai feed, mai generati)

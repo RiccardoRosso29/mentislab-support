@@ -1,4 +1,5 @@
 import type { Dimension, Fixture, Item, Opening, Project, Room, Vec } from '../model/types';
+import { cols } from './demo-build';
 import { addWall } from '../model/project';
 import seed from '../../data/seed-products.json';
 import type { Product } from '../model/types';
@@ -166,9 +167,6 @@ export function demoProject(): Project {
     fx('radiator', 'Termosifone', 210.9, 1142, 254.2, 1147.04, 15, 60, { measured: true }),
     fx('obstacle', 'Motore del condizionatore', 265.73, 669, 299.3, 729, 144, 199, { measured: true }),
     fx('obstacle', 'Condizionatore', 285, 804, 345, 818, 204, 233),
-    fx('kitchen', 'Cucina', 391.73, 673.96, 642, 722, 0, 90),
-    fx('obstacle', 'Pensili della cucina', 392, 674, 640, 704, 150, 220),
-    fx('appliance', 'Frigorifero', 642, 673.96, 688, 721.4, 0, 186, { frontClearance: 60 }),
     // armadio a muro della camera 1: due ante sulla camera e, a sinistra, un'anta che si apre sul corridoio
     fx('closet', 'Armadio a muro', 639, 864.27, 740, 911, 0, 240, {
       frontClearance: 50,
@@ -188,36 +186,67 @@ export function demoProject(): Project {
     ...[1164.9, 1174.6].map((y) => fx('outlet', 'Presa', 338.73, y - 3, 339.7, y + 3, 28, 36, { measured: true })),
   ];
 
-  // arredata con prodotti veri dei negozi (dove ci sono): bagno, lavatrice e TV restano generici
-  const bed = real(it('bed', 195.6, 1043.9, 270, 160, 200, 105), 'az-it-b0fkbgxbkm'); // BS COM 160 × 190 (Amazon)
-  const ns = it('nightstand', 132.2, 974.9, 270, 25, 30, 50);
+  // arredata con i mobili dell'app; con i prodotti veri accesi, `real` mette al loro posto quelli dei negozi.
+  // palette: rovere chiaro, bianco e lino, con verde salvia e senape spenta come accenti
+  const sage = '#8f9a77';
+  const chair = { config: { back: 'curved' as const, front: 'tessuto-beige' as const } };
+  const bed = real(it('bed', 195.6, 1041.4, 270, 160, 200, 105, { config: { head: 'upholstered', front: 'tessuto-beige', duvetTint: '#eee7da' } }), 'az-it-b0fkbgxbkm'); // BS COM 160 × 190 (Amazon)
+  const ns = it('nightstand', 132.2, 974.9, 270, 25, 30, 50, { config: { front: 'rovere-chiaro' } });
+  const beside = (side: 1 | -1) => {
+    const n = besideBed(bed, real({ ...ns, id: id('i') }, 'ikea-it-00576318'), side); // KNARREVIK
+    return [n, { ...it('table-lamp', 0, 0, 270, 20, 20, 36, { z: n.h, config: { x: { base: 'ball', shade: 'dome' } } }), x: n.x, y: n.y }];
+  };
   p.items = [
-    real(it('sofa-chaise', 373, 965, 270, 228, 88, 86, { params: { chaiseDepth: 160, chaiseWidth: 102, chaiseArmW: 26, chaiseSide: 1 } }), 'ikea-it-s39443054'), // KIVIK
-    real(it('coffee-table', 450, 995, 270, 107, 56, 40), 'ikea-it-90449905', { buy: 'bought' }), // LACK
-    real(it('tv-unit', 568.2, 998.6, 90, 123, 35, 49), 'ikea-it-80294503', { buy: 'bought' }), // BESTÅ
-    it('tv', 567.4, 998.6, 90, 123, 8, 76, { z: 50, buy: 'have' }),
+    // cucina su misura: lavello sotto la finestra, piano cottura con la cappa, frigorifero in fondo
+    it('kitchen-base', 519.5, 698, 0, 327, 64, 90, { fixed: true, buy: 'have', config: { modules: cols('87 sink door', '60 dishwasher', '60 drawers3', '60 hob oven:4+drawers1:1', '60 drawers3') } }),
+    it('kitchen-wall', 519.5, 689, 0, 327, 40, 70, { z: 150, fixed: true, buy: 'have', config: { modules: cols('87 door', '60 door', '60 glass1', '60 door:5+hood:1', '60 door') } }),
+    it('fridge', 665, 697.7, 0, 61, 63, 186, { fixed: true, buy: 'have', config: { x: { model: 'combi' } } }),
+    real(it('sofa-chaise', 373, 965, 270, 228, 88, 86, { config: { pillowTint: sage }, params: { chaiseDepth: 160, chaiseWidth: 102, chaiseArmW: 26, chaiseSide: 1 } }), 'ikea-it-s39443054'), // KIVIK
+    real(it('coffee-table', 462, 1002, 270, 90, 56, 38, { config: { lowShelf: true } }), 'ikea-it-90449905', { buy: 'bought' }), // LACK
+    real(it('tv-unit', 568.2, 998.6, 90, 160, 35, 45), 'ikea-it-80294503', { buy: 'bought' }), // BESTÅ
+    it('tv', 567.4, 998.6, 90, 123, 8, 74, { z: 46, buy: 'have' }),
+    it('rug', 458, 985, 0, 190, 260, 1, { color: '#ddd2bf', config: { x: { pattern: 'diamond' } } }),
+    it('wall-art', 340, 965, 270, 110, 3, 60, { z: 135, config: { x: { art: 'leaf', n: 3 } } }),
+    it('floor-lamp', 357, 1062, 0, 32, 32, 158, { config: { x: { base: 'reading' } } }),
+    it('plant', 563, 900, 0, 42, 42, 150, { config: { x: { kind: 'ficus', pot: 'cylinder' } } }),
     real(it('dining-table', 507.5, 1126, 0, 140, 80, 75), 'ikea-it-30592755'), // VIHALS
-    real(it('chair', 482, 1080.2, 0, 43, 45, 90), 'ikea-it-80512087'), // STEFAN
-    real(it('chair', 533, 1080.2, 0, 43, 45, 90), 'ikea-it-80512087'),
-    real(it('chair', 482, 1174.8, 180, 43, 45, 90), 'ikea-it-80512087'),
-    real(it('chair', 533, 1174.8, 180, 43, 45, 90), 'ikea-it-80512087'),
+    real(it('chair', 482, 1080.2, 0, 43, 45, 86, chair), 'ikea-it-80512087'), // STEFAN
+    real(it('chair', 533, 1080.2, 0, 43, 45, 86, chair), 'ikea-it-80512087'),
+    real(it('chair', 482, 1174.8, 180, 43, 45, 86, chair), 'ikea-it-80512087'),
+    real(it('chair', 533, 1174.8, 180, 43, 45, 86, chair), 'ikea-it-80512087'),
+    it('pendant', 507.5, 1126, 0, 55, 55, 80, { z: 175, config: { x: { shade: 'dome' } } }),
+    it('curtain', 466, 1214, 180, 265, 5, 185, { z: 70, config: { x: { model: 'roman' } } }),
     real(it('desk', 362.5, 1145, 270, 120, 60, 75), 'ikea-it-s49416776'), // LAGKAPTEN / KRILLE
-    real(it('office-chair', 401.4, 1145, 90, 65, 65, 116), 'ikea-it-s49416012'), // ÖRFJÄLL
-    real(it('wardrobe', 611.4, 950.3, 270, 100, 60, 200), 'ikea-it-80437234'), // KLEPPSTAD
-    real(it('desk', 611.4, 1058.25, 270, 140, 60, 75), 'ikea-it-s19417174'), // LAGKAPTEN / KRILLE 140
+    real(it('office-chair', 401.4, 1145, 90, 62, 62, 108, { color: sage, config: { x: { back: 'soft', head: false } } }), 'ikea-it-s49416012'), // ÖRFJÄLL
+    it('table-lamp', 352, 1118, 270, 22, 22, 44, { z: 75, config: { x: { base: 'stem', shade: 'dome' } } }),
+    // camera 1: studio e camera degli ospiti
+    real(it('wardrobe', 611.4, 950.3, 270, 100, 60, 230, { config: { doorStyle: 'shaker', handle: 'knob' } }), 'ikea-it-80437234'), // KLEPPSTAD
+    real(it('desk', 611.4, 1058.25, 270, 140, 60, 75, { config: { pedestal: 'right' } }), 'ikea-it-s19417174'), // LAGKAPTEN / KRILLE 140
     real(it('office-chair', 650.2, 1058.25, 90, 65, 65, 116), 'ikea-it-60493546'), // RENBERGET
-    real(it('sofa-bed', 771.3, 1051.2, 90, 230, 85, 84, { params: { openDepth: 220 } }), 'ikea-it-50341148'), // FRIHETEN
+    real(it('sofa-bed', 771.3, 1051.2, 90, 230, 85, 84, { color: '#a9b3a6', params: { openDepth: 220 } }), 'ikea-it-50341148'), // FRIHETEN
+    it('wall-art', 801.8, 1051.2, 90, 90, 3, 60, { z: 135, config: { x: { art: 'sun' } } }),
+    it('rug', 705, 1040, 0, 140, 200, 1, { color: '#c9cdbd', config: { x: { pattern: 'stripes' } } }),
+    it('curtain', 713, 1140, 180, 150, 9, 145, { z: 90, config: { x: { model: 'roman' } } }),
+    // camera 2
     bed,
-    besideBed(bed, real(ns, 'ikea-it-00576318'), -1), // KNARREVIK
-    besideBed(bed, real({ ...ns, id: id('i') }, 'ikea-it-00576318'), 1),
-    real(it('dresser', 318, 1043.5, 90, 100, 35, 83), 'az-it-b0dnlx3zfd'), // HOMCOM 4 cassetti (Amazon)
+    ...beside(-1),
+    ...beside(1),
+    it('wall-art', 122.3, 1043.9, 270, 110, 3, 50, { z: 150, config: { x: { art: 'lines' } } }),
+    real(it('dresser', 318, 1043.5, 90, 100, 35, 83, { config: { front: 'rovere-chiaro' } }), 'az-it-b0dnlx3zfd'), // HOMCOM 4 cassetti (Amazon)
+    it('mirror', 329.9, 1043.5, 90, 60, 3, 60, { z: 105, config: { x: { shape: 'round' } } }),
+    it('rug', 215, 1043.9, 0, 190, 220, 1, { color: '#d9cdb8', config: { x: { pattern: 'border' } } }),
+    it('curtain', 219, 1143, 180, 145, 9, 120, { z: 105, config: { x: { model: 'roman' } } }),
+    // ingresso
     real(it('shoe-cabinet', 790, 743.64, 90, 58, 35, 186), 'ikea-it-70530256'), // BISSA
     real(it('shoe-cabinet', 790, 787.44, 90, 58, 35, 186), 'ikea-it-70530256'),
+    // lavanderia e bagno
     it('washing-machine', 288.5, 749.2, 270, 60, 60, 85, { fixed: true, buy: 'have' }),
     real(it('drying-rack', 288.1, 696.8, 270, 70, 60, 137), 'az-it-b008ow48bi'), // Gimi Modular 3
     it('toilet', 145, 769.85, 270, 40, 64, 80, { fixed: true, buy: 'have' }),
     it('bidet', 143.5, 730, 270, 36, 60, 40, { fixed: true, buy: 'have' }),
-    it('vanity', 142, 833.5, 270, 80, 56, 88, { fixed: true, buy: 'have' }),
+    it('vanity', 142, 833.5, 270, 80, 56, 88, { fixed: true, buy: 'have', config: { body: 'rovere-chiaro' } }),
+    it('mirror', 122.6, 833.5, 270, 70, 4, 75, { z: 102, config: { x: { shape: 'soft' } } }),
+    it('wall-lamp', 126.3, 833.5, 270, 18, 14, 24, { z: 183, config: { x: { shade: 'globe' } } }),
     it('shower', 230.1, 709, 0, 75, 75, 190, { fixed: true, buy: 'have' }),
   ];
 

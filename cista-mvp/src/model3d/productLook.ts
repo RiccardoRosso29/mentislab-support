@@ -1,6 +1,6 @@
 import type { CabColumn } from '../model/types';
 import type { Item, Product } from '../model/types';
-import { FURNITURE, newItem } from '../model/furniture';
+import { FURNITURE, newItem, tintOf } from '../model/furniture';
 import { genericModel } from './generic';
 import type { Dims } from './build';
 import type { Cabinet, MaterialKey, ModelSpec, Sofa } from './spec';
@@ -377,5 +377,5 @@ export function productModel(p: Product, it?: Item): ProductModel | null {
   if (shape && spec.family === 'sofa' && spec.legStyle === 'block' && spec.legH <= 4) mats.detail = 'plastica-nera';
   spec = { ...spec, mats } as ModelSpec;
   look.read.push(...struct.read);
-  return { spec, dims: g.dims, dy: g.dy, tint: look.tint ?? it?.color, shape, look };
+  return { spec, dims: g.dims, dy: g.dy, tint: look.tint ?? (it && tintOf(it)), shape, look };
 }

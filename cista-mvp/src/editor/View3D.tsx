@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { materialFor } from '../model3d/three';
+import { buildFromPieces, disposeObject, materialFor } from '../model3d/three';
 import { roofGeometry } from '../model3d/roofGeom';
 import { roofMaps } from '../model3d/roofTex';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Fixture, Item, OpeningStyle, Project, Roof, WallFinish } from '../model/types';
 import { useStore } from '../model/store';
-import { defOf, type Part } from '../model/furniture';
+import { defOf, tintOf, type Part } from '../model/furniture';
 import { roomAt, roomPolygon, solidSpans, wallGeom, openingsOf } from '../model/project';
 import { faceLook, faceSpans, wallRooms } from '../model/wallfaces';
 import { labelPoint } from '../model/geometry';
@@ -19,7 +19,9 @@ import { productModel } from '../model3d/productLook';
 import { FurnitureObject, ProductObject, RenderCapture, StudioEnvironment } from '../model3d/studio';
 import { floorMaps, FLOOR_REPEAT_M, FLOOR_ROUGH } from '../model3d/floors';
 import { onTexLoad } from '../model3d/texlib';
-import { renderInsets } from '../model3d/build';
+import { renderInsets, type Dims, type Piece } from '../model3d/build';
+import type { ModelSpec } from '../model3d/spec';
+import { kitchenRun, kitchenWallRun } from '../model/kitchen';
 import { DEFAULT_WALL, DOOR_STYLES, WINDOW_STYLES } from '../model/finishes';
 import { finishMaterial, FINISH_REP } from '../model3d/walls';
 import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
@@ -244,16 +246,19 @@ function grassTexture() {
 function Arch({ children }: { children: React.ReactNode }) {
   const ref = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
-    ref.current?.traverse((o) => {
+    // i mobili degli altri piani no: i loro materiali sono condivisi con quelli del piano attivo
+    const push = (o: THREE.Object3D) => {
+      if (o.userData.furniture) return;
       const mm = (o as THREE.Mesh).material;
-      if (!mm) return;
-      for (const m of Array.isArray(mm) ? mm : [mm]) {
+      for (const m of !mm ? [] : Array.isArray(mm) ? mm : [mm]) {
         if (m.polygonOffset) continue;
         m.polygonOffset = true;
         m.polygonOffsetFactor = 1;
         m.polygonOffsetUnits = 4;
       }
-    });
+      o.children.forEach(push);
+    };
+    if (ref.current) push(ref.current);
   });
   return <group ref={ref}>{children}</group>;
 }
@@ -406,7 +411,7 @@ function ItemMesh({ it, selected, lifted, snapped, bad, ghost }: { it: Item; sel
       {generic && (
         <group position={[0, 0, generic.dy * M]}>
           {/* modello realistico (meshModels) se il tipo ce l'ha, alle misure e nei materiali del mobile o del prodotto abbinato */}
-          <FurnitureObject type={it.type} spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : it.color} />
+          <FurnitureObject type={it.type} spec={generic.spec} dims={generic.dims} tint={'tint' in generic ? (generic.tint as string | undefined) : tintOf(it)} />
         </group>
       )}
       {parts.map((p, i) => (
@@ -435,38 +440,57 @@ function BevelBox({ w, h, d }: { w: number; h: number; d: number }) {
 }
 
 function FixtureMesh({ f, low, snapped }: { f: Fixture; low: boolean; snapped?: boolean }) {
+  const shape = useMemo(() => fixtureShape(f), [f]);
+  useEffect(() => () => void (shape?.obj && disposeObject(shape.obj)), [shape]);
   const z1 = low ? Math.min(f.z1, 110) : f.z1;
   if (f.z0 >= z1 || f.kind === 'outlet') {
     if (f.kind !== 'outlet') return null;
   }
-  const col =
-    f.kind === 'radiator' ? '#f4f4f2' : f.kind === 'kitchen' ? '#eceae4' : f.kind === 'pillar' ? '#f3f2ef' : f.kind === 'outlet' ? '#ffffff' : f.kind === 'closet' ? '#f5f5f2' : '#e7e8e6';
+  const col = f.kind === 'radiator' ? '#f4f4f2' : f.kind === 'kitchen' ? '#eceae4' : f.kind === 'pillar' ? '#f3f2ef' : f.kind === 'outlet' ? '#ffffff' : f.kind === 'closet' ? '#f5f5f2' : '#e7e8e6';
   const h = Math.max(1, z1 - f.z0);
-  // ante: 60 cm in cucina, 50 cm negli armadi
-  const doors = Math.max(1, Math.round(f.w / (f.kind === 'kitchen' ? 60 : 50)));
   return (
     <group position={[f.x * M, 0, f.y * M]} rotation={[0, (-f.rot * Math.PI) / 180, 0]}>
-      <mesh position={[0, (f.z0 + h / 2) * M, 0]} castShadow receiveShadow>
-        {/* 1 mm più piccolo per lato: il cielo dell'armadio a muro non coincide col taglio del muro (sfarfallio) */}
-        <boxGeometry args={[(f.w - 0.2) * M, (h - 0.2) * M, (Math.max(f.d, 1) - 0.2) * M]} />
-        <meshStandardMaterial color={col} roughness={0.6} />
-      </mesh>
-      {f.kind === 'kitchen' && !low && (
-        <mesh position={[0, (f.z1 + 2) * M, 0]} receiveShadow>
-          <boxGeometry args={[f.w * M, 0.04, f.d * M + 0.02]} />
-          <meshStandardMaterial color="#cfc9bd" roughness={0.28} />
+      {shape && !low ? (
+        <group position={[0, f.z0 * M, 0]}>{shape.obj ? <primitive object={shape.obj} /> : <FurnitureObject type={shape.type!} spec={shape.spec!} dims={shape.dims!} />}</group>
+      ) : (
+        <mesh position={[0, (f.z0 + h / 2) * M, 0]} castShadow receiveShadow>
+          {/* 1 mm più piccolo per lato: il cielo dell'armadio a muro non coincide col taglio del muro (sfarfallio) */}
+          <boxGeometry args={[(f.w - 0.2) * M, (h - 0.2) * M, (Math.max(f.d, 1) - 0.2) * M]} />
+          <meshStandardMaterial color={col} roughness={0.6} />
         </mesh>
       )}
-      {(f.kind === 'closet' || f.kind === 'kitchen') &&
-        Array.from({ length: doors - 1 }, (_, k) => (
-          <mesh key={k} position={[(-f.w / 2 + ((k + 1) * f.w) / doors) * M, (f.z0 + h / 2) * M, (f.d / 2 + 0.3) * M]}>
-            <boxGeometry args={[0.004, h * M * 0.98, 0.004]} />
-            <meshStandardMaterial color="#9aa0a4" />
-          </mesh>
-        ))}
       {snapped && <SnapGlow w={f.w} d={Math.max(f.d, 1)} h={h + f.z0} />}
     </group>
   );
+}
+
+/** armadi a muro, cucine e frigoriferi fissi si costruiscono come i mobili del catalogo; il termosifone a colonne */
+function fixtureShape(f: Fixture): { type?: string; spec?: ModelSpec; dims?: Dims; obj?: THREE.Group } | null {
+  // 1 mm di aria per lato: fianchi e cielo non coincidono con i muri attorno (sfarfallio)
+  const [w, d, h] = [f.w - 0.2, Math.max(f.d, 1) - 0.2, f.z1 - f.z0 - 0.2];
+  if (f.kind === 'radiator') {
+    // l'asse lungo può essere la profondità: le colonne corrono sempre lungo il muro
+    const obj = buildFromPieces(radiatorPieces(Math.max(w, d), Math.min(w, d), h), { body: 'laminato-bianco' });
+    if (d > w) obj.rotation.y = Math.PI / 2;
+    return { obj };
+  }
+  const type = f.kind === 'closet' ? 'wardrobe' : f.kind === 'kitchen' && f.z0 < 20 ? 'kitchen-base' : f.kind === 'kitchen' ? 'kitchen-wall' : f.kind === 'appliance' && /frig/i.test(f.label) && h > 120 ? 'fridge' : null;
+  if (!type || w < 25 || d < 25) return null;
+  const run = type === 'kitchen-base' ? kitchenRun(w) : type === 'kitchen-wall' ? kitchenWallRun(w) : undefined;
+  const m = genericModel({ id: f.id, type, x: 0, y: 0, rot: 0, w, d, h, ...(run ? { config: { modules: run } } : {}) });
+  return m && validateSpec(m.spec, m.dims).errors.length === 0 ? { type, spec: m.spec, dims: m.dims } : null;
+}
+
+function radiatorPieces(w: number, d: number, h: number): Piece[] {
+  const n = Math.max(3, Math.round(w / 5));
+  const p = w / n;
+  const t = Math.min(2.6, d * 0.4);
+  const out: Piece[] = [];
+  const add = (shape: Piece['shape'], x: number, y: number, z: number, pw: number, pd: number, ph: number, extra: Partial<Piece> = {}) => out.push({ shape, x, y, z, w: pw, d: pd, h: ph, mat: 'laminato-bianco', ...extra });
+  for (let k = 0; k < n; k++) for (const s of d > 6 ? [-1, 1] : [0]) add('cyl', -w / 2 + p * (k + 0.5), s * (d / 2 - t / 2 - 0.3), 1.5, t, t, h - 3);
+  for (const z of [0, h - 4]) add('rbox', 0, 0, z, w, d - 0.4, 4, { r: 1.4 });
+  add('cyl', w / 2 - 2, d / 2 - 1.5, 1, 3.4, 3.4, 5, { mat: 'inox' });
+  return out;
 }
 
 /** colore della faccia di un muro: la pittura della stanza su cui si affaccia */
@@ -996,12 +1020,14 @@ function OtherLevels({ p }: { p: Project }) {
           <group key={l.level.id} position={[0, (l.level.elev - cur.level.elev) * M, 0]}>
             <Floors p={q} />
             <Walls p={q} low={false} />
-            {q.fixtures.map((f) => (
-              <FixtureMesh key={f.id} f={f} low={false} />
-            ))}
-            {q.items.map((it) => (
-              <ItemMesh key={it.id} it={it} selected={false} lifted={false} snapped={false} bad={false} ghost />
-            ))}
+            <group userData={{ furniture: true }}>
+              {q.fixtures.map((f) => (
+                <FixtureMesh key={f.id} f={f} low={false} />
+              ))}
+              {q.items.map((it) => (
+                <ItemMesh key={it.id} it={it} selected={false} lifted={false} snapped={false} bad={false} ghost />
+              ))}
+            </group>
           </group>
         );
       })}

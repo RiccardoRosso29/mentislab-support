@@ -136,7 +136,7 @@ function replaceItem(id: string, next: { type: string; w: number; d: number; h: 
         chosen: !!next.productId,
         buy: undefined,
         params: next.params,
-        color: next.productId ? undefined : def.color,
+        color: undefined,
         label: undefined,
         model: undefined,
       };

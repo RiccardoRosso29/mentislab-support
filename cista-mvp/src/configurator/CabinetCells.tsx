@@ -3,7 +3,7 @@ import type { CabCell, CabColumn } from '../model/types';
 import type { Dims } from '../model3d/build';
 import type { Cabinet } from '../model3d/spec';
 import { cellBoxes } from '../model3d/cabinet';
-import { addColumn, canAddColumn, canSplit, CELL_KINDS, cellHeight, columnWidth, maxCount, mergeCell, removeColumn, setCount, setKind, splitCell, type CellKind, type CellRef } from '../model3d/cabinetEdit';
+import { addColumn, canAddColumn, canSplit, CELL_KINDS, cellHeight, columnWidth, maxCount, mergeCell, removeColumn, setCount, setKind, setOn, splitCell, type CellKind, type CellRef } from '../model3d/cabinetEdit';
 
 /** disegno del vano visto di fronte: mensole, ante, vetro, cassetti */
 function Face({ q, w, h, handle }: { q: CabCell; w: number; h: number; handle: boolean }) {
@@ -27,6 +27,15 @@ function Face({ q, w, h, handle }: { q: CabCell; w: number; h: number; handle: b
         {handle && (w > 66 ? <path d={`M${w / 2 - 4} ${h * 0.42}v${Math.min(16, h * 0.2)}M${w / 2 + 4} ${h * 0.42}v${Math.min(16, h * 0.2)}`} {...line} strokeWidth={2} /> : <path d={`M${w - 5} ${h * 0.42}v${Math.min(16, h * 0.2)}`} {...line} strokeWidth={2} />)}
       </>
     );
+  if (q.k === 'oven' || q.k === 'dishwasher')
+    return (
+      <>
+        <path d={`M0 ${h * 0.18}H${w}M${w * 0.15} ${h * 0.27}H${w * 0.85}`} {...line} strokeWidth={1.6} />
+        {q.k === 'oven' && <rect x={w * 0.12} y={h * 0.36} width={w * 0.76} height={h * 0.5} rx={1} {...line} fill="currentColor" fillOpacity={0.18} />}
+        {q.k === 'dishwasher' && <path d={`M${w / 2 - 6} ${h * 0.6}q6 -14 12 0a6 6 0 0 1 -12 0`} {...line} opacity={0.5} />}
+      </>
+    );
+  if (q.k === 'hood') return <path d={`M0 ${h * 0.45}H${w}M${w * 0.3} ${h * 0.75}H${w * 0.7}`} {...line} />;
   const m = Math.max(1, n);
   return (
     <>
@@ -51,7 +60,8 @@ const KindIcon = ({ k }: { k: CellKind }) => (
  * I vani del mobile: il prospetto si tocca, e per il vano scelto si decide se è a giorno, con anta, vetrina, cassetti
  * o ribalta. Da qui si aggiungono e si tolgono colonne e vani.
  */
-export default function CabinetCells({ spec, dims, onChange, slider, stepper }: {
+export default function CabinetCells({ type, spec, dims, onChange, slider, stepper }: {
+  type: string;
   spec: Cabinet;
   dims: Dims;
   onChange: (m: CabColumn[]) => void;
@@ -71,6 +81,8 @@ export default function CabinetCells({ spec, dims, onChange, slider, stepper }: 
   const inH = boxes.filter((b) => b.col === sel.col).reduce((a, b) => a + b.z1 - b.z0, 0);
   const kind = CELL_KINDS.find((x) => x.k === cur.k)!;
   const pad = 2;
+  const kinds = CELL_KINDS.filter((x) => !x.only || x.only.includes(type));
+  const kitchen = type === 'kitchen-base' || type === 'kitchen-island';
   return (
     <div className="cfg-block cab" data-testid="cfg-cells">
       <p className="cfg-label">
@@ -79,6 +91,11 @@ export default function CabinetCells({ spec, dims, onChange, slider, stepper }: 
       <svg className="cab-map" style={{ aspectRatio: `${dims.w + 2 * pad} / ${dims.h + 2 * pad}` }} viewBox={`${-dims.w / 2 - pad} ${-pad} ${dims.w + 2 * pad} ${dims.h + 2 * pad}`} role="group" aria-label="Prospetto del mobile">
         <rect x={-dims.w / 2} y={0} width={dims.w} height={dims.h - spec.baseH} rx={1} className="cab-body" vectorEffect="non-scaling-stroke" />
         {spec.baseH > 0 && <path d={spec.base === 'plinth' ? `M${-dims.w / 2 + 4} ${dims.h - spec.baseH}V${dims.h}H${dims.w / 2 - 4}V${dims.h - spec.baseH}` : `M${-dims.w / 2 + 6} ${dims.h - spec.baseH}V${dims.h}M${dims.w / 2 - 6} ${dims.h - spec.baseH}V${dims.h}`} className="cab-foot" vectorEffect="non-scaling-stroke" />}
+        {cols.map((c, i) => {
+          const b = boxes.find((x) => x.col === i)!;
+          const m = (b.x0 + b.x1) / 2;
+          return c.on === 'sink' ? <path key={`on${i}`} d={`M${m - 16} 1v6q0 3 3 3h26q3 0 3 -3v-6`} className="cab-foot" vectorEffect="non-scaling-stroke" /> : c.on ? <path key={`on${i}`} d={`M${m - 22} 0.8h18M${m + 4} 0.8h18`} className="cab-foot" vectorEffect="non-scaling-stroke" /> : null;
+        })}
         {boxes.map((b) => {
           const q = cols[b.col].cells[b.cell];
           const on = b.col === sel.col && b.cell === sel.cell;
@@ -105,7 +122,7 @@ export default function CabinetCells({ spec, dims, onChange, slider, stepper }: 
         })}
       </svg>
       <div className="cfg-cards cab-kinds" role="radiogroup" aria-label="Tipo di vano">
-        {CELL_KINDS.map((x) => (
+        {kinds.map((x) => (
           <button key={x.k} role="radio" aria-checked={cur.k === x.k} onClick={() => cur.k !== x.k && onChange(setKind(cols, sel, x.k, ch))} data-testid={`cfg-kind-${x.k}`}>
             <KindIcon k={x.k} />
             {x.label}
@@ -113,6 +130,18 @@ export default function CabinetCells({ spec, dims, onChange, slider, stepper }: 
         ))}
       </div>
       {kind.count && stepper({ id: 'cell-n', label: kind.count.label, value: cur.n ?? kind.count.min, min: kind.count.min, max: Math.max(cur.n ?? 0, maxCount(cur.k, ch)), onChange: (n) => onChange(setCount(cols, sel, n)) })}
+      {kitchen && (
+        <>
+          <p className="cfg-label">Sul piano, sopra questa colonna</p>
+          <div className="cfg-starts" role="radiogroup" aria-label="Sul piano">
+            {([[undefined, 'Niente'], ['sink', 'Lavello'], ['hob', 'Piano cottura']] as const).map(([k, l]) => (
+              <button key={l} role="radio" aria-checked={cols[sel.col].on === k} onClick={() => onChange(setOn(cols, sel.col, k))} data-testid={`cfg-on-${k ?? 'none'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="cab-acts">
         <button className="btn small" disabled={!canSplit(ch)} onClick={() => onChange(splitCell(cols, sel))} data-testid="cfg-split">
           Dividi il vano

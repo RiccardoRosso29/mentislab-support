@@ -59,7 +59,6 @@ export const MAT_TEX: Partial<Record<MaterialKey, TexSpec>> = {
   ciliegio: { id: 'cherry_veneer', cm: 100, mode: 'color', mul: 0.85 },
   'rovere-nero': { id: 'black_oak_veneer', cm: 100, mode: 'tint' },
   bambu: { id: 'bamboo_veneer', cm: 100, mode: 'color' },
-  marmo: { id: 'marble_01', cm: 150, mode: 'color', mul: 1.1 },
 };
 
 /** pavimenti fotografici: lato reale in cm (al posto della ripetizione dei pavimenti disegnati) */
@@ -85,10 +84,8 @@ export const FLOOR_TEX: Record<string, TexSpec> = {
   slate: { id: 'patterned_slate_tiles', cm: 220, mode: 'color' },
   marble: { id: 'marble_01', cm: 150, mode: 'tint', color: '#efeeea' },
   terrazzo: { id: 'terrazzo_tiles', cm: 200, mode: 'tint', color: '#ddd6ca' },
-  cementine: { id: 'marble_mosaic_tiles', cm: 160, mode: 'color', mul: 1.1 },
   concrete: { id: 'concrete_floor_01', cm: 200, mode: 'tint', color: '#cdcac4' },
   carpet: { id: 'terry_cloth', cm: 37, mode: 'tint', color: '#b9ae9d' },
-  decking: { id: 'wood_floor_deck', cm: 180, mode: 'color' },
   'outdoor-tiles': { id: 'large_grey_tiles', cm: 300, mode: 'color' },
   'tiles-light': { id: 'square_tiles', cm: 240, mode: 'tint', color: '#f1eee8' },
 };
@@ -96,9 +93,8 @@ export const FLOOR_TEX: Record<string, TexSpec> = {
 /** finiture delle pareti fotografiche (lato reale in cm); «tint» si colora col colore scelto per la parete */
 export const WALL_TEX: Partial<Record<string, TexSpec>> = {
   brick: { id: 'red_brick_03', cm: 100, mode: 'color' },
-  subway: { id: 'long_white_tiles', cm: 127, mode: 'color' },
+  subway: { id: 'long_white_tiles', cm: 127, mode: 'tint' },
   stone: { id: 'large_grey_tiles', cm: 150, mode: 'tint' },
-  'wood-slats': { id: 'wood_plank_wall', cm: 100, mode: 'color', mul: 1.4 },
   concrete: { id: 'white_plaster_02', cm: 100, mode: 'tint' },
 };
 

@@ -230,21 +230,27 @@ function draw(finish: Exclude<WallFinish, 'paint'>, color: string, plain: boolea
     case 'wood-slats': {
       g.fillStyle = '#3e2f22';
       g.fillRect(0, 0, PX, H);
-      const n = 8;
+      const n = 14;
       const sw = PX / n;
       for (let k = 0; k < n; k++) {
         const tr = rng(5 + k * 11);
-        g.fillStyle = plain ? `hsl(${28 + tr() * 6} ${38 + tr() * 10}% ${48 + tr() * 10}%)` : shade(color, (tr() - 0.5) * 0.08);
-        g.fillRect(k * sw + 3, 0, sw - 6, H);
-        for (let v = 0; v < 8; v++) {
+        g.fillStyle = plain ? `hsl(${30 + tr() * 4} ${31 + tr() * 6}% ${56 + tr() * 7}%)` : shade(color, (tr() - 0.5) * 0.08);
+        const e = sw * 0.13;
+        g.fillRect(k * sw + e, 0, sw - 2 * e, H);
+        for (let v = 0; v < 4; v++) {
           g.strokeStyle = `rgba(60,35,15,${0.1 + tr() * 0.15})`;
           g.lineWidth = 1;
-          const x0 = k * sw + 6 + tr() * (sw - 12);
+          const x0 = k * sw + e + 2 + tr() * (sw - 2 * e - 4);
           g.beginPath();
           g.moveTo(x0, 0);
-          for (let y = 0; y <= H; y += 16) g.lineTo(x0 + Math.sin(y * 0.02 + v) * 1.5, y);
+          for (let y = 0; y <= H; y += 16) g.lineTo(x0 + Math.sin((y / H) * Math.PI * 2 + v) * 1.5, y);
           g.stroke();
         }
+        // spigoli: luce da un lato e ombra dall'altro, il listello sporge dal pannello scuro
+        g.fillStyle = 'rgba(255,240,215,.35)';
+        g.fillRect(k * sw + e, 0, 2, H);
+        g.fillStyle = 'rgba(40,25,10,.3)';
+        g.fillRect((k + 1) * sw - e - 3, 0, 3, H);
       }
       break;
     }

@@ -1,6 +1,7 @@
 import type { CabCell, CabColumn, DoorStyle } from '../model/types';
 import type { Cabinet, MaterialKey } from './spec';
 import type { Dims, Piece } from './build';
+import { dial, pipe, plate } from './craft/kit';
 
 /**
  * Mobile componibile: una scocca, colonne di larghezza libera e in ogni colonna i vani che si vogliono
@@ -52,7 +53,8 @@ function inside(s: Cabinet, m: Dims) {
   return { x0: -m.w / 2 + over + s.side, x1: m.w / 2 - over - s.side, z0: s.baseH + s.side, z1: m.h - topT };
 }
 
-const BOOKS: string[] = ['#8f9a77', '#b5714d', '#d9cdb8', '#3f5873', '#f0ece4', '#8a3f35', '#56695a', '#c9a98a', '#2f3a4a', '#d9a441'];
+/** dorsi smorzati: carta, lino, terre e qualche blu grigio, con pochi scuri */
+const BOOKS: string[] = ['#efe9dd', '#e2d8c6', '#d3c5ae', '#c4ae93', '#a8927a', '#8a7462', '#9aa092', '#7b857c', '#8a97a0', '#5d6b76', '#3d4650', '#a86f55', '#e9e4da', '#d9d2c4'];
 
 export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
   const { w, d, h } = m;
@@ -63,7 +65,7 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
   // le maniglie sporgono, ma dentro la profondità dichiarata: la scocca è più corta di altrettanto
   const hasFronts = !!s.sliding || s.cols.some((c) => c.cells.some((q) => q.k !== 'open'));
   const hd = hasFronts && !s.sliding ? Math.max(0, (s.handle === 'bar' ? 3 : s.handle === 'knob' ? 2.6 : 0) - over) : 0;
-  const back = -d / 2;
+  const back = -d / 2 + (s.snack ? Math.min(s.snack, d * 0.4) : 0);
   const face = d / 2 - over - hd; // filo anteriore della scocca
   const cd = face - back;
   const cy = back + cd / 2;
@@ -75,12 +77,13 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
 
   // ---- scocca ----
   for (const x of [L + t / 2, R - t / 2]) out.push(P('box', x, cy, bz, t, cd, (s.top ? topZ : h) - bz, body, { grain: 'z' }));
-  if (s.top) out.push(P('slab', 0, hd ? -hd / 2 : 0, topZ, w, d - hd, topT, s.top.mat ?? body, { rc: 0.4, r: Math.min(0.5, topT * 0.2), grain: 'x' }));
+  const boxes = cellBoxes(s, m);
+  const sinks = s.cols.flatMap((c, i) => (c.on === 'sink' ? [sinkHole(boxes.find((b) => b.col === i)!, cy, cd)] : []));
+  if (s.top) worktop(out, sinks, w, d - hd, hd ? -hd / 2 : 0, topZ, topT, s.top.mat ?? body);
   else out.push(P('box', 0, cy, topZ, w - 2 * t, cd, topT, body, { grain: 'x' }));
   out.push(P('box', 0, cy, bz, x1 - x0, cd, t, body, { grain: 'x' }));
   if (s.back) out.push(P('box', 0, back + 0.6, z0, x1 - x0, 0.8, z1 - z0, body, { grain: 'z' }));
 
-  const boxes = cellBoxes(s, m);
   const kind = (i: number, j: number): CabCell | undefined => s.cols[i]?.cells[j];
   const inner = face - REC - T - 0.15; // filo dei divisori dietro ai frontali
   const depthIn = inner - (back + (s.back ? 1 : 0));
@@ -95,6 +98,19 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
   for (const b of boxes) {
     if (b.cell === 0) continue;
     out.push(P('box', (b.x0 + b.x1) / 2, yIn, b.z1, b.x1 - b.x0, depthIn, t, body, { grain: 'x' }));
+  }
+
+  // ---- piano attrezzato e retro dell'isola ----
+  for (const k of sinks) sink(out, k, h);
+  s.cols.forEach((c, i) => {
+    if (c.on !== 'hob') return;
+    const b = boxes.find((q) => q.col === i)!;
+    hob(out, (b.x0 + b.x1) / 2, cy + 1, h, Math.min(b.x1 - b.x0 + 2, 78), Math.min(cd - 8, 52));
+  });
+  if (s.snack) {
+    const n = s.cols.length;
+    const pw = (R - L) / n;
+    for (let k = 0; k < n; k++) out.push(P('rbox', L + pw * (k + 0.5), back - 0.8, bz, pw - GAP, 1.6, topZ - bz - 0.2, front, { r: 0.25, grain: 'z' }));
   }
 
   // ---- vani ----
@@ -113,7 +129,7 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
       const sd = q.k === 'open' ? depthIn - 0.4 : depthIn - 2;
       const free = (bh - n * st) / (n + 1);
       for (let k = 1; k <= n; k++) out.push(P('box', cx, inner - (q.k === 'open' ? 0.4 : 2) - sd / 2, b.z0 + k * free + (k - 1) * st, bw, sd, st, body, { grain: 'x' }));
-      if (s.decor && sd > 16) for (let k = 0; k <= n; k++) props(out, b.x0 + 1.5, b.x1 - 1.5, b.z0 + k * (free + st), free, inner - sd / 2 - 1, sd, rnd, b.col * 3 + b.cell * 5 + k);
+      if (s.decor && sd > 16) for (let k = 0; k <= n; k++) (s.decor === 'dishes' ? dishes : props)(out, b.x0 + 1.5, b.x1 - 1.5, b.z0 + k * (free + st), free, inner - sd / 2 - 1, sd, rnd, b.col * 3 + b.cell * 5 + k);
     }
     if (q.k === 'open' || s.sliding) continue;
     // il frontale copre metà dei divisori vicini; contro la scocca resta incassato con l'aria attorno
@@ -122,7 +138,8 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
     const fz0 = b.cell === col.cells.length - 1 ? b.z0 + GAP / 2 : b.z0 - t / 2 + GAP / 2;
     const fz1 = b.cell === 0 ? b.z1 - GAP / 2 : b.z1 + t / 2 - GAP / 2;
     const ctx = { front, detail, face: face - REC, handle: s.handle, hd: Math.max(hd, s.handle === 'bar' ? 3 : 2.6) };
-    if (q.k === 'drawers' || q.k === 'flap') {
+    if (q.k === 'oven' || q.k === 'dishwasher' || q.k === 'hood') appliance(out, q.k, fx0, fx1, fz0, fz1, face - REC);
+    else if (q.k === 'drawers' || q.k === 'flap') {
       const n = Math.max(1, Math.min(q.n ?? (q.k === 'flap' ? 1 : 2), Math.floor(bh / 9) || 1));
       const rh = (fz1 - fz0 + GAP) / n;
       for (let k = 0; k < n; k++) leaf(out, fx0, fx1, fz0 + k * rh, fz0 + (k + 1) * rh - GAP, drawerStyle(s.doorStyle, rh), 'h', 0, ctx);
@@ -205,6 +222,85 @@ function leaf(out: Piece[], x0: number, x1: number, z0: number, z1: number, st: 
   }
 }
 
+type Hole = { x: number; y: number; w: number; d: number };
+
+/** il foro del lavello nel piano: vasca singola, o larga sulle colonne grandi */
+function sinkHole(b: CellBox, cy: number, cd: number): Hole {
+  return { x: (b.x0 + b.x1) / 2, y: cy + 2, w: Math.max(20, Math.min(b.x1 - b.x0 - 7, 72)), d: Math.min(40, cd - 16) };
+}
+
+/** piano di lavoro: intero, o tagliato attorno alle vasche del lavello */
+function worktop(out: Piece[], holes: Hole[], w: number, d: number, y: number, z: number, t: number, mat: MaterialKey) {
+  if (!holes.length) {
+    out.push(P('slab', 0, y, z, w, d, t, mat, { rc: 0.4, r: Math.min(0.5, t * 0.2), grain: 'x' }));
+    return;
+  }
+  let x = -w / 2;
+  const full = (a: number, b: number) => b - a > 0.1 && out.push(P('box', (a + b) / 2, y, z, b - a, d, t, mat, { grain: 'x' }));
+  for (const k of [...holes].sort((a, b) => a.x - b.x)) {
+    full(x, k.x - k.w / 2);
+    const [f, b] = [y + d / 2, y - d / 2];
+    out.push(P('box', k.x, (f + k.y + k.d / 2) / 2, z, k.w, f - k.y - k.d / 2, t, mat, { grain: 'x' }), P('box', k.x, (b + k.y - k.d / 2) / 2, z, k.w, k.y - k.d / 2 - b, t, mat, { grain: 'x' }));
+    x = k.x + k.w / 2;
+  }
+  full(x, w / 2);
+}
+
+function sink(out: Piece[], k: Hole, top: number) {
+  const H = 18;
+  out.push(
+    P('loft', k.x, k.y, top - H + 0.2, k.w + 1.6, k.d + 1.6, H, 'inox', { extra: true, rings: [[0, 0.88, 0.86, 0, 5], [0.985, 0.95, 0.94, 0, 5], [0.985, 1, 1, 0, 5], [1, 1, 1, 0, 5], [1, 0.95, 0.93, 0, 4.5], [0.1, 0.87, 0.84, 0, 5], [0.05, 0.8, 0.76, 0, 5], [0.05, 0.05, 0.05, 0, 1]] }),
+    P('cyl', k.x, k.y, top - H + 1.1, 8, 8, 0.4, 'metallo-antracite'),
+  );
+  // miscelatore a collo alto, dietro la vasca
+  const y = k.y - k.d / 2 - 4;
+  const e = { extra: true };
+  out.push(P('cyl', k.x, y, top, 5, 5, 0.8, 'inox', e), P('cyl', k.x, y, top + 0.8, 3.6, 3.6, 7, 'inox', e), pipe([[k.x, y, top + 7], [k.x, y, top + 34], [k.x, y + 19, top + 34], [k.x, y + 19, top + 22]], 2.2, 'inox', 8, e), pipe([[k.x + 1, y, top + 5.5], [k.x + 8, y, top + 7.5]], 1.2, 'inox', 1, e));
+}
+
+/** piano a induzione: vetro nero appoggiato, quattro zone appena segnate e i comandi davanti */
+function hob(out: Piece[], x: number, y: number, top: number, w: number, d: number) {
+  const e = { extra: true };
+  out.push(P('slab', x, y, top, w, d, 0.6, 'schermo', { rc: 0.8, r: 0.2, ...e }));
+  const ring = (dx: number, dy: number, size: number) => {
+    const dia = Math.min(size, d * 0.34);
+    out.push(P('cyl', x + dx, y + dy, top + 0.6, dia, dia, 0.04, 'metallo-antracite', { tint: '#5a5d61', ...e }), P('cyl', x + dx, y + dy, top + 0.64, dia - 0.7, dia - 0.7, 0.04, 'schermo', e));
+  };
+  if (w > 44) {
+    ring(-w * 0.24, -d * 0.2, Math.min(21, w * 0.36));
+    ring(w * 0.24, -d * 0.2, Math.min(16, w * 0.3));
+    ring(-w * 0.24, d * 0.19, Math.min(16, w * 0.3));
+    ring(w * 0.24, d * 0.19, Math.min(19, w * 0.34));
+  } else for (const s of [-1, 1]) ring(0, s * d * 0.21, w * 0.5);
+  for (let i = -2; i <= 2; i++) out.push(P('box', x + i * 3.4, y + d / 2 - 2.6, top + 0.6, 1.5, 0.25, 0.05, 'biancheria', e));
+}
+
+/** elettrodomestici da incasso, a filo delle ante */
+function appliance(out: Piece[], k: 'oven' | 'dishwasher' | 'hood', x0: number, x1: number, z0: number, z1: number, face: number) {
+  const w = x1 - x0;
+  const h = z1 - z0;
+  const x = (x0 + x1) / 2;
+  if (w < 8 || h < 6) return;
+  const y = face - T / 2;
+  const grip = (z: number, len: number) => out.push(P('cyl', x, face + 2.3, z, len, 1.3, 1.3, 'inox', { axis: 'x', extra: true }), ...[-1, 1].map((q) => P('box', x + q * (len / 2 - 3), face + 1, z + 0.2, 1.1, 2.4, 0.9, 'inox', { extra: true })));
+  if (k === 'hood') {
+    // cappa a scomparsa: frontalino d'acciaio, griglia e luci sotto
+    out.push(plate(x, y, z0, w, T, h, 'inox', 0.3), P('box', x, face + 0.06, z0 + 1.1, w - 5, 0.12, 0.35, 'schermo'), P('box', x, face - 16, z0 - 0.3, w - 6, 26, 0.5, 'metallo-antracite'));
+    for (const q of [-1, 1]) out.push(P('cyl', x + q * w * 0.32, face - 7, z0 - 0.55, 5, 5, 0.3, 'led'));
+    return;
+  }
+  if (k === 'dishwasher') {
+    out.push(plate(x, y, z0, w, T, h, 'inox', 0.4), P('box', x, face + 0.05, z1 - 8, w - 2, 0.12, 0.25, 'fessura'), plate(x + w * 0.26, face + 0.06, z1 - 5.6, w * 0.26, 0.14, 3, 'schermo', 0.4), P('box', x + w * 0.26, face + 0.14, z1 - 4.6, w * 0.12, 0.06, 0.8, 'led'));
+    grip(z1 - 13, w * 0.74);
+    return;
+  }
+  const bar = Math.min(9.5, h * 0.2);
+  out.push(plate(x, y, z0, w, T, h, 'inox', 0.4), plate(x, face + 0.1, z0 + 2, w - 3, 0.5, h - bar - 3.4, 'schermo', 0.8), P('box', x, face + 0.05, z1 - bar - 0.7, w, 0.12, 0.3, 'fessura'));
+  out.push(plate(x, face + 0.06, z1 - bar + 2, w * 0.24, 0.14, bar - 4, 'schermo', 0.4), P('box', x, face + 0.15, z1 - bar / 2 - 0.7, w * 0.12, 0.06, 1.3, 'led'));
+  for (const q of [-1, 1]) out.push(dial(x + q * w * 0.32, face + 0.9, z1 - bar / 2 - 2, 4, 1.8, 'inox', { extra: true }));
+  grip(z1 - bar - 6.5, w * 0.8);
+}
+
 /** ante scorrevoli: alternate su due binari, si coprono di 4 cm */
 function sliding(out: Piece[], s: Cabinet, c: { x0: number; x1: number; z0: number; z1: number; face: number; front: MaterialKey; detail: MaterialKey; body: MaterialKey }) {
   const n = Math.max(2, s.sliding!);
@@ -266,37 +362,90 @@ function feet(out: Piece[], s: Cabinet, c: { L: number; R: number; back: number;
   if (mid) for (const y of [c.back + inset, c.face - inset]) out.push(P('strut', cx, y, 0, 4.6, 4.6, h, c.detail, { r, taper: 1.6, lean: [0, 0] }));
 }
 
-/** qualche libro e un oggetto per ripiano: bastano a dare la scala, restano sempre gli stessi */
+/** un ripiano come in una casa vera: libri accostati con l'ultimo che si appoggia, pile coricate, ceste, vasi. Sempre gli stessi */
 function props(out: Piece[], x0: number, x1: number, z: number, free: number, y: number, depth: number, rnd: () => number, k: number) {
   const W = x1 - x0;
   if (free < 16 || W < 16) return;
-  const pick = k % 4;
-  const bookH = Math.min(26, free - 4);
-  const bd = Math.min(17, depth - 4);
-  let x = x0 + 0.5;
-  if (pick !== 2) {
-    // fila di libri accostati, da un lato o dall'altro
-    const n = Math.min(9, Math.floor((W * (0.3 + rnd() * 0.25)) / 3));
-    const flip = k % 2 === 1;
+  const pick = (k * 5 + 1) % 7;
+  const bd = Math.min(18, depth - 3);
+  const front = y + depth / 2 - bd / 2 - 1.5;
+  const flip = k % 2 === 1;
+  const at = (x: number) => (flip ? x0 + x1 - x : x);
+  const tone = () => BOOKS[Math.floor(rnd() * BOOKS.length)];
+  // cesta intrecciata: occupa il ripiano basso o quello alto
+  if (pick === 3 && free > 20 && depth > 20 && W < 110) {
+    const n = W > 62 ? 2 : 1;
+    const bw = Math.min(40, W / n - 3);
     for (let i = 0; i < n; i++) {
-      const bw = 1.8 + rnd() * 2.2;
-      const bh = bookH * (0.72 + rnd() * 0.28);
-      const c = BOOKS[Math.floor(rnd() * BOOKS.length)];
-      out.push(P('rbox', flip ? x1 - (x - x0) - bw / 2 : x + bw / 2, y, z, bw - 0.1, bd * (0.8 + rnd() * 0.2), bh, 'similpelle-bianca', { r: 0.25, tint: c }));
-      x += bw;
+      const cx = x0 + (W * (i + 0.5)) / n;
+      const bh = Math.min(22, free - 5);
+      out.push(P('rbox', cx, y, z, bw, depth - 4, bh, 'intreccio', { r: 1.6 }), P('box', cx, y, z + bh - 0.6, bw - 3, depth - 7, 0.7, 'fessura', { tint: '#4a3d30' }));
     }
-    x += 3;
-    if (x > x1 - 14) return;
-    const cx = flip ? x1 - (x - x0) - (x1 - x) / 2 : (x + x1) / 2;
-    object(out, cx, y, z, Math.min(free - 3, 24), Math.min(x1 - x, depth - 3, 16), k);
-  } else object(out, x0 + W * (0.35 + rnd() * 0.3), y, z, Math.min(free - 3, 22), Math.min(W * 0.6, depth - 3, 18), k);
+    return;
+  }
+  // pila coricata, con un oggetto sopra
+  if (pick === 5) {
+    const bw = Math.min(26, W * 0.55);
+    const n = Math.min(4, Math.floor((free - 8) / 3.4));
+    let hz = z;
+    for (let i = 0; i < n; i++) {
+      const t = 2 + rnd() * 1.5;
+      out.push(P('rbox', at(x0 + 2 + bw / 2 + rnd() * 1.5), front, hz, bw - rnd() * 4, bd - 1, t, 'similpelle-bianca', { r: 0.25, tint: tone() }));
+      hz += t;
+    }
+    object(out, at(x0 + 2 + bw / 2), front, hz, Math.min(free - (hz - z) - 3, 12), Math.min(12, bd - 3), k + 2);
+    if (W - bw > 22) object(out, at(x1 - (W - bw) / 2 + 3), y, z, Math.min(free - 3, 26), Math.min(W - bw - 8, depth - 4, 17), k);
+    return;
+  }
+  if (pick === 6) return object(out, x0 + W * (0.4 + rnd() * 0.2), y, z, Math.min(free - 3, 24), Math.min(W * 0.55, depth - 3, 18), k);
+  // fila di libri: gruppi della stessa collana, poi uno che si appoggia
+  const fill = W * (pick === 0 ? 0.82 : 0.42 + rnd() * 0.22);
+  const top = Math.min(27, free - 3);
+  let x = x0 + 0.4;
+  let left = 0;
+  let c = '';
+  let bh = 0;
+  let bw = 0;
+  while (x - x0 < fill - 4) {
+    if (!left) {
+      left = 1 + Math.floor(rnd() * 3.4);
+      c = tone();
+      bh = top * (0.7 + rnd() * 0.3);
+      bw = 1.7 + rnd() * 2;
+    }
+    left--;
+    out.push(P('rbox', at(x + bw / 2), front, z, bw - 0.08, bd * 0.94, bh, 'similpelle-bianca', { r: 0.22, tint: c }));
+    x += bw;
+  }
+  const lh = top * 0.78;
+  if (x1 - x > lh * 0.32 + 5) {
+    out.push(P('rbox', at(x + lh * 0.24 + 1.3), front, z + 0.1, 2.1, bd * 0.9, lh, 'similpelle-bianca', { r: 0.22, tint: tone(), tilt: 13, tiltDir: flip ? 90 : 270 }));
+    x += lh * 0.24 + 5;
+  }
+  if (x1 - x > 14) object(out, at((x + x1) / 2 + 1), y, z, Math.min(free - 3, 24), Math.min(x1 - x - 3, depth - 3, 16), k);
+}
+
+/** stoviglie: una pila di piatti con le ciotole e una fila di bicchieri */
+function dishes(out: Piece[], x0: number, x1: number, z: number, free: number, y: number, depth: number, rnd: () => number, k: number) {
+  const W = x1 - x0;
+  if (free < 12 || W < 20) return;
+  const dia = Math.min(24, depth - 2, W * 0.5);
+  const flip = k % 2 === 1;
+  const at = (x: number) => (flip ? x0 + x1 - x : x);
+  const px = at(x0 + dia / 2 + 1);
+  const n = 3 + Math.floor(rnd() * 3);
+  const tone = ['#f1ede5', '#dcd3c4', '#a9b3a6'][k % 3];
+  for (let i = 0; i < n; i++) out.push(P('lathe', px, y, z + i * 1.3, dia, dia, 1.8, 'ceramica', { prof: [0.55, 0.62, 0.96, 1], open: true, tint: tone }));
+  if (free > 18) for (let i = 0; i < 2; i++) out.push(P('lathe', px, y, z + n * 1.3 + 1 + i * 2, dia * 0.62, dia * 0.62, 5.5, 'ceramica', { prof: [0.5, 0.82, 0.97, 1], open: true, tint: '#efe9dd' }));
+  const m = Math.floor((W - dia - 3) / 8.5);
+  for (let i = 0; i < m; i++) out.push(P('lathe', at(x0 + dia + 6 + i * 8.5), y + (i % 2 ? 2 : -2), z, 7, 7, Math.min(11, free - 2), 'vetro', { prof: [0.8, 0.86, 0.94, 1], open: true }));
 }
 
 function object(out: Piece[], x: number, y: number, z: number, h: number, w: number, k: number) {
   if (h < 8 || w < 6) return;
   const v = Math.floor(k / 2) % 3;
   if (v === 0) out.push(P('lathe', x, y, z, w * 0.8, w * 0.8, h, 'ceramica', { prof: [0.55, 0.9, 1, 0.85, 0.5, 0.36, 0.42], open: true, tint: '#e8ded0' }));
-  else if (v === 1) out.push(P('lathe', x, y, z, w, w, Math.min(h, 8), 'terracotta', { prof: [0.45, 0.8, 1], open: true }));
+  else if (v === 1) out.push(P('lathe', x, y, z, w, w, Math.min(h, 8), 'terracotta', { prof: [0.45, 0.8, 1], open: true, tint: '#a98468' }));
   else {
     const p = Math.min(h * 0.45, 10);
     out.push(P('lathe', x, y, z, w * 0.62, w * 0.62, p, 'ceramica', { prof: [0.8, 0.92, 1], open: true, tint: '#8f9a77' }));

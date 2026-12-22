@@ -186,6 +186,10 @@ export type FurnitureConfig = {
   modules?: CabColumn[];
   /** piano spesso che sporge */
   topOver?: boolean;
+  /** materiale del piano (cucine e mobili col piano sporgente) */
+  top?: MaterialKey;
+  /** isola: il piano sporge dietro, per gli sgabelli */
+  snack?: boolean;
   /** schiena aperta (si vede il muro) */
   openBack?: boolean;
   /** libri e oggetti sui ripiani a giorno */
@@ -217,8 +221,9 @@ export type FurnitureConfig = {
 
 export type DoorStyle = 'plain' | 'slats' | 'shaker' | 'rattan' | 'mirror';
 /** vano di una colonna: a giorno, anta, anta in vetro, cassetti, ribalte; h = peso in altezza, n = ripiani o cassetti */
-export type CabCell = { k: 'open' | 'door' | 'glass' | 'drawers' | 'flap'; h: number; n?: number };
-export type CabColumn = { w: number; cells: CabCell[] };
+export type CabCell = { k: 'open' | 'door' | 'glass' | 'drawers' | 'flap' | 'oven' | 'dishwasher' | 'hood'; h: number; n?: number };
+/** `on`: che cosa c'è incassato nel piano sopra la colonna (cucine) */
+export type CabColumn = { w: number; cells: CabCell[]; on?: 'sink' | 'hob' };
 
 export type FurnitureStyle = 'moderno' | 'scandinavo' | 'classico' | 'industriale' | 'naturale' | 'scuro';
 

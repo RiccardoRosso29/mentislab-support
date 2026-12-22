@@ -1,4 +1,5 @@
-import type { Item } from './types';
+import type { FurnitureConfig, Item } from './types';
+import { kitchenRun, kitchenWallRun, worktopParts } from './kitchen';
 import { REAL_PRODUCTS } from './features';
 import { MORE_INDOOR, MORE_OUTDOOR } from './furnitureMore';
 
@@ -50,6 +51,8 @@ export type FurnitureDef = {
   z?: number;
   color: string;
   params?: Record<string, number>;
+  /** scelte di partenza nel configuratore */
+  config?: FurnitureConfig;
   /** categoria dei prodotti reali da proporre per questo mobile */
   catalog?: string;
   /** passaggio da lasciare davanti (min = sotto si passa male, comfort = si passa comodi) */
@@ -510,23 +513,25 @@ export const FURNITURE: FurnitureDef[] = [
     type: 'kitchen-base',
     label: 'Base cucina',
     group: 'Cucina',
-    w: 60,
+    w: 240,
     d: 60,
     h: 90,
     color: '#e9e6df',
     passage: { min: 0, comfort: 0 },
-    parts: (i) => [...cabinetParts({ ...i, h: i.h - 4 }, 1, { plinth: 10 }), p(0, 1, i.h - 4, i.w, i.d + 2, 4, 'white')],
+    config: { modules: kitchenRun(240) },
+    parts: (i) => [...cabinetParts({ ...i, h: i.h - 4 }, 1, { plinth: 10 }), p(0, 1, i.h - 4, i.w, i.d + 2, 4, 'white'), ...worktopParts(i)],
   },
   {
     type: 'kitchen-wall',
     label: 'Pensile',
     group: 'Cucina',
-    w: 60,
+    w: 240,
     d: 35,
     h: 70,
     z: 150,
     color: '#e9e6df',
     passage: { min: 0, comfort: 0 },
+    config: { modules: kitchenWallRun(240) },
     parts: (i) => cabinetParts(i, 1, { plinth: 0 }),
   },
   {
@@ -733,6 +738,12 @@ export function footprintOf(i: Item): LRect[] {
 
 export const zonesOf = (i: Item): Zone[] => defOf(i.type).zones?.(i) ?? [];
 
+/**
+ * Il colore scelto da chi arreda, se c'è. Le case salvate prima avevano su ogni mobile il colore di partenza del
+ * catalogo: quello non è una scelta, e steso sul modello coprirebbe legno, ceramica e tessuto con una tinta piatta.
+ */
+export const tintOf = (i: Pick<Item, 'type' | 'color'>): string | undefined => (i.color && i.color !== defOf(i.type).color ? i.color : undefined);
+
 export function newItem(type: string, x: number, y: number, rot = 0): Item {
   const def = defOf(type);
   return {
@@ -745,8 +756,8 @@ export function newItem(type: string, x: number, y: number, rot = 0): Item {
     d: def.d,
     h: def.h,
     z: def.z,
-    color: def.color,
     params: def.params ? { ...def.params } : undefined,
+    ...(def.config ? { config: structuredClone(def.config) } : {}),
   };
 }
 

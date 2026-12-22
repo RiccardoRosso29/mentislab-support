@@ -1124,7 +1124,9 @@ function DimLine({ d, fs, selected }: { d: Dimension; fs: (n: number) => number;
   );
 }
 
+/** ordine di disegno (e di clic): i tappeti sotto a tutto, lampade da tavolo e TV sopra */
 function layer(it: Item) {
+  if (it.type === 'rug') return -2;
   if (!it.on) return 0;
   return it.type === 'tv' || it.type === 'table-lamp' ? 2 : -1;
 }

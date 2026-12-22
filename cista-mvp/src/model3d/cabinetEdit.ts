@@ -6,12 +6,15 @@ import type { CabCell, CabColumn } from '../model/types';
  */
 export type CellRef = { col: number; cell: number };
 export type CellKind = CabCell['k'];
-export const CELL_KINDS: { k: CellKind; label: string; count?: { label: string; min: number; max: number; start: number } }[] = [
+export const CELL_KINDS: { k: CellKind; label: string; count?: { label: string; min: number; max: number; start: number }; only?: string[] }[] = [
   { k: 'open', label: 'A giorno', count: { label: 'Mensole', min: 0, max: 8, start: 1 } },
   { k: 'door', label: 'Anta' },
   { k: 'glass', label: 'Vetrina', count: { label: 'Mensole', min: 0, max: 8, start: 2 } },
   { k: 'drawers', label: 'Cassetti', count: { label: 'Cassetti', min: 1, max: 8, start: 3 } },
   { k: 'flap', label: 'Ribalta', count: { label: 'Ribalte', min: 1, max: 6, start: 1 } },
+  { k: 'oven', label: 'Forno', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'dishwasher', label: 'Lavastoviglie', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'hood', label: 'Cappa', only: ['kitchen-wall'] },
 ];
 const MIN_CELL = 12;
 const MIN_COL = 24;
@@ -30,6 +33,8 @@ export function setKind(cols: CabColumn[], at: CellRef, k: CellKind, h: number):
 }
 export const setCount = (cols: CabColumn[], at: CellRef, n: number) => edit(cols, at, (q) => ({ ...q, n }));
 
+/** che cosa si incassa nel piano sopra una colonna: uno per tipo, come in una cucina vera */
+export const setOn = (cols: CabColumn[], col: number, on?: CabColumn['on']) => cols.map((c, i) => (i === col ? { w: c.w, cells: c.cells, ...(on ? { on } : {}) } : c.on === on ? { w: c.w, cells: c.cells } : c));
 export const canSplit = (h: number) => h >= MIN_CELL * 2 + 2;
 /** divide il vano in due, uno sopra l'altro; quello sotto è selezionabile subito dopo */
 export function splitCell(cols: CabColumn[], at: CellRef): CabColumn[] {

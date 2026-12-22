@@ -36,9 +36,9 @@ export function genericSpec(it: Item): ModelSpec | null {
         seatCushions: seats,
         backCushions: seats,
         backD: Math.min(22, d * 0.24),
-        legH: it.type === 'armchair' ? 9 : 11,
-        legStyle: 'taper',
-        mats: { body: fabric, front: fabric, detail: 'noce' },
+        // divano letto: basso su piedini a blocco, il letto sta nel cassettone sotto la seduta
+        ...(it.type === 'sofa-bed' ? { legH: 4, legStyle: 'block' as const, pullOut: true, cushT: 12 } : { legH: it.type === 'armchair' ? 9 : 11, legStyle: 'taper' as const }),
+        mats: { body: fabric, front: fabric, detail: it.type === 'sofa-bed' ? 'plastica-nera' : 'noce' },
         source: src,
       };
     }

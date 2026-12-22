@@ -127,6 +127,8 @@ export type Sofa = {
   cushT?: number;
   /** altezza del telaio dello schienale, quando i cuscini lo superano (predefinito: tutta l'altezza) */
   backFrameH?: number;
+  /** divano letto: il frontale sotto la seduta è un cassettone che si sfila */
+  pullOut?: boolean;
   /** cuscini decorativi ai lati (predefinito sì; no per i prodotti veri che non li hanno nelle foto) */
   pillows?: boolean | number;
   pillowMat?: MaterialKey;
@@ -237,9 +239,12 @@ export type Cabinet = {
   back: boolean;
   /** piano superiore: spessore e sporgenza davanti e ai lati */
   top?: { t: number; over: number; mat?: MaterialKey };
+  /** isola: di quanto il piano sporge sul retro, dove si mettono gli sgabelli */
+  snack?: number;
   /** ante scorrevoli su due binari: quante */
   sliding?: number;
-  decor?: boolean;
+  /** oggetti sui ripiani: libri e vasi, o stoviglie in cucina */
+  decor?: boolean | 'dishes';
 };
 
 /** tavoli, tavolini, scrivanie: vedi table.ts */

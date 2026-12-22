@@ -1,4 +1,4 @@
-import type { Item, LevelData, Opening, OpeningKind, Project, RailKind, Room, Wall, WallFace } from '../model/types';
+import type { CabCell, CabColumn, Item, LevelData, Opening, OpeningKind, Project, RailKind, Room, Wall, WallFace } from '../model/types';
 import { addWall } from '../model/project';
 import { newItem } from '../model/furniture';
 import { RAIL } from '../model/outdoor';
@@ -17,6 +17,22 @@ export type Op = {
   h?: number;
   sill?: number;
 } & Partial<Pick<Opening, 'hinge' | 'side' | 'leaves' | 'mech' | 'style' | 'pocket'>>;
+
+/**
+ * Colonne di un mobile componibile scritte in breve, da sinistra a destra (guardandolo di fronte):
+ * «90 sink door», «60 hob oven:4+drawers1», «80 open3». Larghezza, che cosa c'è sul piano, vani dall'alto in basso.
+ */
+export function cols(...list: string[]): CabColumn[] {
+  return list.map((s) => {
+    const [w, ...rest] = s.split(' ');
+    const on = rest.length > 1 ? (rest[0] as CabColumn['on']) : undefined;
+    const cells = rest[rest.length - 1].split('+').map((q): CabCell => {
+      const [, k, n, h] = /^([a-z]+)(\d*)(?::([\d.]+))?$/.exec(q)!;
+      return { k: k as CabCell['k'], h: h ? +h : 1, ...(n ? { n: +n } : {}) };
+    });
+    return { w: +w, cells, ...(on ? { on } : {}) };
+  });
+}
 
 type XY = [number, number];
 

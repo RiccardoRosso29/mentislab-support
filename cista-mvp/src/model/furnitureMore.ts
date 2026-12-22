@@ -1,5 +1,6 @@
 import type { Item } from './types';
 import type { FurnitureDef, Mat, Part } from './furniture';
+import { worktopParts } from './kitchen';
 import { GARDEN } from './furnitureGarden';
 
 /**
@@ -46,7 +47,7 @@ export const MORE_INDOOR: FurnitureDef[] = [
   { type: 'bench', label: 'Panca', group: 'Ingresso e servizio', w: 120, d: 38, h: 45, color: '#b98f5d', passage: { min: 50, comfort: 70 }, parts: (i) => [p(0, 0, i.h - 4, i.w, i.d, 4, 'main'), p(0, 0, 8, i.w - 8, i.d - 4, 2, 'wood'), ...legs4(i.w, i.d, i.h - 4, 4)], zones: seatZone },
   { type: 'coat-rack', label: 'Appendiabiti', group: 'Ingresso e servizio', w: 45, d: 45, h: 180, color: '#3a3f44', passage: free, parts: (i) => [p(0, 0, 0, i.w * 0.8, i.d * 0.8, 3, 'dark', 'cyl'), p(0, 0, 3, 3, 3, i.h - 3, 'wood', 'cyl'), p(0, 0, i.h - 25, i.w, i.d, 4, 'wood', 'cyl')] },
   { type: 'dryer', label: 'Asciugatrice', group: 'Ingresso e servizio', w: 60, d: 62, h: 85, color: '#f4f4f2', passage: { min: 70, comfort: 90 }, parts: (i) => box(i, 'white'), zones: (i) => [{ x: 0, y: i.d / 2 + 30, w: i.w, d: 60, kind: 'door', label: 'oblò aperto' }] },
-  { type: 'kitchen-island', label: 'Isola cucina', group: 'Cucina', w: 180, d: 90, h: 90, color: '#f1ede6', freestanding: true, passage: { min: 90, comfort: 110 }, parts: (i) => [p(0, 0, 0, i.w, i.d - 20, i.h - 4, 'main'), p(0, 0, i.h - 4, i.w, i.d, 4, 'wood')] },
+  { type: 'kitchen-island', label: 'Isola cucina', group: 'Cucina', w: 180, d: 90, h: 90, color: '#f1ede6', freestanding: true, passage: { min: 90, comfort: 110 }, parts: (i) => [p(0, 0, 0, i.w, i.d - 20, i.h - 4, 'main'), p(0, 0, i.h - 4, i.w, i.d, 4, 'wood'), ...worktopParts(i)] },
   { type: 'oven-column', label: 'Colonna forno', group: 'Cucina', w: 60, d: 60, h: 215, color: '#f1ede6', passage: { min: 90, comfort: 110 }, parts: (i) => [p(0, 0, 0, i.w, i.d, i.h, 'main'), p(0, i.d / 2, 80, i.w - 4, 1, 60, 'dark')], zones: (i) => [{ x: 0, y: i.d / 2 + 25, w: i.w, d: 50, kind: 'door', label: 'sportello del forno' }] },
   { type: 'dining-bench', label: 'Panca da tavolo', group: 'Cucina', w: 140, d: 35, h: 45, color: '#b98f5d', passage: free, parts: (i) => [p(0, 0, i.h - 4, i.w, i.d, 4, 'main'), ...legs4(i.w, i.d, i.h - 4, 4)] },
   { type: 'drawer-unit', label: 'Cassettiera da ufficio', group: 'Studio', w: 40, d: 55, h: 60, color: '#f1ede6', passage: { min: 50, comfort: 70 }, parts: (i) => box(i), zones: (i) => [{ x: 0, y: i.d / 2 + 22, w: i.w, d: 45, kind: 'drawer', label: 'cassetti aperti' }] },

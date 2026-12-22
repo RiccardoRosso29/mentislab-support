@@ -80,7 +80,7 @@ const WORDS: Record<string, string> = {
   'side-table': 'tavolino',
   stool: 'bancone bar',
   bed: 'matrimoniale piazze',
-  'kitchen-base': 'cucina lavello piano',
+  'kitchen-base': 'cucina lavello piano cottura forno lavastoviglie cappa isola',
 };
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** ricerca per nome: trova anche le varianti nascoste («comodino», «armadio»), che aprono il configuratore già impostato */
@@ -108,5 +108,5 @@ export function switchType(it: Item, type: string): Item {
     else for (const k of KEEP) if (it.config[k] !== undefined && (sofas || !['legs', 'legH'].includes(k))) Object.assign(config, { [k]: it.config[k] });
   }
   const size = sofas ? { w: type === 'sofa-chaise' ? Math.max(it.w, 200) : it.w, d: it.d, h: it.h } : beds ? { w: type === 'bed' ? Math.max(it.w, MIN_BED) : it.w, d: it.d, h: it.h } : {};
-  return { ...it, ...size, ...(sofas || beds ? {} : { w: fresh.w, d: fresh.d, h: fresh.h }), type, z: defOf(type).z, params: fresh.params, label: undefined, style: it.style, color: it.color, config: Object.keys(config).length ? config : undefined, passage: undefined };
+  return { ...it, ...size, ...(sofas || beds ? {} : { w: fresh.w, d: fresh.d, h: fresh.h }), type, z: defOf(type).z, params: fresh.params, label: undefined, style: it.style, color: it.color, config: fresh.config || Object.keys(config).length ? { ...fresh.config, ...config } : undefined, passage: undefined };
 }

@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode 
 import { Canvas } from '@react-three/fiber';
 import { useStore } from '../model/store';
 import type { FurnitureConfig, Item, Project } from '../model/types';
-import { chaiseArmW, defOf } from '../model/furniture';
+import { chaiseArmW, defOf, tintOf } from '../model/furniture';
 import { carryGuests } from '../model/hosts';
 import { collisions } from '../model/edit';
 import { usageIssues } from '../model/usage';
@@ -49,7 +49,7 @@ function lookOf(it: Item): Look | null {
   const real = modelFor(it.productId);
   if (real) return { spec: real.spec, dims: { w: it.w, d: it.d, h: it.h } };
   const g = prod ? productModel(prod, it) : genericModel(it);
-  return g && { spec: g.spec, dims: g.dims, tint: 'tint' in g ? (g.tint as string | undefined) : it.color };
+  return g && { spec: g.spec, dims: g.dims, tint: 'tint' in g ? (g.tint as string | undefined) : tintOf(it) };
 }
 
 const swap = (p: Project, it: Item): Project => {
@@ -436,6 +436,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
     vani: cab ? (
       <CabinetCells
         key={it.type}
+        type={it.type}
         spec={cab}
         dims={{ w: it.w, d: it.d, h: it.h }}
         onChange={(modules) => cfg({ modules })}
@@ -468,11 +469,11 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
             label={m.label}
             options={m.options}
             value={m.value}
-            tinted={!!it.color && m.key !== 'detail'}
-            onPick={(v) => setIt((p) => ({ ...p, config: setMat(p, p.config, m.key, v), color: m.key === 'detail' ? p.color : undefined }))}
+            tinted={!!tintOf(it) && m.key !== 'detail' && m.key !== 'top'}
+            onPick={(v) => setIt((p) => ({ ...p, config: setMat(p, p.config, m.key, v), color: m.key === 'detail' || m.key === 'top' ? p.color : undefined }))}
           />
         ))}
-        {(spec?.family !== 'craft' || mats.some((m) => m.key !== 'detail')) && <Colors id="cfg-color" label={spec?.family === 'bed-frame' ? 'Colore della struttura' : 'Colore'} value={it.color} natural="Naturale" onPick={(c) => up({ color: c })} />}
+        {(spec?.family !== 'craft' || mats.some((m) => m.key !== 'detail')) && <Colors id="cfg-color" label={spec?.family === 'bed-frame' ? 'Colore della struttura' : 'Colore'} value={tintOf(it)} natural="Naturale" onPick={(c) => up({ color: c })} />}
         {spec?.family === 'sofa' && it.type !== 'armchair' && spec.pillows !== false && spec.pillows !== 0 && (
           <Colors id="cfg-pillow" label="Cuscini decorativi" value={it.config?.pillowTint} natural="Lana" onPick={(c) => cfg({ pillowTint: c })} />
         )}

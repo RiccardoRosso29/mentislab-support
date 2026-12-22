@@ -49,7 +49,9 @@ export function evaluateFit(p: Project, slot: Item, prod: ProductDims): FitResul
   const yf = yb + d; // fronte del prodotto
   const z0 = slot.z ?? 0;
 
-  const obstacles = collectObstacles(p, { exclude: [slot.id, ...(slotCompanions(p, slot))] });
+  // tappeti e tende non tolgono spazio: sopra i primi ci si appoggia, le seconde si scostano
+  const soft = p.items.filter((i) => i.type === 'rug' || i.type === 'curtain').map((i) => i.id);
+  const obstacles = collectObstacles(p, { exclude: [slot.id, ...soft, ...slotCompanions(p, slot)] });
   const ground = obstacles.filter((o) => o.hard && o.z0 < OVERHEAD_Z && o.kind !== 'outlet');
   const ext = (o: Obstacle) => localExtent(F, obbCorners(o.obb));
 

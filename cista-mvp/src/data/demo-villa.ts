@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { assemble, Floor, resetSeq } from './demo-build';
+import { assemble, cols, Floor, resetSeq } from './demo-build';
 import { addTerrace } from '../model/outdoor';
 import { autoRoof } from '../model/roof';
 
@@ -11,6 +11,7 @@ import { autoRoof } from '../model/roof';
  */
 export const VILLA_ID = 'demo-villa';
 const H = 280;
+const sage = '#8b967f';
 
 function groundFloor(): Floor {
   const f = new Floor(H, 30, 12, 'legno');
@@ -51,71 +52,84 @@ function groundFloor(): Floor {
   f.wall([980, 0], [980, 400], 'int');
   f.wall([450, 400], [450, 1000], 'int', [{ at: 250, w: 220, kind: 'gap', h: 240 }]);
 
-  f.rect('Studio', 'oak-light', 15, 15, 324, 394, { wallColor: '#6f7f68' });
+  f.rect('Studio', 'oak-light', 15, 15, 324, 394, { wallColor: '#7d8a76' });
   f.rect('Ingresso', 'travertine', 336, 15, 754, 394, { wallFinish: 'boiserie' });
   f.rect('Bagno', 'tiles-light', 766, 15, 974, 394, { wallFinish: 'subway' });
   f.rect('Lavanderia', 'gres', 986, 15, 1185, 394);
   f.rect('Cucina', 'terrazzo', 15, 406, 444, 985, { wallColor: '#e9e1d3' });
-  f.rect('Soggiorno e pranzo', 'herringbone', 456, 406, 1185, 985);
+  f.rect('Soggiorno e pranzo', 'herringbone', 456, 406, 1185, 985, { wallColor: '#f0e9dc' });
 
+  // palette: rovere, bianco latte e verde salvia, con terracotta e ottone come accenti
   // studio
-  f.item('desk', 45, 200, 270, { w: 140, d: 70 });
-  f.item('office-chair', 120, 200, 90);
-  f.item('bookcase', 70, 379, 180);
-  f.item('bookcase', 155, 379, 180);
-  f.item('armchair', 245, 90, 0);
-  f.item('floor-lamp', 305, 40);
-  f.item('rug', 200, 220, 90, { w: 140, d: 200, color: '#b9a88c' });
-  f.item('plant', 300, 370);
+  f.item('desk', 50, 200, 270, { w: 150, d: 70, config: { pedestal: 'left', legs: 'block' } });
+  f.item('office-chair', 118, 205, 90, { config: { body: 'pelle-cognac', x: { back: 'exec' } } });
+  f.item('table-lamp', 38, 145, 270, { z: 75, h: 48, config: { detail: 'ottone', x: { base: 'stem', shade: 'dome' } } });
+  f.item('bookcase', 115, 378, 180, { w: 200, d: 32, h: 225, config: { modules: cols('1 open4:3+door:1', '1 open4:3+door:1', '1 open4:3+door:1'), doorStyle: 'shaker', handle: 'knob' } });
+  f.item('armchair', 240, 85, 20, { config: { body: 'velluto-coste', front: 'velluto-coste' }, color: '#b5714d' });
+  f.item('floor-lamp', 302, 40, 0, { config: { x: { base: 'tripod', shade: 'drum' } } });
+  f.item('rug', 185, 200, 0, { w: 200, d: 170, color: '#cfc0a5', config: { x: { pattern: 'border' } } });
+  f.item('plant', 295, 362, 0, { h: 150, config: { x: { kind: 'ficus' } } });
+  f.item('wall-art', 322, 160, 90, { w: 110, h: 50, z: 145, config: { x: { art: 'leaf', n: 3 } } });
+  f.item('curtain', 165, 20, 0, { w: 190, h: 255, config: { x: { model: 'side' } } });
   // ingresso con la scala
-  f.item('stairs', 709, 256.5, 180, { d: 275 });
-  f.item('console', 353.5, 150, 270);
-  f.item('wall-art', 337.5, 150, 270, { w: 70, h: 90, z: 120, color: '#486a7a' });
-  f.item('coat-rack', 375, 45);
-  f.item('shoe-cabinet', 600, 27);
-  f.item('pendant', 545, 200, 0, { z: 195 });
-  f.item('plant', 620, 360);
-  f.item('rug', 470, 120, 0, { w: 120, d: 180, color: '#8a5a44' });
+  f.item('stairs', 709, 256.5, 180, { d: 275, config: { x: { model: 'open', rail: 'left', infill: 'bars' } } });
+  f.item('console', 353.5, 150, 270, { w: 130, config: { body: 'rovere-chiaro' } });
+  f.item('mirror', 338.5, 150, 270, { w: 80, h: 80, d: 4, z: 110, config: { x: { shape: 'round' } } });
+  f.item('table-lamp', 353, 105, 270, { z: 80, h: 42, config: { x: { base: 'vase', shade: 'cone' } } });
+  f.item('coat-rack', 372, 45);
+  f.item('bench', 610, 37, 0, { w: 110, d: 40 });
+  f.item('pendant', 500, 190, 0, { z: 185, w: 60, d: 60, config: { body: 'ottone', x: { shade: 'globe', n: 3 } } });
+  f.item('plant', 622, 360, 0, { config: { x: { kind: 'monstera', pot: 'round' } } });
+  f.item('rug', 480, 190, 0, { w: 130, d: 230, color: '#b9785a', config: { x: { pattern: 'diamond', fringe: true } } });
   // bagno
-  f.item('shower', 934, 354);
-  f.item('vanity', 946, 200, 90);
+  f.item('shower', 929, 349, 0, { w: 90, d: 90 });
+  f.item('vanity', 946, 200, 90, { w: 100, config: { body: 'rovere-chiaro' } });
+  f.item('mirror', 971.5, 200, 90, { w: 80, h: 80, d: 4, z: 102, config: { x: { shape: 'arch' } } });
+  f.item('wall-lamp', 965, 200, 90, { z: 190, config: { detail: 'ottone', x: { shade: 'globe' } } });
   f.item('toilet', 798.5, 290, 270);
   f.item('bidet', 793.5, 220, 270);
-  f.item('wall-lamp', 972, 200, 90, { z: 185 });
+  f.item('rug', 885, 200, 0, { w: 55, d: 90, color: '#c9d0c2', config: { x: { pattern: 'stripes' } } });
+  f.item('basket', 945, 42, 0, { config: { x: { lid: true } } });
   // lavanderia
   f.item('washing-machine', 1155, 60, 90);
   f.item('dryer', 1154, 125, 90);
-  f.item('drying-rack', 1150, 200);
-  f.item('wardrobe', 1016, 280, 270, { w: 120, color: '#ece7de' });
-  f.item('basket', 1160, 300);
-  // cucina con isola
-  [45, 105, 165, 225, 285, 345, 405].forEach((x) => f.item('kitchen-base', x, 955, 180, { color: '#4f5b55' }));
-  [45, 105, 165, 405].forEach((x) => f.item('kitchen-wall', x, 967.5, 180, { color: '#4f5b55' }));
-  f.item('oven-column', 45, 535, 270, { color: '#4f5b55' });
-  f.item('fridge', 47.5, 600, 270);
-  f.item('kitchen-island', 230, 760, 0, { w: 200, d: 100, color: '#e8e2d6' });
-  [170, 230, 290].forEach((x) => f.item('stool', x, 688, 0));
-  [190, 270].forEach((x) => f.item('pendant', x, 760, 0, { z: 195, w: 35, d: 35 }));
-  f.item('plant', 60, 445);
+  f.item('shelf', 1172, 92, 90, { w: 125, config: { x: { decor: true } } });
+  f.item('drying-rack', 1145, 215, 90, { config: { x: { model: 'wood', full: true } } });
+  f.item('wardrobe', 1016, 270, 270, { w: 180, h: 240, color: sage, config: { doorStyle: 'shaker', handle: 'knob', detail: 'ottone' } });
+  f.item('basket', 1160, 310, 0, { config: { x: { handles: true } } });
+  // cucina a telaio verde salvia: lavello sotto la finestra, cappa sul piano cottura, isola con gli sgabelli
+  const kit = { doorStyle: 'shaker' as const, handle: 'knob' as const, detail: 'ottone' as const, top: 'marmo' as const };
+  f.item('kitchen-base', 225, 955, 180, { w: 420, color: sage, config: { ...kit, modules: cols('60 drawers3', '60 dishwasher', '90 sink door', '60 drawers3', '90 hob oven:4+drawers1:1', '60 door') } });
+  f.item('kitchen-wall', 105, 967.5, 180, { w: 180, color: sage, config: { ...kit, modules: cols('30 door', '90 door:5+hood:1', '60 glass2') } });
+  f.item('kitchen-wall', 410, 967.5, 180, { w: 50, color: sage, config: { ...kit, modules: cols('1 glass2') } });
+  f.item('oven-column', 45, 535, 270, { color: sage, config: { x: { handle: 'bar' } } });
+  f.item('fridge', 47.5, 600, 270, { config: { x: { model: 'retro' } }, color: '#ece4d2' });
+  f.item('kitchen-island', 230, 755, 0, { w: 220, d: 100, config: { ...kit, top: 'rovere-chiaro', modules: cols('1 drawers3', '1 door', '1 open2', '1 drawers3') } });
+  [160, 230, 300].forEach((x) => f.item('stool', x, 684, 0, { h: 78, config: { pad: 'cane' } }));
+  [175, 285].forEach((x) => f.item('pendant', x, 755, 0, { z: 190, w: 38, d: 38, config: { body: 'ottone', x: { shade: 'bell' } } }));
+  f.item('plant', 55, 445, 0, { h: 130, config: { x: { kind: 'olive' } } });
   // soggiorno e pranzo
-  f.item('tv-unit', 950, 423.5, 0, { w: 200, d: 40 });
-  f.item('tv', 950, 410, 0, { w: 145, h: 85, z: 55 });
-  f.item('sofa', 950, 700, 180, { w: 260, d: 95, color: '#c9bba3' });
-  f.item('coffee-table', 950, 585, 0, { w: 120, d: 60 });
-  f.item('rug', 950, 600, 90, { w: 200, d: 290, color: '#c8b79a' });
-  f.item('armchair', 1140, 520, 90, { color: '#6b7a5f' });
-  f.item('side-table', 1150, 440);
-  f.item('floor-lamp', 1155, 640);
-  f.item('plant', 1160, 955);
-  f.item('dining-table', 630, 760, 0, { w: 180, d: 100 });
+  f.item('tv-unit', 942, 426, 0, { w: 205, d: 40, config: { doorStyle: 'rattan' } });
+  f.item('tv', 942, 410, 0, { w: 145, h: 85, z: 68, config: { x: { stand: 'wall', art: 'art' } } });
+  f.item('sofa-chaise', 942, 705, 180, { w: 290, d: 98, color: '#e3dac9', config: { pillowTint: '#b5714d', pillows: 4 }, params: { chaiseDepth: 165, chaiseWidth: 110, chaiseArmW: 18, chaiseSide: -1 } });
+  f.item('coffee-table', 890, 585, 0, { w: 95, d: 95, h: 36, config: { shape: 'round' } });
+  f.item('rug', 940, 600, 90, { w: 210, d: 310, color: '#ddd0ba', config: { x: { pattern: 'diamond' } } });
+  f.item('armchair', 1126, 495, 75, { color: sage });
+  f.item('floor-lamp', 1160, 620, 0, { config: { x: { base: 'arc', shade: 'dome' } } });
+  f.item('plant', 1155, 945, 0, { w: 60, d: 60, h: 200, config: { x: { kind: 'kentia', pot: 'round' } } });
+  f.item('plant', 795, 435, 0, { h: 95, config: { x: { kind: 'snake', pot: 'stand' } } });
+  f.item('bookcase', 1168, 800, 90, { w: 160, d: 32, h: 210 });
+  f.item('dining-table', 630, 760, 0, { w: 180, d: 100, config: { legs: 'trestle' } });
   [585, 675].forEach((x) => {
-    f.item('chair', x, 685, 0);
-    f.item('chair', x, 835, 180);
+    f.item('chair', x, 685, 0, { config: { back: 'cane', pad: 'cane' } });
+    f.item('chair', x, 835, 180, { config: { back: 'cane', pad: 'cane' } });
   });
-  f.item('chair', 745, 760, 90);
-  f.item('pendant', 630, 760, 0, { z: 195, w: 60, d: 60 });
-  f.item('sideboard', 478.5, 905, 270);
-  f.item('wall-art', 457.5, 905, 270, { w: 100, h: 70, z: 130, color: '#b36a4e' });
+  f.item('chair', 740, 760, 90, { config: { back: 'cane', pad: 'cane', armrests: true } });
+  f.item('pendant', 630, 760, 0, { z: 185, w: 75, d: 75, config: { x: { shade: 'paper' } } });
+  f.item('sideboard', 478.5, 890, 270, { w: 150, config: { doorStyle: 'rattan' } });
+  f.item('wall-art', 457.5, 890, 270, { w: 100, h: 70, z: 130, config: { x: { art: 'shapes' } } });
+  f.item('table-lamp', 478, 840, 270, { z: 80, config: { detail: 'terracotta', x: { base: 'ball', shade: 'cone' } } });
+  [700, 1000].forEach((x) => f.item('curtain', x, 979, 180, { w: 290, h: 262, config: { x: { sheer: true } } }));
 
   outdoors(f);
   f.facade({ finish: 'stone' });
@@ -177,7 +191,7 @@ function outdoors(f: Floor) {
   f.item('olive-tree', 580, -70);
   f.item('flower-bed', 860, -70);
   f.item('flower-bed', 1090, -70);
-  f.item('tree', 1250, -330);
+  f.item('tree', 1250, -330, 0, { config: { x: { kind: 'multi' } } });
   f.item('garden-bench', 1250, -560, 0);
   f.item('lamp-post', 700, -560);
   // posto auto coperto sul cortile in porfido
@@ -189,19 +203,19 @@ function outdoors(f: Floor) {
   f.item('hammock', -230, 500, 90);
   f.item('fruit-tree', 1450, 250);
   f.item('garden-shed', 1540, 800, 90);
-  f.item('shrub', 1260, 60);
-  f.item('shrub', 1260, 940);
+  f.item('shrub', 1270, 60);
+  f.item('shrub', 1270, 940);
   // retro: cucina e pranzo all'aperto sotto la tenda, piscina, lettini
   f.item('awning', 690, 1150, 0, { w: 600, d: 280, z: 248 });
   f.item('outdoor-kitchen', 330, 1050, 0);
-  f.item('out-table', 760, 1150, 0, { w: 200, d: 95 });
+  f.item('out-table', 760, 1150, 0, { w: 200, d: 95, config: { x: { legs: 'x' } } });
   [710, 810].forEach((x) => {
     f.item('out-chair', x, 1074, 0);
     f.item('out-chair', x, 1226, 180);
   });
   f.item('out-chair', 631, 1150, 270);
   f.item('out-chair', 889, 1150, 90);
-  f.item('pool', 650, 1435, 0, { w: 700, d: 260 });
+  f.item('pool', 650, 1435, 0, { w: 700, d: 260, config: { x: { entry: 'steps', shape: 'soft' } } });
   [1090, 1170, 1250].forEach((x) => f.item('sunbed', x, 1440, 0));
   f.item('umbrella', 1130, 1600);
   f.item('out-shower', 1020, 1250);
@@ -288,53 +302,71 @@ function firstFloor(): Floor {
   f.rect('Cameretta', 'oak-light', 866, 526, 1185, 985, { wallColor: '#e7cfa9' });
 
   // bagno padronale
-  f.item('bathtub', 52.5, 120, 270);
-  f.item('vanity', 296, 120, 90, { w: 140 });
+  f.item('bathtub', 55, 125, 270, { w: 175, d: 80, config: { x: { model: 'claw', tap: 'floor' } } });
+  f.item('vanity', 296, 120, 90, { w: 140, config: { body: 'rovere-chiaro', x: { n: 2 } } });
+  f.item('mirror', 321.5, 120, 90, { w: 130, h: 80, d: 4, z: 105, config: { x: { shape: 'soft' } } });
+  [42, 198].forEach((y) => f.item('wall-lamp', 315, y, 90, { z: 140, config: { detail: 'ottone', x: { shade: 'globe' } } }));
   f.item('shower', 60, 340, 0, { w: 90, d: 90 });
   f.item('toilet', 291.5, 260, 90);
-  f.item('plant', 200, 40);
+  f.item('bidet', 296.5, 330, 90);
+  f.item('rug', 215, 120, 0, { w: 70, d: 130, color: '#d9cfbd', config: { x: { pattern: 'plain' } } });
+  f.item('plant', 225, 40, 0, { h: 130, config: { x: { kind: 'kentia', pot: 'round' } } });
+  f.item('basket', 120, 45, 0, { config: { x: { throw: true } } });
   // bagno
   f.item('shower', 811, 60);
-  f.item('vanity', 946, 200, 90);
+  f.item('vanity', 946, 200, 90, { config: { body: 'laminato-bianco' } });
+  f.item('mirror', 971.5, 200, 90, { w: 70, h: 70, d: 4, z: 105, config: { x: { shape: 'round' } } });
+  f.item('wall-lamp', 965, 200, 90, { z: 190, config: { x: { shade: 'half' } } });
   f.item('toilet', 798.5, 250, 270);
-  // cabina armadio
-  [80, 180].forEach((y) => {
-    f.item('wardrobe', 1016, y, 270, { color: '#d8cdbd' });
-    f.item('wardrobe', 1155, y, 90, { color: '#d8cdbd' });
-  });
-  f.item('pouf', 1090, 300);
+  f.item('bidet', 793.5, 325, 270);
+  f.item('rug', 885, 200, 0, { w: 55, d: 90, config: { x: { pattern: 'stripes' } } });
+  // cabina armadio: a giorno da un lato, ad ante dall'altro
+  f.item('wardrobe', 1016, 140, 270, { w: 240, h: 250, config: { body: 'rovere-chiaro', front: 'rovere-chiaro', handle: 'groove', modules: cols('1 open1:2+drawers3:1', '1 open5', '1 open1:2+drawers3:1') } });
+  f.item('wardrobe', 1155, 140, 90, { w: 240, h: 250, config: { body: 'rovere-chiaro', front: 'laminato-bianco', doorStyle: 'shaker', handle: 'knob', detail: 'ottone' } });
+  f.item('pouf', 1086, 330, 0, { config: { body: 'boucle', front: 'boucle' } });
   // pianerottolo
-  f.item('plant', 360, 40);
-  f.item('bookcase', 700, 30, 0, { w: 80 });
-  f.item('wall-art', 545, 17, 0, { z: 150, w: 60, h: 40 });
+  f.item('plant', 362, 42, 0, { h: 160, config: { x: { kind: 'ficus' } } });
+  f.item('bookcase', 676, 31, 0, { w: 120, h: 200 });
+  f.item('wall-art', 337.5, 190, 270, { z: 145, w: 90, h: 60, config: { x: { art: 'sun' } } });
   f.item('ceiling-lamp', 300, 460, 0, { z: 270 });
   f.item('ceiling-lamp', 900, 460, 0, { z: 270 });
+  f.item('rug', 640, 460, 90, { w: 75, d: 260, color: '#b9785a', config: { x: { pattern: 'diamond', fringe: true } } });
   // camera matrimoniale
-  f.item('bed', 409, 700, 90, { w: 180, d: 210, color: '#ece6da' });
-  f.item('nightstand', 496.5, 587, 90);
-  f.item('nightstand', 496.5, 813, 90);
-  f.item('table-lamp', 496.5, 587, 90, { z: 50 });
-  f.item('table-lamp', 496.5, 813, 90, { z: 50 });
-  f.item('wall-art', 512.5, 700, 90, { w: 120, h: 60, z: 130, color: '#8c6d55' });
-  f.item('dresser', 200, 548.5, 0, { w: 140 });
-  f.item('armchair', 75, 660, 270, { color: '#a8806a' });
-  f.item('floor-lamp', 50, 590);
-  f.item('rug', 380, 700, 90, { w: 200, d: 280, color: '#d7ccbc' });
-  f.item('curtain', 22, 760, 270, { w: 180 });
+  f.item('bed', 407, 700, 90, { w: 190, d: 214, h: 115, config: { front: 'tessuto-beige', head: 'upholstered', duvetTint: '#f1ebdf' } });
+  [582, 818].forEach((y) => {
+    f.item('nightstand', 494, y, 90, { w: 42, d: 38 });
+    f.item('table-lamp', 497, y, 90, { z: 50, config: { detail: 'terracotta', x: { base: 'vase', shade: 'cone' } } });
+  });
+  f.item('wall-art', 512.5, 700, 90, { w: 130, h: 60, z: 160, config: { x: { art: 'leaf', n: 2 } } });
+  f.item('dresser', 170, 549, 0, { w: 150, config: { front: 'rovere-chiaro' } });
+  f.item('mirror', 170, 528.5, 0, { w: 80, h: 80, d: 4, z: 105, config: { x: { shape: 'round' } } });
+  f.item('armchair', 97, 890, 225, { color: '#b5714d' });
+  f.item('floor-lamp', 36, 962, 0, { config: { x: { base: 'reading' } } });
+  f.item('plant', 40, 560, 0, { h: 150, config: { x: { kind: 'kentia' } } });
+  f.item('rug', 330, 700, 0, { w: 220, d: 280, color: '#d9ccb8', config: { x: { pattern: 'border' } } });
+  f.item('curtain', 21, 760, 270, { w: 190, h: 262 });
   // camera degli ospiti
-  f.item('bed', 754, 760, 90, { color: '#e1e6e8' });
-  f.item('nightstand', 836.5, 657, 90);
-  f.item('nightstand', 836.5, 863, 90);
-  f.item('wardrobe', 556, 760, 270, { w: 150, color: '#ece7de' });
-  f.item('rug', 720, 760, 90, { w: 160, d: 230, color: '#9fb3bf' });
-  f.item('plant', 560, 950);
+  f.item('bed', 751, 760, 90, { w: 170, d: 206, config: { head: 'slats', body: 'frassino', duvetTint: '#dfe5e6' } });
+  [652, 868].forEach((y) => {
+    f.item('nightstand', 836, y, 90, { w: 38, d: 34, config: { body: 'frassino' } });
+    f.item('table-lamp', 838, y, 90, { z: 50, h: 38, config: { x: { base: 'ball', shade: 'globe' } } });
+  });
+  f.item('wardrobe', 556, 760, 270, { w: 180, h: 240, config: { doorStyle: 'shaker', handle: 'knob', detail: 'ottone' } });
+  f.item('wall-art', 852.5, 760, 90, { w: 100, h: 50, z: 145, config: { x: { art: 'sun' } } });
+  f.item('rug', 700, 760, 0, { w: 190, d: 240, color: '#a9bac3', config: { front: 'tessuto-beige', x: { pattern: 'stripes' } } });
+  f.item('plant', 560, 945, 0, { h: 110, config: { x: { kind: 'monstera' } } });
+  f.item('curtain', 690, 979, 180, { w: 190, h: 262, config: { x: { sheer: true } } });
   // cameretta
-  f.item('bed-single', 1081, 900, 90, { color: '#f0dcae' });
-  f.item('desk', 1155, 640, 90);
-  f.item('office-chair', 1090, 640, 270);
-  f.item('bookcase', 960, 541, 0);
-  f.item('rug', 1020, 800, 0, { w: 140, d: 200, color: '#e0a77a' });
-  f.item('pouf', 1000, 760, 0, { color: '#d97b5f' });
+  f.item('bed-single', 1079, 895, 90, { config: { head: 'panel', duvetTint: '#e9c98d' } });
+  f.item('desk', 1155, 665, 90, { config: { front: 'rovere-chiaro' } });
+  f.item('office-chair', 1085, 665, 270, { color: '#c97b5a', config: { x: { back: 'soft', arms: false, head: false } } });
+  f.item('table-lamp', 1168, 625, 90, { z: 75, h: 40, config: { x: { base: 'stem', shade: 'dome' } } });
+  f.item('bookcase', 1062, 542, 0, { w: 120, h: 130, config: { modules: cols('1 open1:1.6+drawers1:1', '1 open2', '1 open1:1.6+drawers1:1') } });
+  f.item('rug', 1010, 760, 0, { w: 160, d: 160, color: '#e0b58a', config: { x: { shape: 'round', pattern: 'plain' } } });
+  f.item('pouf', 975, 740, 0, { color: '#c97b5a' });
+  f.item('wall-art', 868, 760, 270, { w: 90, h: 60, z: 130, config: { x: { art: 'shapes' } } });
+  f.item('pendant', 1010, 740, 0, { z: 200, w: 55, d: 55, config: { x: { shade: 'paper' } } });
+  f.item('curtain', 1030, 979, 180, { w: 190, h: 262, config: { x: { model: 'side' } } });
 
   // balcone della camera padronale, sopra il pranzo all'aperto
   const t = addTerrace(f.p, { x: 60, y: 1020 }, { x: 480, y: 1180 }, 'glass', 'Balcone');

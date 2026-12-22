@@ -659,7 +659,7 @@ export const GARDEN: Crafts = {
       const t = Math.min(3, h * 0.4);
       const out: Piece[] = [P('box', 0, 0, 0, w - 5, d - 5, h - t - 0.4, detail)];
       const s = Number(o.board);
-      if (o.lay === 'across') out.push(...slats(0, 0, h - t, d, w, t, body, s, 0.7).map((p) => ({ ...p, x: p.y, y: 0, w: p.d, d: p.w, grain: 'z' as const })));
+      if (o.lay === 'across') out.push(...slats(0, 0, h - t, d, w, t, body, s, 1.1).map((p) => ({ ...p, x: p.y, y: 0, w: p.d, d: p.w, grain: 'z' as const })));
       else if (o.lay === 'herring') {
         // quadrotti alternati: doghe in un verso e nell'altro
         const [nx, ny] = [Math.max(1, Math.round(w / 50)), Math.max(1, Math.round(d / 50))];
@@ -669,7 +669,7 @@ export const GARDEN: Crafts = {
           const m = Math.max(3, Math.round(50 / s));
           for (const k of range(m)) out.push((i + j) % 2 ? P('rbox', x - cw / 2 + (cw / m) * (k + 0.5), y, h - t, cw / m - 0.6, cd - 0.6, t, body, { r: 0.3 }) : P('rbox', x, y - cd / 2 + (cd / m) * (k + 0.5), h - t, cw - 0.6, cd / m - 0.6, t, body, { r: 0.3, grain: 'x' }));
         }
-      } else out.push(...slats(0, 0, h - t, w, d, t, body, s, 0.7));
+      } else out.push(...slats(0, 0, h - t, w, d, t, body, s, 1.1));
       if (h - t > 5) out.push(...frame(w - 1, d - 1, 2, 0.5, h - t - 1, body, 0.4));
       if (o.light) for (const x of spread(Math.max(2, Math.round(w / 90)), -w / 2 + 20, w / 2 - 20)) out.push(P('cyl', x, d / 2 - 12, h - 0.15, 5, 5, 0.3, 'led', { extra: true }));
       return out;

@@ -80,6 +80,8 @@ export function layoutSofa(s: Sofa, m: Dims): Placed[] {
   if (hasL) out.push({ piece: arm, part: 'body', x: [-w / 2, L], y: [legH, s.armH], z: [back, front] });
   if (hasR) out.push({ piece: arm, part: 'body', x: [R, w / 2], y: [legH, s.armH], z: [back, front] });
 
+  if (s.pullOut && baseTop - legH > 12) out.push({ piece: 'rail', part: 'body', x: [L + 0.8, R - 0.8], y: [legH + 0.8, baseTop - 2.6], z: [front - 26, front - 0.3] });
+
   const seatY: Span = [baseTop - 0.4, s.seatH + 1];
   const g = 0.3;
   let s0 = L;

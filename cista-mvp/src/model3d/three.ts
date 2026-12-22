@@ -9,7 +9,7 @@ import { latheGeometry, leavesGeometry } from './organic';
 
 const M = 0.01; // cm → m
 
-type Look = { color: string; rough: number; metal?: number; tex?: 'wood' | 'fabric' | 'grain-light' | 'noise' | 'cane' | 'wicker'; opacity?: number };
+type Look = { color: string; rough: number; metal?: number; tex?: 'wood' | 'fabric' | 'grain-light' | 'noise' | 'cane' | 'wicker' | 'marble'; opacity?: number };
 
 export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'laminato-bianco': { label: 'Laminato bianco', color: '#f1f0eb', rough: 0.55, tex: 'noise' },
@@ -28,7 +28,7 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'metallo-cromo': { label: 'Cromo', color: '#d6d8da', rough: 0.15, metal: 1 },
   'plastica-nera': { label: 'Plastica nera', color: '#1d1e20', rough: 0.5 },
   materasso: { label: 'Materasso', color: '#f3f1eb', rough: 0.95, tex: 'fabric' },
-  biancheria: { label: 'Biancheria', color: '#d9dee2', rough: 0.95, tex: 'fabric' },
+  biancheria: { label: 'Biancheria', color: '#ebe8e1', rough: 0.95, tex: 'fabric' },
   fessura: { label: 'Scanalatura', color: '#9c9a94', rough: 0.8 },
   ceramica: { label: 'Ceramica', color: '#f7f6f2', rough: 0.12 },
   vetro: { label: 'Vetro', color: '#e4eef0', rough: 0.03, opacity: 0.22 },
@@ -70,14 +70,14 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   opale: { label: 'Vetro opalino', color: '#fbf6ea', rough: 0.25 },
   led: { label: 'Luce', color: '#fff3dc', rough: 0.6 },
   smalto: { label: 'Laccato', color: '#c8cfc4', rough: 0.3 },
-  marmo: { label: 'Marmo', color: '#efeeea', rough: 0.2 },
+  marmo: { label: 'Marmo', color: '#f1efea', rough: 0.2, tex: 'marble' },
   velo: { label: 'Velo', color: '#f7f4ec', rough: 1, opacity: 0.5 },
   rete: { label: 'Rete', color: '#2a2c2f', rough: 0.9, opacity: 0.72 },
   inox: { label: 'Acciaio satinato', color: '#c3c6c8', rough: 0.38, metal: 0.85 },
 };
 
 /** ripetizione della texture in cm */
-const REP: Record<NonNullable<Look['tex']>, number> = { wood: 120, 'grain-light': 120, fabric: 25, noise: 60, cane: 6, wicker: 11 };
+const REP: Record<NonNullable<Look['tex']>, number> = { wood: 120, 'grain-light': 120, fabric: 25, noise: 60, cane: 6, wicker: 11, marble: 140 };
 
 const texCache = new Map<string, THREE.Texture>();
 function texture(kind: NonNullable<Look['tex']>, color: string): THREE.Texture | null {
@@ -152,6 +152,30 @@ function texture(kind: NonNullable<Look['tex']>, color: string): THREE.Texture |
         if (flat) g.fillRect(x, y, q, 2), g.fillRect(x, y + q - 2, q, 2);
         else g.fillRect(x, y, 2, q), g.fillRect(x + q - 2, y, 2, q);
       }
+  } else if (kind === 'marble') {
+    // marmo chiaro: nuvole grigie appena accennate, poche vene larghe in diagonale e un reticolo sottile
+    const vein = (n: number, w: number, a: number, blur: number, wob: number) => {
+      for (let k = 0; k < n; k++) {
+        const x0 = rnd() * S;
+        const slope = 0.35 + rnd() * 0.35;
+        const ph = rnd() * 6;
+        const pts: [number, number][] = [];
+        for (let y = 0; y <= S; y += 8) pts.push([x0 + slope * y + (Math.sin((y / S) * Math.PI * 4 + ph) * 9 + Math.sin((y / S) * Math.PI * 14 + ph * 2) * 3 + (rnd() - 0.5) * 5) * wob, y]);
+        g.filter = blur ? `blur(${blur}px)` : 'none';
+        g.lineWidth = w * (0.6 + rnd() * 0.8);
+        g.strokeStyle = `rgba(${rnd() < 0.3 ? '150,128,98' : '112,114,118'},${a * (0.6 + rnd() * 0.6)})`;
+        for (const ox of [-S, 0, S]) {
+          g.beginPath();
+          pts.forEach(([x, y], i) => (i ? g.lineTo(x + ox, y) : g.moveTo(x + ox, y)));
+          g.stroke();
+        }
+      }
+    };
+    vein(4, 46, 0.1, 18, 1.6);
+    vein(3, 7, 0.3, 3, 1.4);
+    vein(3, 2, 0.5, 0.6, 1.4);
+    vein(7, 0.9, 0.28, 0, 2);
+    g.filter = 'none';
   } else if (kind === 'fabric') {
     // trama: puntinato fine + righe incrociate leggere
     const img = g.getImageData(0, 0, S, S);
@@ -184,6 +208,31 @@ function texture(kind: NonNullable<Look['tex']>, color: string): THREE.Texture |
 }
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
+/** quello che uno specchio riflette quando non si traccia la luce: una stanza chiara, invece del buio dello studio fotografico */
+let reflection: THREE.Texture | null | undefined;
+function roomReflection() {
+  if (reflection !== undefined) return reflection;
+  if (typeof document === 'undefined') return (reflection = null);
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const v = g.createLinearGradient(0, 0, 0, 256);
+  for (const [t, col] of [[0, '#f3f0ea'], [0.3, '#ebe6dd'], [0.36, '#dcd5c9'], [0.58, '#cfc7ba'], [0.62, '#a8937a'], [1, '#8f7c66']] as [number, string][]) v.addColorStop(t, col);
+  g.fillStyle = v;
+  g.fillRect(0, 0, 512, 256);
+  // finestre luminose e qualche massa scura (porte, mobili) lungo le pareti
+  g.filter = 'blur(3px)';
+  for (const [x, y, w, h, col] of [[60, 86, 46, 58, '#ffffff'], [312, 86, 60, 58, '#fbfdff'], [180, 96, 30, 62, '#a99e8f'], [420, 118, 60, 40, '#9c8b78'], [250, 126, 34, 30, '#b9ab99']] as [number, number, number, number, string][]) {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (reflection = t);
+}
+
 export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandardMaterial {
   const look = LOOKS[key];
   const color = tint ?? look.color;
@@ -212,11 +261,16 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
     const k = pbr!.bump ?? 0.8;
     m.normalScale.set(k, k);
     m.roughnessMap = photo.roughnessMap;
-  } else if (map) {
+  } else if (map && look.tex === 'marble') m.map = map;
+  else if (map) {
     m.map = map;
     // rilievo dalla stessa trama: la trama del tessuto e le venature catturano la luce radente
     m.bumpMap = map;
     m.bumpScale = fabric ? 2.2 : look.tex === 'wood' ? 0.8 : 0.25;
+  }
+  if (key === 'specchio') {
+    m.envMap = roomReflection();
+    m.envMapIntensity = 1;
   }
   if (key === 'brace') {
     m.emissive = new THREE.Color('#ff6a1a');
@@ -363,12 +417,17 @@ export function buildObject(spec: ModelSpec, dims: Dims, opts: { tint?: string }
   return buildFromPieces(buildPieces(spec, dims), spec.mats, opts.tint);
 }
 
+/** tappeti: il colore scelto è quello del fondo, il disegno resta del suo */
+const PATTERNED = new Set<string>(['lana']);
+const BARE = new Set<string>(['ceramica', 'vetro', 'specchio', 'schermo', 'inox']);
+
 export function buildFromPieces(pieces: Piece[], mats: ModelSpec['mats'], color?: string): THREE.Group {
   const g = new THREE.Group();
   const meshes: THREE.Mesh[] = [];
   const insets = renderInsets(pieces);
   for (const [i, p] of pieces.entries()) {
-    const tint = p.tint ?? (color && (p.mat === mats.body || p.mat === mats.front) ? color : undefined);
+    // il colore scelto va su struttura e frontali, mai sulla ceramica di un lavabo o su vetro e specchi
+    const tint = p.tint ?? (color && (p.mat === mats.body || (p.mat === mats.front && !BARE.has(p.mat) && !PATTERNED.has(mats.body))) ? color : undefined);
     const base = materialFor(p.mat, tint);
     const mesh = new THREE.Mesh(geometryFor(p, insets[i]), p.shape === 'leaves' ? leafMaterial(base) : p.open || p.hollow || p.shape === 'sheet' ? twoSided(base) : base);
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
