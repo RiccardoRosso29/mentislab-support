@@ -2,6 +2,7 @@ import type { FurnitureConfig, Item } from './types';
 import { kitchenRun, kitchenWallRun, worktopParts } from './kitchen';
 import { REAL_PRODUCTS } from './features';
 import { MORE_INDOOR, MORE_OUTDOOR } from './furnitureMore';
+import { EXTRA_INDOOR } from './furnitureExtra';
 
 /** parte di un mobile, in coordinate locali: x lungo la larghezza (centro 0), y verso il fronte (centro 0), z da terra */
 export type Part = {
@@ -723,7 +724,7 @@ export const FURNITURE: FurnitureDef[] = [
     parts: (i) => [p(0, -i.d / 2 + 1, 4, 10, 2, 16, 'dark'), p(0, 1, 0, i.w, i.d - 2, i.h, 'main', 'cyl')],
   },
 ];
-FURNITURE.push(...MORE_INDOOR, ...MORE_OUTDOOR);
+FURNITURE.push(...MORE_INDOOR, ...EXTRA_INDOOR, ...MORE_OUTDOOR);
 // senza prodotti reali nessun mobile ha una categoria da negozio: spariscono «Abbina», conteggi e proposte
 if (!REAL_PRODUCTS) for (const f of FURNITURE) delete f.catalog;
 

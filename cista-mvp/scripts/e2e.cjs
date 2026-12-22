@@ -613,6 +613,49 @@ const check = (name, ok, detail = '') => {
     const tools = await n.locator('[data-testid=m-tool-wall], [data-testid=m-tool-terrace], [data-testid=m-tool-roof], [data-testid=m-tool-garden], [data-testid=m-tool-fence]').count();
     check('Telefono: Costruzione con muri e strutture esterne (terrazzo, giardino, tetto, recinzione)', tools === 5, `${tools}`);
     await n.click('[data-testid=m-sheet-build] header button');
+    // cucina a moduli: dal lavello in poi si affiancano da soli, e la lavatrice del catalogo entra nella base
+    {
+      const items = () => n.evaluate(() => JSON.parse(localStorage.getItem('cista:project')).items);
+      const put = async (id, word) => {
+        await n.click('[data-testid=m-add]');
+        await n.fill('.m-searchbox input', word);
+        await n.click(`[data-testid=m-generic-${id}]`);
+        await n.waitForSelector('[data-testid=configurator]');
+        await n.click('[data-testid=cfg-apply]');
+        await n.waitForSelector('[data-testid=configurator]', { state: 'detached' });
+        await n.waitForTimeout(800);
+      };
+      await n.goto(BASE + '#app');
+      await n.evaluate(() => localStorage.clear());
+      await n.reload();
+      await n.click('[data-testid=m-new]');
+      await n.fill('#start-w', '420');
+      await n.fill('#start-d', '360');
+      await n.click('[data-testid=start-room]');
+      await n.waitForTimeout(600);
+      await put('k-corner', 'angolo');
+      await n.click('[data-testid=m-run]');
+      for (const id of ['k-sink', 'k-washer', 'k-doors']) {
+        await n.click(`[data-testid=run-${id}]`);
+        await n.waitForTimeout(250);
+      }
+      await n.click('[data-testid=m-sheet-run] header button');
+      await n.waitForTimeout(800);
+      const k = await items();
+      const row = k.slice(-3).every((i) => i.rot === k[0].rot || k.some((o) => o !== k[0] && o.type === 'kitchen-corner'));
+      check('Telefono: «Affianca un modulo» compone la cucina partendo dall’angolo', k.length >= 4 && k[0].type === 'kitchen-corner' && row && (await n.locator('.m-warn').count()) === 0, `${k.length} moduli`);
+      await put('washing-machine', 'lavatrice');
+      const k2 = await items();
+      const inside = k2.filter((i) => i.config?.modules?.some((c) => c.cells.some((x) => x.k === 'washer'))).length;
+      check('Telefono: la lavatrice aggiunta con una base selezionata entra sotto il piano', k2.length === k.length && inside === 2, `${k2.length} mobili, ${inside} lavatrici nel bancone`);
+      await n.click('[data-testid=m-add]');
+      const byType = await n.locator('[data-testid^=m-group-]').count();
+      await n.click('[data-testid=by-room]');
+      const byRoom = await n.locator('[data-testid^=m-group-]').count();
+      await n.click('[data-testid=by-type]');
+      await n.click('[data-testid=m-sheet-add] header button');
+      check('Telefono: catalogo per tipo o per stanza', byType === 12 && byRoom === 8, `${byType} tipi, ${byRoom} stanze`);
+    }
     // stanza a L
     await n.goto(BASE + '#app');
     await n.evaluate(() => localStorage.clear());

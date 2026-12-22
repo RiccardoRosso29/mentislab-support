@@ -1,3 +1,5 @@
+import { linked } from '../model/runs';
+import { settle } from './settle';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -1024,7 +1026,7 @@ function OtherLevels({ p }: { p: Project }) {
               {q.fixtures.map((f) => (
                 <FixtureMesh key={f.id} f={f} low={false} />
               ))}
-              {q.items.map((it) => (
+              {linked(q.items).map((it) => (
                 <ItemMesh key={it.id} it={it} selected={false} lifted={false} snapped={false} bad={false} ghost />
               ))}
             </group>
@@ -1186,10 +1188,12 @@ function Controls({ center, span }: { center: THREE.Vector3; span: number }) {
     const stop = () => {
       if (!g) return;
       clearTimeout(g.timer);
-      const wasDrag = g.mode === 'drag';
+      const wasDrag = g.mode === 'drag' && g.moved ? g.id : null;
+      const lifted = g.mode === 'drag';
       g = null;
       if (ctl.current) ctl.current.enabled = true;
-      if (wasDrag) useStore.getState().set({ lift: null });
+      if (lifted) useStore.getState().set({ lift: null });
+      if (wasDrag) settle(wasDrag);
       invalidate();
     };
     const down = (e: PointerEvent) => {
@@ -1444,7 +1448,7 @@ export default function View3D() {
         {project.fixtures.map((f) => (
           <FixtureMesh key={f.id} f={f} low={low} snapped={!!lift?.snapTo.includes(f.id)} />
         ))}
-        {project.items.map((it) => (
+        {linked(project.items).map((it) => (
           <ItemMesh key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} lifted={lift?.id === it.id} snapped={!!lift?.snapTo.includes(it.id)} bad={bad.has(it.id)} />
         ))}
         <Controls center={center} span={span} />

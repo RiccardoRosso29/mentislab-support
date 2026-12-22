@@ -8,8 +8,9 @@ import { APPLIANCES } from './appliances';
 import { DECOR } from './decor';
 import { OUTDOOR_CRAFTS } from './outdoor';
 import { GARDEN } from './garden';
+import { HOME } from './home';
 
-const ALL = { ...LIGHTS, ...BATH, ...APPLIANCES, ...DECOR, ...OUTDOOR_CRAFTS, ...GARDEN };
+const ALL = { ...LIGHTS, ...BATH, ...APPLIANCES, ...DECOR, ...OUTDOOR_CRAFTS, ...GARDEN, ...HOME };
 export const craftOf = (type: string): Craft | undefined => ALL[type as Item['type']];
 export const CRAFT_TYPES = Object.keys(ALL);
 

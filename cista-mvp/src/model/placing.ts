@@ -2,6 +2,7 @@ import { suggestionsFor } from '../data/roomTypes';
 import { addItemFree } from './edit';
 import { labelPoint } from './geometry';
 import { autoHost } from './hosts';
+import { autoAttach, insertInto, isRun, canInsert } from './runs';
 import { roomAt, roomPolygon } from './project';
 import { usageIssues } from './usage';
 import type { Item, Project, Room, Vec } from './types';
@@ -37,6 +38,16 @@ export function placeItem(p: Project, it: Item, room: Room | undefined, sel: Sel
   const prefer = sel?.kind === 'item' ? sel.id : undefined;
   // un ospite nella stanza scelta, non altrove (a meno che non sia proprio il mobile selezionato)
   const near = room && !prefer ? { ...p, items: p.items.filter((i) => roomAt(p, i)?.id === room.id) } : p;
+  if (isRun(it.type)) {
+    const q = autoAttach(p, base, room, prefer);
+    if (q) return q;
+  }
+  // con una base della cucina selezionata, la lavatrice va nel bancone
+  const counter = prefer ? p.items.find((i) => i.id === prefer) : undefined;
+  if (counter && canInsert(it.type) && counter.type === 'kitchen-base' && (!room || roomAt(p, counter)?.id === room.id)) {
+    const q = insertInto(p, base, counter);
+    if (q) return q;
+  }
   const hosted = autoHost(near, base, prefer);
   if (hosted) return { ...p, items: [...p.items, hosted] };
   // tra i punti liberi, quello che lascia usare meglio sia il mobile nuovo sia quelli già in casa

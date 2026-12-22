@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../model/store';
-import { KINDS, kindsOf } from '../model/kinds';
+import { CATEGORIES, outdoorKinds, ROOMS, searchKinds, sectionsOf, type Kind } from '../model/kinds';
+import { BySwitch, useBy } from '../brand/ShelfBy';
 import { KindShot } from '../brand/KindShot';
 import { configureNew } from '../configurator/store';
 import { TEMPLATES } from '../data/templates';
@@ -10,6 +11,39 @@ import RoofPanel from './RoofPanel';
 import { OUTDOOR_SUBS } from '../model/furnitureMore';
 import { FENCE_KINDS, RAIL } from '../model/outdoor';
 
+const Grid = ({ kinds }: { kinds: Kind[] }) =>
+  kinds.length ? (
+    <div className="lib-grid" style={{ marginTop: 6 }}>
+      {kinds.map((f) => (
+        <button key={f.id} title={f.hint} onClick={() => configureNew(f.type, { patch: f.patch })} data-testid={`lib-${f.id}`}>
+          <KindShot type={f.type} id={f.id} patch={f.patch} size={64} />
+          {f.label}
+        </button>
+      ))}
+    </div>
+  ) : (
+    <p className="note">Nessun mobile con questo nome.</p>
+  );
+
+/** una categoria che si apre e si chiude: si vede tutto l'indice senza scorrere centinaia di mobili */
+function Shelf({ id, label, sections, open = false }: { id: string; label: string; sections: { title: string; kinds: Kind[] }[]; open?: boolean }) {
+  const [on, setOn] = useState(open);
+  return (
+    <details className="lib-shelf" open={on} onToggle={(e) => setOn(e.currentTarget.open)}>
+      <summary data-testid={`lib-cat-${id}`}>
+        {label} <span>{sections.reduce((n, s) => n + s.kinds.length, 0)}</span>
+      </summary>
+      {on &&
+        sections.map((s) => (
+          <div key={s.title}>
+            {s.title && <p className="note lib-sub">{s.title}</p>}
+            <Grid kinds={s.kinds} />
+          </div>
+        ))}
+    </details>
+  );
+}
+
 export default function Library() {
   const project = useStore((s) => s.project);
   const wallKind = useStore((s) => s.wallKind);
@@ -18,7 +52,8 @@ export default function Library() {
   const { setTool, apply, load, set } = useStore.getState();
   const fileRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
-  const groups = [...new Set(KINDS.map((f) => f.group))];
+  const [by, setBy] = useBy();
+  const [q, setQ] = useState('');
 
   const onImage = (f: File) => {
     const r = new FileReader();
@@ -37,6 +72,21 @@ export default function Library() {
 
   return (
     <div className="lib">
+      <div>
+        <p className="eyebrow">Mobili</p>
+        <input className="m-search lib-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca: divano, forno, stendino…" aria-label="Cerca tra i mobili" data-testid="lib-search" />
+        {!q.trim() && <BySwitch by={by} onChange={setBy} />}
+        {q.trim() ? (
+          <Grid kinds={[...searchKinds(q, false), ...searchKinds(q, true)]} />
+        ) : (
+          <>
+            {(by === 'type' ? CATEGORIES : ROOMS).map((c, i) => (
+              <Shelf key={c.id} id={c.id} label={c.label} open={i === 0} sections={sectionsOf(c.id)} />
+            ))}
+            <Shelf id="esterni" label="Terrazzo e giardino" sections={OUTDOOR_SUBS.map((s) => ({ title: s, kinds: outdoorKinds(s) }))} />
+          </>
+        )}
+      </div>
       <div>
         <p className="eyebrow">Muri</p>
         <div className="fields" style={{ marginTop: 6 }}>
@@ -72,24 +122,6 @@ export default function Library() {
         <p className="eyebrow">Tetto</p>
         <RoofPanel onDraw={() => setTool('roof')} />
       </div>
-      {groups.map((g) => (
-        <div key={g}>
-          <p className="eyebrow">{g === 'Esterno' ? 'Esterno · terrazzi, balconi e giardino' : g}</p>
-          {(g === 'Esterno' ? [...OUTDOOR_SUBS] : [undefined]).map((sub) => (
-            <div key={sub ?? g}>
-              {sub && <p className="note lib-sub">{sub}</p>}
-              <div className="lib-grid" style={{ marginTop: 6 }}>
-                {kindsOf(g, sub).map((f) => (
-                  <button key={f.id} title={f.hint} onClick={() => configureNew(f.type)} data-testid={`lib-${f.id}`}>
-                    <KindShot type={f.type} size={64} />
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ))}
       <div>
         <p className="eyebrow">Planimetria da immagine</p>
         <p className="note" style={{ margin: '6px 0' }}>

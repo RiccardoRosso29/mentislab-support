@@ -2,6 +2,7 @@ import type { CabCell, CabColumn, DoorStyle } from '../model/types';
 import type { Cabinet, MaterialKey } from './spec';
 import type { Dims, Piece } from './build';
 import { dial, pipe, plate } from './craft/kit';
+import { craftPieces } from './craft';
 
 /**
  * Mobile componibile: una scocca, colonne di larghezza libera e in ogni colonna i vani che si vogliono
@@ -50,13 +51,14 @@ export function cellBoxes(s: Cabinet, m: Dims): CellBox[] {
 function inside(s: Cabinet, m: Dims) {
   const over = s.top?.over ?? 0;
   const topT = s.top?.t ?? s.side;
-  return { x0: -m.w / 2 + over + s.side, x1: m.w / 2 - over - s.side, z0: s.baseH + s.side, z1: m.h - topT };
+  return { x0: -m.w / 2 + (s.join?.l ? 0 : over) + s.side, x1: m.w / 2 - (s.join?.r ? 0 : over) - s.side, z0: s.baseH + s.side, z1: m.h - topT };
 }
 
 /** dorsi smorzati: carta, lino, terre e qualche blu grigio, con pochi scuri */
 const BOOKS: string[] = ['#efe9dd', '#e2d8c6', '#d3c5ae', '#c4ae93', '#a8927a', '#8a7462', '#9aa092', '#7b857c', '#8a97a0', '#5d6b76', '#3d4650', '#a86f55', '#e9e4da', '#d9d2c4'];
 
 export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
+  if (s.corner) return cornerCabinet(s, m, s.corner, body, front, detail);
   const { w, d, h } = m;
   const out: Piece[] = [];
   const t = s.side;
@@ -69,8 +71,10 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
   const face = d / 2 - over - hd; // filo anteriore della scocca
   const cd = face - back;
   const cy = back + cd / 2;
-  const L = -w / 2 + over;
-  const R = w / 2 - over;
+  const L = -w / 2 + (s.join?.l ? 0 : over);
+  const R = w / 2 - (s.join?.r ? 0 : over);
+  /** colonne vuote fino a terra: sotto il piano ci sta un elettrodomestico intero */
+  const hollow = (i: number) => !!s.cols[i]?.cells.some((q) => FULL.has(q.k));
   const bz = s.baseH;
   const topZ = h - topT;
   const { x0, x1, z0, z1 } = inside(s, m);
@@ -79,10 +83,13 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
   for (const x of [L + t / 2, R - t / 2]) out.push(P('box', x, cy, bz, t, cd, (s.top ? topZ : h) - bz, body, { grain: 'z' }));
   const boxes = cellBoxes(s, m);
   const sinks = s.cols.flatMap((c, i) => (c.on === 'sink' ? [sinkHole(boxes.find((b) => b.col === i)!, cy, cd)] : []));
-  if (s.top) worktop(out, sinks, w, d - hd, hd ? -hd / 2 : 0, topZ, topT, s.top.mat ?? body);
+  if (s.top) worktop(out, sinks, w, d - hd, hd ? -hd / 2 : 0, topZ, topT, s.top.mat ?? body, !!(s.join?.l || s.join?.r));
   else out.push(P('box', 0, cy, topZ, w - 2 * t, cd, topT, body, { grain: 'x' }));
-  out.push(P('box', 0, cy, bz, x1 - x0, cd, t, body, { grain: 'x' }));
-  if (s.back) out.push(P('box', 0, back + 0.6, z0, x1 - x0, 0.8, z1 - z0, body, { grain: 'z' }));
+  // fondo e schiena si interrompono dove c'è un elettrodomestico
+  for (const [a, b] of spans(s.cols.map((_, i) => hollow(i)), boxes, x0, x1, t)) {
+    out.push(P('box', (a + b) / 2, cy, bz, b - a, cd, t, body, { grain: 'x' }));
+    if (s.back) out.push(P('box', (a + b) / 2, back + 0.6, z0, b - a, 0.8, z1 - z0, body, { grain: 'z' }));
+  }
 
   const kind = (i: number, j: number): CabCell | undefined => s.cols[i]?.cells[j];
   const inner = face - REC - T - 0.15; // filo dei divisori dietro ai frontali
@@ -93,7 +100,8 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
   // ---- divisori verticali e orizzontali ----
   for (let i = 1; i < s.cols.length; i++) {
     const b = boxes.find((q) => q.col === i)!;
-    out.push(P('box', b.x0 - t / 2, yIn, z0, t, depthIn, z1 - z0, body, { grain: 'z' }));
+    const down = hollow(i) || hollow(i - 1);
+    out.push(P('box', b.x0 - t / 2, yIn, down ? 0 : z0, t, depthIn, z1 - (down ? 0 : z0), body, { grain: 'z' }));
   }
   for (const b of boxes) {
     if (b.cell === 0) continue;
@@ -131,6 +139,15 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
       for (let k = 1; k <= n; k++) out.push(P('box', cx, inner - (q.k === 'open' ? 0.4 : 2) - sd / 2, b.z0 + k * free + (k - 1) * st, bw, sd, st, body, { grain: 'x' }));
       if (s.decor && sd > 16) for (let k = 0; k <= n; k++) (s.decor === 'dishes' ? dishes : props)(out, b.x0 + 1.5, b.x1 - 1.5, b.z0 + k * (free + st), free, inner - sd / 2 - 1, sd, rnd, b.col * 3 + b.cell * 5 + k);
     }
+    if (q.k === 'gap') continue;
+    if (q.k === 'washer' || q.k === 'dryer') {
+      const mw = Math.min(bw - 0.6, 62);
+      const md = Math.min(cd - 1, 64);
+      const mh = b.z1 - 0.8;
+      for (const p of craftPieces({ family: 'craft', kind: q.k === 'washer' ? 'washing-machine' : 'dryer', opt: {} }, { w: mw, d: md, h: Math.min(mh, 88) }, { body: 'metallo-bianco', front: 'metallo-bianco', detail: 'metallo-cromo' }))
+        out.push({ ...p, x: p.x + cx, y: p.y + face - md / 2 });
+      continue;
+    }
     if (q.k === 'open' || s.sliding) continue;
     // il frontale copre metà dei divisori vicini; contro la scocca resta incassato con l'aria attorno
     const fx0 = b.col === 0 ? b.x0 + GAP / 2 : b.x0 - t / 2 + GAP / 2;
@@ -138,7 +155,7 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
     const fz0 = b.cell === col.cells.length - 1 ? b.z0 + GAP / 2 : b.z0 - t / 2 + GAP / 2;
     const fz1 = b.cell === 0 ? b.z1 - GAP / 2 : b.z1 + t / 2 - GAP / 2;
     const ctx = { front, detail, face: face - REC, handle: s.handle, hd: Math.max(hd, s.handle === 'bar' ? 3 : 2.6) };
-    if (q.k === 'oven' || q.k === 'dishwasher' || q.k === 'hood') appliance(out, q.k, fx0, fx1, fz0, fz1, face - REC);
+    if (q.k === 'oven' || q.k === 'dishwasher' || q.k === 'hood' || q.k === 'fridge' || q.k === 'micro') appliance(out, q.k, fx0, fx1, fz0, fz1, face - REC);
     else if (q.k === 'drawers' || q.k === 'flap') {
       const n = Math.max(1, Math.min(q.n ?? (q.k === 'flap' ? 1 : 2), Math.floor(bh / 9) || 1));
       const rh = (fz1 - fz0 + GAP) / n;
@@ -151,8 +168,70 @@ export function cabinet(s: Cabinet, m: Dims, body: MaterialKey, front: MaterialK
     }
   }
 
-  feet(out, s, { L, R, back, face, body, detail });
+  feet(out, s, { L, R, back, face, body, detail, solid: spans(s.cols.map((_, i) => hollow(i)), boxes, L, R, t) });
+  // i fianchi arrivano a terra accanto a un elettrodomestico
+  if (hollow(0)) out.push(P('box', L + t / 2, cy, 0, t, cd, bz, body, { grain: 'z' }));
+  if (hollow(s.cols.length - 1)) out.push(P('box', R - t / 2, cy, 0, t, cd, bz, body, { grain: 'z' }));
   return out;
+}
+
+const FULL = new Set<CabCell['k']>(['washer', 'dryer', 'gap']);
+/** tratti pieni da a a b, saltando le colonne vuote */
+function spans(hollow: boolean[], boxes: CellBox[], a: number, b: number, t: number): [number, number][] {
+  if (!hollow.some(Boolean)) return [[a, b]];
+  const out: [number, number][] = [];
+  const n = hollow.length;
+  const x = (i: number) => (i <= 0 ? a : i >= n ? b : boxes.find((q) => q.col === i)!.x0 - t / 2);
+  for (let i = 0; i < n; i++) {
+    if (hollow[i]) continue;
+    const from = i;
+    while (i + 1 < n && !hollow[i + 1]) i++;
+    out.push([x(from), x(i + 1)]);
+  }
+  return out;
+}
+
+/**
+ * Modulo ad angolo a L: due bracci profondi `leg` lungo i due muri (l'angolo è dietro a sinistra), un piano solo e
+ * due ante che si aprono insieme nell'angolo interno. I capi combaciano con i moduli dritti vicini.
+ */
+function cornerCabinet(s: Cabinet, m: Dims, leg: number, body: MaterialKey, front: MaterialKey, detail: MaterialKey): Piece[] {
+  const { w, d, h } = m;
+  const t = s.side;
+  const over = s.top?.over ?? 0;
+  const topT = s.top?.t ?? t;
+  const hd = Math.max(0, (s.handle === 'bar' ? 3 : s.handle === 'knob' ? 2.6 : 0) - over);
+  const face = leg - over - hd;
+  const bz = s.baseH;
+  const topZ = h - topT;
+  const H = topZ - bz;
+  // tutto si disegna dall'angolo: u lungo il primo muro, k lungo l'altro
+  const o: Piece[] = [];
+  const at = (u0: number, u1: number, k0: number, k1: number, z: number, hh: number, mat: MaterialKey, grain?: Piece['grain']) =>
+    u1 - u0 > 0.05 && k1 - k0 > 0.05 && o.push(P('box', (u0 + u1) / 2 - w / 2, (k0 + k1) / 2 - d / 2, z, u1 - u0, k1 - k0, hh, mat, grain ? { grain } : {}));
+  const ell = (f: number, z: number, hh: number, mat: MaterialKey, inU = 0, inK = 0) => {
+    at(0, w - inU, 0, f, z, hh, mat, 'x');
+    at(0, f, f, d - inK, z, hh, mat, 'x');
+  };
+  ell(leg - hd, topZ, topT, s.top ? (s.top.mat ?? body) : body);
+  ell(face, bz, t, body);
+  at(0, w, 0, 0.8, bz + t, H - t, body, 'z');
+  at(0, 0.8, 0.8, d, bz + t, H - t, body, 'z');
+  at(w - t, w, 0.8, face, bz + t, H - t, body, 'z');
+  at(0.8, face, d - t, d, bz + t, H - t, body, 'z');
+  if (bz > 0 && s.base !== 'hidden') ell(face - 3.5, 0, bz, body);
+  // ante: una sul primo braccio, l'altra è la stessa specchiata sulla diagonale
+  const z0 = bz + t + GAP / 2;
+  const z1 = topZ - GAP / 2;
+  const st: DoorStyle = s.doorStyle;
+  const leafs = (len: number, handle: Cabinet['handle']) => {
+    const q: Piece[] = [];
+    leaf(q, face + 0.3, len - t - GAP / 2, z0, z1, st, 'v', 1, { front, detail, face: face, handle, hd: 2.6 });
+    return q;
+  };
+  for (const p of leafs(w, s.handle)) o.push({ ...p, x: p.x - w / 2, y: p.y - d / 2 });
+  for (const p of leafs(d, s.handle === 'groove' ? 'groove' : 'none')) o.push({ ...p, x: p.y - w / 2, y: p.x - d / 2, w: p.d, d: p.w, ...(p.axis ? { axis: p.axis === 'y' ? 'x' : p.axis === 'x' ? 'y' : p.axis } : {}) } as Piece);
+  return o;
 }
 
 const drawerStyle = (st: DoorStyle, h: number): DoorStyle => (st === 'mirror' || st === 'rattan' ? 'plain' : st === 'shaker' && h < 17 ? 'plain' : st);
@@ -230,9 +309,11 @@ function sinkHole(b: CellBox, cy: number, cd: number): Hole {
 }
 
 /** piano di lavoro: intero, o tagliato attorno alle vasche del lavello */
-function worktop(out: Piece[], holes: Hole[], w: number, d: number, y: number, z: number, t: number, mat: MaterialKey) {
+function worktop(out: Piece[], holes: Hole[], w: number, d: number, y: number, z: number, t: number, mat: MaterialKey, joined = false) {
   if (!holes.length) {
-    out.push(P('slab', 0, y, z, w, d, t, mat, { rc: 0.4, r: Math.min(0.5, t * 0.2), grain: 'x' }));
+    // unito a un altro modulo: spigoli vivi, così il piano sembra uno solo
+    if (joined) out.push(P('box', 0, y, z, w, d, t, mat, { grain: 'x' }));
+    else out.push(P('slab', 0, y, z, w, d, t, mat, { rc: 0.4, r: Math.min(0.5, t * 0.2), grain: 'x' }));
     return;
   }
   let x = -w / 2;
@@ -276,7 +357,7 @@ function hob(out: Piece[], x: number, y: number, top: number, w: number, d: numb
 }
 
 /** elettrodomestici da incasso, a filo delle ante */
-function appliance(out: Piece[], k: 'oven' | 'dishwasher' | 'hood', x0: number, x1: number, z0: number, z1: number, face: number) {
+function appliance(out: Piece[], k: 'oven' | 'dishwasher' | 'hood' | 'fridge' | 'micro', x0: number, x1: number, z0: number, z1: number, face: number) {
   const w = x1 - x0;
   const h = z1 - z0;
   const x = (x0 + x1) / 2;
@@ -287,6 +368,18 @@ function appliance(out: Piece[], k: 'oven' | 'dishwasher' | 'hood', x0: number, 
     // cappa a scomparsa: frontalino d'acciaio, griglia e luci sotto
     out.push(plate(x, y, z0, w, T, h, 'inox', 0.3), P('box', x, face + 0.06, z0 + 1.1, w - 5, 0.12, 0.35, 'schermo'), P('box', x, face - 16, z0 - 0.3, w - 6, 26, 0.5, 'metallo-antracite'));
     for (const q of [-1, 1]) out.push(P('cyl', x + q * w * 0.32, face - 7, z0 - 0.55, 5, 5, 0.3, 'led'));
+    return;
+  }
+  if (k === 'fridge') {
+    // frigorifero e congelatore a filo, maniglie incassate tra le due ante
+    const z = z0 + h * (h > 120 ? 0.36 : 1);
+    out.push(plate(x, y, z0, w, T, Math.min(h, z - z0) - 0.2, 'inox', 0.4));
+    if (z < z1 - 5) out.push(plate(x, y, z + 1.8, w, T, z1 - z - 1.8, 'inox', 0.4), P('box', x, face - T - 0.2, z - 0.4, w - 0.6, 0.6, 2.4, 'fessura'), plate(x, face + 0.06, z1 - 34, w * 0.16, 0.14, 4, 'schermo', 0.4), P('box', x, face + 0.14, z1 - 32.6, w * 0.08, 0.06, 1, 'led'));
+    else grip(z1 - 6, w * 0.7);
+    return;
+  }
+  if (k === 'micro') {
+    out.push(plate(x, y, z0, w, T, h, 'inox', 0.4), plate(x - w * 0.1, face + 0.1, z0 + 2, w * 0.74, 0.5, h - 4, 'schermo', 0.8), plate(x + w * 0.39, face + 0.06, z1 - 9, w * 0.14, 0.14, 4, 'schermo', 0.4), P('box', x + w * 0.39, face + 0.14, z1 - 7.4, w * 0.08, 0.06, 1, 'led'), dial(x + w * 0.39, face + 0.9, z0 + h * 0.22, 4.6, 1.8, 'inox', { extra: true }));
     return;
   }
   if (k === 'dishwasher') {
@@ -316,7 +409,7 @@ function sliding(out: Piece[], s: Cabinet, c: { x0: number; x1: number; z0: numb
   for (const z of [c.z0, c.z1 - 0.8]) out.push(P('box', (c.x0 + c.x1) / 2, c.face - 2.4, z, c.x1 - c.x0, 4.4, 0.8, c.detail));
 }
 
-function feet(out: Piece[], s: Cabinet, c: { L: number; R: number; back: number; face: number; body: MaterialKey; detail: MaterialKey }) {
+function feet(out: Piece[], s: Cabinet, c: { L: number; R: number; back: number; face: number; body: MaterialKey; detail: MaterialKey; solid?: [number, number][] }) {
   const h = s.baseH;
   if (h <= 0 || s.base === 'hidden') return;
   const w = c.R - c.L;
@@ -324,7 +417,12 @@ function feet(out: Piece[], s: Cabinet, c: { L: number; R: number; back: number;
   const cx = (c.L + c.R) / 2;
   const cy = (c.back + c.face) / 2;
   if (s.base === 'plinth') {
-    out.push(P('box', cx, cy - 1.5, 0, w - 1, d - 4, h, c.body, { grain: 'x' }));
+    for (const [a0, b0] of c.solid ?? [[c.L, c.R]]) {
+      // contro il modulo vicino lo zoccolo continua, ai capi rientra appena
+      const a = a0 === c.L && !s.join?.l ? a0 + 0.5 : a0;
+      const b = b0 === c.R && !s.join?.r ? b0 - 0.5 : b0;
+      out.push(P('box', (a + b) / 2, cy - 1.5, 0, b - a, d - 4, h, c.body, { grain: 'x' }));
+    }
     return;
   }
   const mid = w > 150;

@@ -12,10 +12,16 @@ export const CELL_KINDS: { k: CellKind; label: string; count?: { label: string; 
   { k: 'glass', label: 'Vetrina', count: { label: 'Mensole', min: 0, max: 8, start: 2 } },
   { k: 'drawers', label: 'Cassetti', count: { label: 'Cassetti', min: 1, max: 8, start: 3 } },
   { k: 'flap', label: 'Ribalta', count: { label: 'Ribalte', min: 1, max: 6, start: 1 } },
-  { k: 'oven', label: 'Forno', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'oven', label: 'Forno', only: ['kitchen-base', 'kitchen-island', 'kitchen-tall'] },
   { k: 'dishwasher', label: 'Lavastoviglie', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'washer', label: 'Lavatrice', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'dryer', label: 'Asciugatrice', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'gap', label: 'Vuoto', only: ['kitchen-base', 'kitchen-island'] },
+  { k: 'fridge', label: 'Frigorifero', only: ['kitchen-tall', 'kitchen-base'] },
+  { k: 'micro', label: 'Microonde', only: ['kitchen-tall', 'kitchen-wall'] },
   { k: 'hood', label: 'Cappa', only: ['kitchen-wall'] },
 ];
+const FULL: CellKind[] = ['washer', 'dryer', 'gap'];
 const MIN_CELL = 12;
 const MIN_COL = 24;
 
@@ -28,6 +34,8 @@ export const maxCount = (k: CellKind, h: number) => {
   return c ? Math.max(c.min, Math.min(c.max, Math.floor(h / (k === 'flap' ? 25 : k === 'drawers' ? 10 : 16)))) : 0;
 };
 export function setKind(cols: CabColumn[], at: CellRef, k: CellKind, h: number): CabColumn[] {
+  // da terra al piano: occupa tutta la colonna
+  if (FULL.includes(k)) return cols.map((c, i) => (i === at.col ? { w: c.w, cells: [{ k, h: 1 }] } : c));
   const start = CELL_KINDS.find((x) => x.k === k)?.count?.start;
   return edit(cols, at, (q) => ({ k, h: q.h, ...(start === undefined ? {} : { n: Math.min(maxCount(k, h), Math.max(k === 'drawers' ? Math.round(h / 20) : k === 'open' || k === 'glass' ? Math.round(h / 36) - 1 : 0, start === 0 ? 0 : 1)) }) }));
 }

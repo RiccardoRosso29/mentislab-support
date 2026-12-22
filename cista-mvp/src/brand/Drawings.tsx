@@ -142,7 +142,7 @@ export function Elevation({ product, className }: { product: Product; className?
 /** icone a tratto della barra in basso, disegnate come segni da tavola */
 export type IconName =
   | 'add' | 'build' | 'measure' | 'list' | 'back' | 'close' | 'undo' | 'redo' | 'render' | 'gallery' | 'sofa' | 'check' | 'cube'
-  | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
+  | 'attach' | 'rotate' | 'copy' | 'sliders' | 'lock' | 'unlock' | 'trash' | 'orbit' | 'top' | 'walk' | 'walls' | 'sun' | 'moon' | 'chevron' | 'search' | 'fit'
   | 'floor' | 'paint' | 'levels' | 'replace' | 'plus' | 'house' | 'alert' | 'hinge' | 'swing' | 'door' | 'side' | 'walls-low' | 'clock' | 'info' | 'outdoor' | 'done' | 'tag';
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const d: Record<string, JSX.Element> = {
@@ -241,6 +241,12 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       <>
         <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
         <path d="M19.5 4v4.5H15" />
+      </>
+    ),
+    attach: (
+      <>
+        <rect x="3.5" y="7" width="8" height="11" rx="1" />
+        <path d="M14.5 7h2M19 7h1.5v2M20.5 11.5v2M20.5 16v2H19M16.5 18h-2M17.5 10.5v4M15.5 12.5h4" />
       </>
     ),
     copy: (

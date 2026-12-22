@@ -28,7 +28,9 @@ Stato nell'MVP: ✅ fatto · ◐ parziale · ⏭ rimandato.
 - ⏭ Texture caricate dall'utente
 
 ## Mobili
-- ✅ 109 tipi parametrici con misure, materiali, configurazione dei vani e zone d'uso (ante, cassetti, letto aperto, sedia)
+- ✅ 157 tipi parametrici con misure, materiali, configurazione dei vani e zone d'uso (ante, cassetti, letto aperto, sedia)
 - ✅ Cucine componibili: lavello, piano cottura, forno, lavastoviglie, cappa, isola con snack
+- ✅ Cucina a moduli: basi, colonne e pensili che si affiancano, girano l'angolo e condividono piano, zoccolo e finiture; lavatrice, asciugatrice, forno e lavastoviglie nel bancone (`src/model/runs.ts`)
+- ✅ Catalogo per tipo (ogni voce in una sola categoria, con gruppi) e, come scorciatoia, per stanza (`src/model/kinds.ts`)
 - ✅ Trascinamento con aggancio al muro, rotazione, collisioni evidenziate, distanze dai muri durante il trascinamento
 - ⏭ Modelli 3D dei produttori (solo dove forniti dai feed, mai generati)

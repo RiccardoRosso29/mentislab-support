@@ -616,6 +616,7 @@ img.m-elev { object-fit: cover; }
 .m-searchbox input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font-size: 16px; outline: none; min-height: 42px; }
 .m-searchbox:focus-within { outline: 2px solid var(--brand); }
 .m-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.m-cat b { overflow-wrap: anywhere; letter-spacing: -.015em; }
 .m-cat { display: grid; justify-items: stretch; align-content: start; min-width: 0; gap: 2px; padding: 0 0 10px; border: 0; background: transparent; color: var(--ink); cursor: pointer; text-align: center; }
 .m-cat-pic { display: grid; place-items: center; height: 92px; margin-bottom: 6px; border-radius: 18px; background: var(--sheet); transition: transform .12s; }
 .m-cat:active .m-cat-pic { transform: scale(.96); }
@@ -1485,3 +1486,28 @@ button.l-line-what { padding: 0; border: 0; background: none; color: inherit; fo
 .lib-grid .kshot svg { width: 40px; height: 40px; }
 button.h-prod { display: grid; align-content: start; padding: 0; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
 .ex-grid .h-prod-img .kshot { height: 100%; }
+
+/* catalogo: per tipo o per stanza, con i gruppi dentro la categoria */
+.by-seg { margin: 10px 0 12px; }
+.shelf + .shelf { margin-top: 18px; }
+.shelf-h { margin: 0 0 8px; font: 700 15px var(--f-tech); letter-spacing: -.01em; color: var(--ink); }
+section > .shelf-h { margin: 22px 0 10px; font-size: 17px; }
+.lib-search { margin-top: 6px; }
+.lib-shelf { border-bottom: 1px solid var(--line); }
+.lib-shelf summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 11px 2px; font: 650 14.5px var(--f-body); cursor: pointer; list-style: none; }
+.lib-shelf summary::-webkit-details-marker { display: none; }
+.lib-shelf summary span { font-weight: 500; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lib-shelf[open] { padding-bottom: 14px; }
+
+/* cucina a moduli: «Affianca» */
+.run { display: grid; gap: 12px; }
+.run .shelf + .shelf { margin-top: 4px; }
+.run .seg button:disabled { opacity: .4; cursor: default; }
+.run-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sheet); font-size: 14px; line-height: 1.35; }
+.run-note.ok { color: var(--ok); } .run-note.no { color: var(--no); }
+.insp-run { border-top: 1px solid var(--line); }
+.insp-run > summary { padding: 12px 0; font: 650 15px var(--f-body); cursor: pointer; }
+/* «Affianca un modulo»: foglio a mezza altezza e sfondo chiaro, così si vede la cucina crescere */
+.m-sheet-back:has([data-testid=m-sheet-run]) { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.m-sheet[data-testid=m-sheet-run] { max-height: 52dvh; box-shadow: 0 -10px 40px rgb(26 34 51 / .18); }
+[data-testid=m-sheet-run] .run-head { position: sticky; top: -4px; z-index: 2; display: grid; gap: 10px; margin-top: -4px; padding: 4px 0 8px; background: var(--bg); }

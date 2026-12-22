@@ -1,3 +1,6 @@
+import { roomAt } from '../model/project';
+import { finishAll, isRun } from '../model/runs';
+import { MODULES } from '../model/modules';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { useStore } from '../model/store';
@@ -263,6 +266,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
   const [it, setIt] = useState<Item>(orig);
   const [allStyle, setAllStyle] = useState(false);
   const [twins, setTwins] = useState(false);
+  const [kitchen, setKitchen] = useState(true);
   const narrow = useNarrow();
   const def = defOf(it.type);
   const prod = productById(it.productId);
@@ -283,7 +287,9 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
       const at = resizeItem(project, { ...orig, rot: p.rot }, next);
       return at;
     });
-  const cfg = (patch: Partial<FurnitureConfig>) => setIt((p) => ({ ...p, config: { ...p.config, ...patch } }));
+  // cambiando i vani, «Base con lavello» non si chiama più così
+  const cfg = (patch: Partial<FurnitureConfig>) => setIt((p) => ({ ...p, ...(patch.modules && MODULES.some((m) => m.label === p.label) ? { label: undefined } : {}), config: { ...p.config, ...patch } }));
+  const mates = draft || !isRun(orig.type) ? 0 : project.items.filter((o) => o.id !== it.id && !o.productId && isRun(o.type) && roomAt(project, o)?.id === roomAt(project, orig)?.id).length;
   const pick = (type: string) => setIt((p) => (p.type === type ? p : fresh ? switchType(p, type) : resizeItem(project, orig, switchType(p, type))));
   const preset = (x: Preset) => {
     if (x.type && x.type !== it.type) pick(x.type);
@@ -316,6 +322,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
               const next = { ...o, w: it.w, d: it.d, h: it.h, color: it.color, style: it.style, config: it.config, params: it.params };
               q = swap(q, resizeItem(q, o, next));
             }
+        if (mates && kitchen) q = finishAll(q, q.items.find((i) => i.id === it.id)!);
         if (allStyle) q = { ...q, items: q.items.map((i) => (!i.productId && i.id !== it.id && styleApplies(i.type) ? { ...i, style: it.style, color: undefined, config: configForStyle(i.config, i.type) } : i)) };
         return q;
       });
@@ -353,7 +360,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
   const chaise = it.type === 'sofa-chaise';
   const sofa = it.type === 'sofa' || chaise || it.type === 'sofa-bed';
   const starts = locked ? undefined : startsOf(it.type);
-  const cab = !locked && spec?.family === 'cabinet' && !spec.sliding ? spec : null;
+  const cab = !locked && spec?.family === 'cabinet' && !spec.sliding && !spec.corner ? spec : null;
   const cArm = chaise ? chaiseArmW(it) : 0;
 
   const body: Partial<Record<Tab, ReactNode>> = {
@@ -573,7 +580,12 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
               Torna all’aspetto di base
             </button>
           )}
-          {same > 0 && !locked && (
+          {mates > 0 && !locked && (
+            <div className="cfg-sec">
+              <Toggle id="kitchen" label="Stesso aspetto per tutta la cucina" hint="Ante, piano e maniglie anche sugli altri moduli" value={kitchen} onChange={setKitchen} />
+            </div>
+          )}
+          {same > 0 && !locked && !isRun(it.type) && (
             <div className="cfg-sec">
               <Toggle id="twins" label={same === 1 ? `Applica anche all’altro mobile uguale` : `Applica anche agli altri ${same} mobili uguali`} hint={`${def.label}: stesse misure e stesso aspetto`} value={twins} onChange={setTwins} />
             </div>

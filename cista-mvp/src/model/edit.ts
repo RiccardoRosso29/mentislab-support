@@ -4,6 +4,7 @@ import type { Sel } from './store';
 import { add, localExtent, mul, obbCorners, obbOverlap, toWorld, uid, v, type Frame } from './geometry';
 import { collectObstacles } from './obstacles';
 import { defOf, footprintOf } from './furniture';
+import { canInsert, slotUnder, snapRun, unturn } from './runs';
 import { nearestWall, roomArea, roomAt, snapToWall, wallGeom, removeWall } from './project';
 
 export const FIXTURE_DEFAULTS: Record<string, Omit<Fixture, 'id' | 'x' | 'y' | 'rot'>> = {
@@ -458,10 +459,22 @@ export function dragTo(p: Project, id: string, x: number, y: number, free = fals
     next = hs.item;
     to = [hs.host.id];
   } else {
-    const sn = snapDrag(p, detach(it), x, y, free);
-    next = sn.item;
-    to = sn.to;
-    wall = sn.wall;
+    // moduli della cucina: ai capi degli altri moduli e negli angoli; elettrodomestici: dentro il bancone
+    const slot = !free && canInsert(it.type) ? slotUnder(p, it, x, y) : null;
+    const run = free || slot ? null : snapRun(p, it, x, y);
+    if (slot) {
+      next = { ...it, ...slot.at, rot: slot.host.rot };
+      to = [slot.host.id];
+    } else if (run) {
+      next = run.item;
+      to = run.to;
+      wall = true;
+    } else {
+      const sn = snapDrag(p, detach(unturn(it)), x, y, free);
+      next = sn.item;
+      to = sn.to;
+      wall = sn.wall;
+    }
   }
   const q = { ...p, items: p.items.map((i) => (i.id === id ? next : i)) };
   return { p: carryGuests(q, it, next), to, wall };

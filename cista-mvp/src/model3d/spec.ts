@@ -245,6 +245,10 @@ export type Cabinet = {
   sliding?: number;
   /** oggetti sui ripiani: libri e vasi, o stoviglie in cucina */
   decor?: boolean | 'dishes';
+  /** lati uniti a un altro modulo: piano e zoccolo continuano senza sporgenze */
+  join?: { l?: boolean; r?: boolean };
+  /** modulo ad angolo: profondità dei due bracci (l'angolo sta dietro a sinistra) */
+  corner?: number;
 };
 
 /** tavoli, tavolini, scrivanie: vedi table.ts */

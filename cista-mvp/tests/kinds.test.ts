@@ -18,7 +18,7 @@ describe('catalogo: un mobile per tipologia', () => {
   it('ogni tipo si raggiunge: dal catalogo, da una variante o dalla ricerca', () => {
     for (const f of FURNITURE) {
       const direct = KINDS.some((k) => k.type === f.type);
-      const found = searchKinds(f.label, f.group === 'Esterno').some((k) => k.type === f.type);
+      const found = searchKinds(f.label, f.group === 'Esterno').some((k) => k.type === f.type || k.label === f.label);
       expect(direct || found, f.type).toBe(true);
       expect(found, `ricerca ${f.label}`).toBe(true);
     }

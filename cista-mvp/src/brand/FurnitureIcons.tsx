@@ -1173,8 +1173,9 @@ export const GROUP_PIC: Record<string, string> = {
   'Vialetti e confini': 'garden-path',
 };
 
+export const hasPic = (type: string) => type in PICS;
 export function FurniturePic({ type, size = 48, tool }: { type: string; size?: number; tool?: boolean }) {
-  const body = (tool ? TOOLS[type] : PICS[type]) ?? PICS.sideboard;
+  const body = (tool ? TOOLS[type] : (PICS[type] ?? TOOLS[type])) ?? PICS.sideboard;
   return (
     <svg className="pic" viewBox="0 0 48 48" width={size} height={size} fill="none" stroke="var(--ink)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {body}

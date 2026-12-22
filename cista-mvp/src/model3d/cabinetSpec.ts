@@ -1,6 +1,7 @@
 import type { CabColumn, Item } from '../model/types';
 import type { Cabinet, MaterialKey, ModelSpec } from './spec';
 import { defaultColumns } from './cabinet';
+import { isCorner, legDepth } from '../model/runs';
 
 /** i mobili che sono tutti lo stesso mobile componibile, con la base e i materiali di partenza di ognuno */
 type Start = { base: Cabinet['base']; baseH: number; handle: Cabinet['handle']; body: MaterialKey; front: MaterialKey; detail: MaterialKey; doorStyle?: Cabinet['doorStyle']; top?: Cabinet['top']; back?: boolean };
@@ -16,6 +17,10 @@ const START: Record<string, Start> = {
   'filing-cabinet': { base: 'plinth', baseH: 5, handle: 'bar', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero' },
   'kitchen-base': { base: 'plinth', baseH: 10, handle: 'groove', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero', top: { t: 3, over: 1.5, mat: 'rovere-chiaro' } },
   'kitchen-island': { base: 'plinth', baseH: 10, handle: 'groove', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero', top: { t: 4, over: 3, mat: 'rovere-chiaro' } },
+  'kitchen-corner': { base: 'plinth', baseH: 10, handle: 'groove', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero', top: { t: 3, over: 1.5, mat: 'rovere-chiaro' } },
+  'kitchen-wall-corner': { base: 'hidden', baseH: 0, handle: 'groove', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero' },
+  'kitchen-tall': { base: 'plinth', baseH: 10, handle: 'groove', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero' },
+  'bath-column': { base: 'plinth', baseH: 5, handle: 'groove', body: 'rovere-chiaro', front: 'laminato-bianco', detail: 'metallo-nero' },
   'kitchen-wall': { base: 'hidden', baseH: 0, handle: 'groove', body: 'laminato-bianco', front: 'laminato-bianco', detail: 'metallo-nero' },
 };
 export const isCabinet = (type: string) => type in START;
@@ -40,6 +45,8 @@ export function cabinetSpec(it: Item): Extract<ModelSpec, { family: 'cabinet' }>
     handle: s.handle,
     back: true,
     top: s.top,
+    join: it.link,
+    corner: isCorner(it.type) ? Math.min(legDepth(it), it.w - 8, it.d - 8) : undefined,
     snack: it.type === 'kitchen-island' && it.d >= 85 ? 28 : undefined,
     sliding: it.type === 'wardrobe' && it.params?.sliding === 1 ? Math.max(2, Math.min(5, c.doors && it.w / c.doors > 60 ? c.doors : Math.round(it.w / 90))) : undefined,
     decor: it.type.startsWith('kitchen') ? 'dishes' : true,

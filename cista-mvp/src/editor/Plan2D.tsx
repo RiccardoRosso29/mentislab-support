@@ -1,3 +1,5 @@
+import { linked, runClass } from '../model/runs';
+import { settle } from './settle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FLOORS } from '../model/finishes';
 import { addGarden, addTerrace, RAIL } from '../model/outdoor';
@@ -359,6 +361,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
     const dr = drag.current;
     drag.current = null;
     if (useStore.getState().lift) useStore.getState().set({ lift: null });
+    if (dr?.mode === 'item' && dr.moved) settle(dr.id);
     if (dr?.mode === 'pan' && dr.tap && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 8) select(dr.tap);
     if (dr?.mode === 'room-rect') {
       const a = dr.start;
@@ -538,7 +541,7 @@ export default function Plan2D({ fitKey }: { fitKey: string }) {
             <FixtureShape key={f.id} f={f} selected={sel?.kind === 'fixture' && sel.id === f.id} fs={fs} showZone={showZones} showLabel={t.s > 1.3 || (sel?.kind === 'fixture' && sel.id === f.id)} />
           ))}
           {/* in pianta: le sedie infilate sotto il tavolo stanno sotto il piano, la TV e le lampade sopra il loro mobile */}
-          {[...project.items].sort((a, b) => layer(a) - layer(b)).map((it) => (
+          {[...linked(project.items)].sort((a, b) => layer(a) - layer(b)).map((it) => (
             <ItemShape key={it.id} it={it} selected={sel?.kind === 'item' && sel.id === it.id} bad={bad.has(it.id)} showZone={showZones || (sel?.kind === 'item' && sel.id === it.id)} fs={fs} />
           ))}
           {/* spazio d'uso che manca: la zona occupata (ante, sedia, lato del letto, passaggio) in rosso tratteggiato */}
@@ -1052,6 +1055,8 @@ function ItemShape({ it, selected, bad, showZone, fs }: { it: Item; selected: bo
   const parts = def.parts(it).slice().sort((a, b) => a.z + a.h - (b.z + b.h));
   const color = it.color ?? def.color;
   const stroke = bad ? 'var(--no)' : 'var(--ink)';
+  // pensili e cappe stanno sopra al piano: solo il contorno, così sotto si vedono lavello e fuochi
+  const above = (it.z ?? 0) >= 120 && (runClass(it.type) === 'wall' || it.type === 'hood');
   return (
     <g transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`} data-k="item" data-id={it.id} style={{ cursor: it.fixed ? 'pointer' : 'move' }} data-testid={`item-${it.type}`}>
       {showZone &&
@@ -1063,7 +1068,7 @@ function ItemShape({ it, selected, bad, showZone, fs }: { it: Item; selected: bo
         void color;
         const fill = selected ? 'var(--brand)' : pt.mat === 'cushion' ? 'var(--concrete)' : pt.mat === 'main' ? 'var(--bg)' : MAT_2D[pt.mat];
         const op = selected && pt.mat === 'cushion' ? 0.55 : 1;
-        if (pt.ghost) {
+        if (pt.ghost || above) {
           const g = { fill: selected ? 'var(--brand)' : 'none', fillOpacity: 0.18, stroke, strokeWidth: 0.9, strokeDasharray: '6 4', vectorEffect: 'non-scaling-stroke' as const, pointerEvents: 'none' as const };
           return pt.shape === 'cyl' ? <ellipse key={i} cx={pt.x} cy={pt.y} rx={pt.w / 2} ry={pt.d / 2} {...g} /> : <rect key={i} x={pt.x - pt.w / 2} y={pt.y - pt.d / 2} width={pt.w} height={pt.d} {...g} />;
         }

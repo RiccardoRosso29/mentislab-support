@@ -4,14 +4,14 @@ import type { FurnitureConfig, Item } from '../model/types';
 import { craftOf } from '../model3d/craft';
 import { genericModel } from '../model3d/generic';
 import { productShot } from '../model3d/thumbs';
-import { FurniturePic } from './FurnitureIcons';
+import { FurniturePic, hasPic } from './FurnitureIcons';
 
-type Props = { type: string; size?: number; className?: string };
+type Props = { type: string; size?: number; className?: string; /** modulo pronto: il suo nome e le sue misure */ id?: string; patch?: Partial<Item> };
 
 /** foto del nostro modello 3D; finché non è pronta (o se il tipo non ce l'ha) c'è il disegno */
-function Shot({ type, size = 56, className, x }: Props & { x?: FurnitureConfig['x'] }) {
-  const key = x ? `kind:${type}:${JSON.stringify(x)}` : `kind:${type}`;
-  const m = useMemo(() => genericModel({ ...newItem(type as Item['type'], 0, 0), ...(x ? { config: { x } } : {}) }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+function Shot({ type, size = 56, className, id, patch, x }: Props & { x?: FurnitureConfig['x'] }) {
+  const key = x ? `kind:${type}:${JSON.stringify(x)}` : `kind:${id ?? type}`;
+  const m = useMemo(() => genericModel({ ...newItem(type as Item['type'], 0, 0), ...patch, ...(x ? { config: { x } } : {}) }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [src, setSrc] = useState<string | null>(null);
   const [seen, setSeen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -35,7 +35,7 @@ function Shot({ type, size = 56, className, x }: Props & { x?: FurnitureConfig['
   }, [m, seen, key, type]);
   return (
     <span ref={ref} className={`kshot ${className ?? ''}`} style={{ '--ks': `${size}px` } as React.CSSProperties} aria-hidden="true">
-      {src ? <img src={src} alt="" /> : <FurniturePic type={type} size={Math.round(size * 0.8)} />}
+      {src ? <img src={src} alt="" /> : hasPic(type) && <FurniturePic type={type} size={Math.round(size * 0.8)} />}
     </span>
   );
 }

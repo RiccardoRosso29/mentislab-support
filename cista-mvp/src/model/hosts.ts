@@ -1,5 +1,6 @@
 import type { Item, Project } from './types';
 import { defOf } from './furniture';
+import { columnX } from './runs';
 
 /**
  * Mobili che «stanno su» o «stanno con» un altro mobile.
@@ -35,7 +36,25 @@ function onTop(host: Item, it: Item, back = true): Slot[] {
   return [{ x: 0, y, rot: 0, z: top(host), slide: [-lim, lim] }];
 }
 
+/** appoggiato sulla cucina: su una colonna libera dal lavello e dai fuochi */
+function onCounter(h: Item, it: Item): Slot[] {
+  if (h.type !== 'kitchen-base') return onTop(h, it);
+  const y = -h.d / 2 + it.d / 2 + 3;
+  return columnX(h, (c) => !c.on).map((x) => ({ x, y: Math.min(y, h.d / 2 - it.d / 2), rot: 0, z: top(h) }));
+}
+const COUNTER = ['kitchen-base', 'kitchen-island', 'sideboard', 'trolley'];
+const DESK = ['desk', 'sideboard', 'dining-table'];
+
 const RULES: Record<string, Rule> = {
+  microwave: { hosts: COUNTER, slots: onCounter },
+  'coffee-machine': { hosts: COUNTER, slots: onCounter },
+  computer: { hosts: DESK, slots: (h, it) => onTop(h, it) },
+  laptop: { hosts: [...DESK, 'coffee-table'], slots: (h, it) => onTop(h, it, false) },
+  printer: { hosts: [...DESK, 'bookcase', 'dresser'], slots: (h, it) => onTop(h, it) },
+  'record-player': { hosts: ['sideboard', 'tv-unit', 'dresser', 'console'], slots: (h, it) => onTop(h, it) },
+  vase: { hosts: ['dining-table', 'sideboard', 'coffee-table', 'console', 'dresser', 'side-table', 'kitchen-island', 'dining-round'], slots: (h, it) => onTop(h, it, false) },
+  // la cappa si centra sopra i fuochi
+  hood: { hosts: ['kitchen-base', 'cooker'], slots: (h, it) => (h.type === 'cooker' ? [0] : columnX(h, (c) => c.on === 'hob')).map((x) => ({ x, y: (it.d - h.d) / 2, rot: 0 })) },
   tv: { hosts: ['tv-unit', 'sideboard', 'dresser', 'desk'], slots: (h, it) => onTop(h, it) },
   'table-lamp': { hosts: ['nightstand', 'dresser', 'desk', 'sideboard', 'tv-unit', 'coffee-table'], slots: (h, it) => onTop(h, it, false) },
   'office-chair': { hosts: ['desk', 'dining-table'], slots: (h, it) => seats(h, it, true) },
@@ -73,7 +92,8 @@ function seats(h: Item, it: Item, frontOnly: boolean): Slot[] {
 }
 
 export const canHost = (host: Item, it: Item) => !!RULES[it.type]?.hosts.includes(host.type) && host.id !== it.id;
-export const isOnTop = (it: Item) => it.type === 'tv' || it.type === 'table-lamp';
+const ON_TOP = new Set(['tv', 'table-lamp', 'microwave', 'coffee-machine', 'computer', 'laptop', 'printer', 'record-player', 'vase']);
+export const isOnTop = (it: Item) => ON_TOP.has(it.type);
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const norm = (d: number) => ((Math.round(d) % 360) + 360) % 360;

@@ -8,6 +8,7 @@ export type EventName =
   | 'wall_drawn'
   | 'room_closed'
   | 'item_placed'
+  | 'module_added'
   | 'slot_search_opened'
   | 'configurator_opened'
   | 'configurator_applied'

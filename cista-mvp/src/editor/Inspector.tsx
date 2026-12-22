@@ -2,6 +2,9 @@ import RailPicker from './RailPicker';
 import { OUTDOOR_LABEL, RAIL } from '../model/outdoor';
 import { carryGuests } from '../model/hosts';
 import { useEffect, useState } from 'react';
+import RunPanel from './RunPanel';
+import { isRun } from '../model/runs';
+import { categoryLabel } from '../model/kinds';
 import { useStore } from '../model/store';
 import type { Fixture, Item, Opening, Project, Room, Wall } from '../model/types';
 import { DOOR_STYLES, FLOORS, WINDOW_STYLES } from '../model/finishes';
@@ -161,7 +164,7 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
     return (
       <>
         <div>
-          <p className="eyebrow">{def.group}</p>
+          <p className="eyebrow">{categoryLabel(it.type)}</p>
           <h3>{it.label ?? def.label}</h3>
           {prod && (
             <p className="note" style={{ marginTop: 4 }}>
@@ -197,6 +200,12 @@ export default function Inspector({ onFindProducts }: { onFindProducts?: () => v
         <label className="check">
           <input type="checkbox" checked={!!it.fixed} onChange={(e) => up({ fixed: e.target.checked })} /> Bloccato: non si sposta trascinandolo
         </label>
+        {isRun(it.type) && !onFindProducts && (
+          <details className="insp-run" open>
+            <summary>Affianca un modulo</summary>
+            <RunPanel item={it} />
+          </details>
+        )}
         {it.model && (
           <button className="btn small" onClick={() => up({ ...it.model!, productId: undefined, chosen: false, model: undefined })}>
             Torna al modello ({fmtCm(it.model.w)} × {fmtCm(it.model.d)})

@@ -163,6 +163,10 @@ export function shapeControls(it: Item, spec: ModelSpec): Control[] {
       out.push({ kind: 'choice', key: 'doorStyle', label: 'Tipo di anta', value: spec.doorStyle, options: opt({ plain: 'Lisce', slats: 'A listelli', shaker: 'A telaio', rattan: 'Rattan', mirror: 'Specchio' }) });
       if (!spec.sliding) out.push({ kind: 'choice', key: 'handle', label: 'Maniglie', value: spec.handle, options: opt({ groove: 'Gola', knob: 'Pomolo', bar: 'Barra', none: 'A pressione' }) });
     }
+    if (spec.corner) {
+      if (spec.base !== 'hidden') out.push({ kind: 'range', key: 'legH', label: 'Altezza dello zoccolo', min: 3, max: 20, step: 1, unit: 'cm', value: spec.baseH });
+      return out;
+    }
     if (it.type !== 'kitchen-wall') {
       out.push({ kind: 'choice', key: 'legs', label: 'Base', value: spec.base, options: opt({ taper: 'Conici', metal: 'A slitta', block: 'A blocco', plinth: 'Zoccolo', hidden: 'Nessuna' }) });
       if (spec.base !== 'hidden') out.push({ kind: 'range', key: 'legH', label: 'Altezza della base', min: 3, max: Math.max(4, Math.min(30, Math.floor(it.h * 0.4))), step: 1, unit: 'cm', value: spec.baseH });

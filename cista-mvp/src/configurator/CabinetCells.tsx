@@ -35,6 +35,17 @@ function Face({ q, w, h, handle }: { q: CabCell; w: number; h: number; handle: b
         {q.k === 'dishwasher' && <path d={`M${w / 2 - 6} ${h * 0.6}q6 -14 12 0a6 6 0 0 1 -12 0`} {...line} opacity={0.5} />}
       </>
     );
+  if (q.k === 'washer' || q.k === 'dryer')
+    return (
+      <>
+        <path d={`M0 ${h * 0.18}H${w}`} {...line} />
+        <circle cx={w / 2} cy={h * 0.58} r={Math.min(w, h) * 0.28} {...line} strokeWidth={1.6} fill="currentColor" fillOpacity={0.16} />
+        {q.k === 'dryer' && <path d={`M${w * 0.38} ${h * 0.6}q${w * 0.06} -${h * 0.08} ${w * 0.12} 0t${w * 0.12} 0`} {...line} />}
+      </>
+    );
+  if (q.k === 'fridge') return <path d={`M0 ${h * 0.64}H${w}M${w * 0.85} ${h * 0.35}V${h * 0.58}M${w * 0.85} ${h * 0.7}V${h * 0.86}`} {...line} strokeWidth={1.6} />;
+  if (q.k === 'micro') return <path d={`M${w * 0.1} ${h * 0.2}H${w * 0.72}V${h * 0.8}H${w * 0.1}ZM${w * 0.84} ${h * 0.3}v${h * 0.1}M${w * 0.84} ${h * 0.6}v${h * 0.1}`} {...line} />;
+  if (q.k === 'gap') return <path d={`M0 0L${w} ${h}M${w} 0L0 ${h}`} {...line} opacity={0.3} strokeDasharray="4 4" />;
   if (q.k === 'hood') return <path d={`M0 ${h * 0.45}H${w}M${w * 0.3} ${h * 0.75}H${w * 0.7}`} {...line} />;
   const m = Math.max(1, n);
   return (
@@ -51,7 +62,7 @@ function Face({ q, w, h, handle }: { q: CabCell; w: number; h: number; handle: b
 
 const KindIcon = ({ k }: { k: CellKind }) => (
   <svg viewBox="-1 -1 36 36" width="30" height="30" aria-hidden="true">
-    <rect width="34" height="34" rx="2" fill={k === 'open' ? 'none' : 'currentColor'} fillOpacity=".08" stroke="currentColor" strokeWidth="1.3" />
+    <rect width="34" height="34" rx="2" fill={k === 'open' || k === 'gap' ? 'none' : 'currentColor'} fillOpacity=".08" stroke="currentColor" strokeWidth="1.3" />
     <Face q={{ k, h: 1, n: k === 'drawers' ? 3 : k === 'flap' ? 1 : 2 }} w={34} h={34} handle />
   </svg>
 );

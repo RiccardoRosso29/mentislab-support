@@ -23,6 +23,7 @@ export type Obstacle = {
 const FEMININE = new Set([
   'lavatrice', 'cucina', 'scrivania', 'sedia', 'libreria', 'scarpiera', 'credenza', 'poltrona', 'pianta', 'lampada',
   'base', 'mensola', 'doccia', 'vasca', 'televisione', 'porta', 'finestra', 'colonna', 'parete', 'chaise', 'tv',
+  'pattumiera', 'macchina', 'tenda', 'cassa', 'stampante', 'lavagna', 'asse', 'cyclette', 'cuccia', 'asciugatrice', 'panchina', 'isola', 'dispensa',
   'cappa', 'lavastoviglie', 'stufa', 'caldaia', 'presa', 'cassettiera', 'panca', 'specchiera', 'unità',
 ]);
 

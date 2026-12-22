@@ -18,7 +18,10 @@ import { RenderPill, RenderToasts } from './Renders';
 import ListPage from '../pages/ListPage';
 import UsageList, { issueSummary, useIssues } from '../editor/UsageList';
 import { dropRoom, placeItem } from '../model/placing';
-import { KINDS, kindsOf, searchKinds } from '../model/kinds';
+import { CATEGORIES, ROOMS, searchKinds, sectionsOf, type Kind } from '../model/kinds';
+import RunPanel from '../editor/RunPanel';
+import { isRun } from '../model/runs';
+import { BySwitch, useBy } from '../brand/ShelfBy';
 import { REAL_PRODUCTS } from '../model/features';
 import { KindShot } from '../brand/KindShot';
 import { Icon, type IconName } from '../brand/Drawings';
@@ -43,7 +46,7 @@ import type { FloorMaterial, Item, Product, Project, Vec } from '../model/types'
 
 const View3D = lazy(() => import('../editor/View3D'));
 
-type SheetId = 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'outdoor' | 'build' | 'edit' | 'products' | 'floor' | 'levels' | 'render' | null;
+type SheetId = 'run' | 'wallpaint' | 'rail' | 'roof' | 'usage' | 'add' | 'outdoor' | 'build' | 'edit' | 'products' | 'floor' | 'levels' | 'render' | null;
 
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   return (
@@ -199,21 +202,23 @@ type Scope = 'indoor' | 'outdoor';
 /** categorie dei prodotti veri che vanno fuori casa (tavoli da giardino, lettini, ombrelloni…) */
 const OUTDOOR_CATS = new Set(FURNITURE.filter((f) => f.group === 'Esterno' && f.catalog).map((f) => f.catalog!));
 
+const ROOM_PIC: Record<string, string> = { 'r-soggiorno': 'sofa', 'r-cucina': 'kitchen-base', 'r-camera': 'bed', 'r-cameretta': 'crib', 'r-studio': 'desk', 'r-bagno': 'bathtub', 'r-ingresso': 'coat-rack', 'r-lavanderia': 'washing-machine' };
+
 function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; replace?: Item; scope?: Scope }) {
   const rdef = replace ? defOf(replace.type) : undefined;
   const scope: Scope = scope0 ?? (rdef?.group === 'Esterno' ? 'outdoor' : 'indoor');
   const outdoor = scope === 'outdoor';
   const [tab, setTab] = useState<'real' | 'generic'>(REAL_PRODUCTS && replace?.productId && rdef?.catalog ? 'real' : 'generic');
-  const [cat, setCat] = useState<string>(replace ? ((tab === 'real' ? rdef?.catalog : undefined) ?? (outdoor ? (rdef?.sub ?? '') : (rdef?.group ?? ''))) : '');
+  const [cat, setCat] = useState<string>(replace ? ((tab === 'real' ? rdef?.catalog : undefined) ?? (outdoor ? (rdef?.sub ?? '') : (CATEGORIES.find((c) => c.sections.some((x) => x.ids.includes(rdef?.type ?? '')))?.id ?? ''))) : '');
   const pickProduct = (p: Product) => {
     if (replace) replaceWithProduct(replace.id, p);
     else addProduct(p);
     onDone();
   };
-  const pickGeneric = (type: string) => {
+  const pickGeneric = ({ type, patch }: Kind) => {
     // prima si configura: il catalogo resta aperto sotto, così chiudendo si torna a scegliere
-    if (replace) configureReplacement(replace.id, type, onDone);
-    else configureNew(type, { onDone });
+    if (replace) configureReplacement(replace.id, type, onDone, patch);
+    else configureNew(type, { onDone, patch });
   };
   const verb = replace ? 'Sostituisci' : 'Aggiungi';
   const [q, setQ] = useState('');
@@ -223,17 +228,23 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
     for (const p of products) if (CATALOG_LABEL[p.category]) n.set(p.category, (n.get(p.category) ?? 0) + 1);
     return [...n.entries()].sort((a, b) => b[1] - a[1]);
   }, [products]);
-  const groups = [...new Set(KINDS.filter((f) => f.group !== 'Esterno').map((f) => f.group))];
+  const [by, setBy] = useBy();
+  const groups: { id: string; label: string; pic: string }[] = outdoor
+    ? OUTDOOR_SUBS.map((g) => ({ id: g, label: g, pic: GROUP_PIC[g] }))
+    : by === 'type'
+      ? CATEGORIES
+      : ROOMS.map((x) => ({ ...x, pic: ROOM_PIC[x.id] }));
   const ql = q.trim().toLowerCase();
   const realShown = products
     .filter((p) => (ql ? `${p.title} ${p.retailer} ${CATALOG_LABEL[p.category] ?? ''}`.toLowerCase().includes(ql) : cat === 'all' || p.category === cat))
     .slice(0, 240);
-  const genShown = ql ? searchKinds(ql, outdoor) : outdoor ? kindsOf('Esterno', cat) : kindsOf(cat);
+  const sections = ql ? [{ title: '', kinds: searchKinds(ql, outdoor) }] : sectionsOf(cat);
+  const genShown = sections.flatMap((x) => x.kinds);
   const switchTab = (t: 'real' | 'generic') => {
     setTab(t);
     setCat('');
   };
-  const catTitle = tab === 'real' ? (cat === 'all' ? 'Tutti i prodotti' : CATALOG_LABEL[cat]) : cat;
+  const catTitle = tab === 'real' ? (cat === 'all' ? 'Tutti i prodotti' : CATALOG_LABEL[cat]) : (groups.find((g) => g.id === cat)?.label ?? cat);
   return (
     <>
       {replace && (
@@ -288,31 +299,36 @@ function AddSheet({ onDone, replace, scope: scope0 }: { onDone: () => void; repl
           </>
         )
       ) : !ql && !cat ? (
-        <div className="m-cats">
-          {(outdoor ? [...OUTDOOR_SUBS] : groups).map((g, i) => (
-            <CatTile key={g} pic={GROUP_PIC[g] ?? 'sideboard'} label={g} onClick={() => setCat(g)} testId={`m-group-${i}`} tone={(i % 5) + 1} />
-          ))}
-        </div>
+        <>
+          {!outdoor && <BySwitch by={by} onChange={setBy} />}
+          <div className="m-cats">
+            {groups.map((g, i) => (
+              <CatTile key={g.id} pic={g.pic} label={g.label} onClick={() => setCat(g.id)} testId={`m-group-${i}`} tone={(i % 5) + 1} />
+            ))}
+          </div>
+        </>
       ) : (
-        <div className="m-grid m-types">
-          {genShown.map((f) => (
-            <button
-              key={f.id}
-              className="m-type"
-              data-testid={`m-generic-${f.id}`}
-              onClick={() => pickGeneric(f.type)}
-            >
-              <KindShot type={f.type} size={84} />
-              <b>{f.label}</b>
-              {f.hint && <span>{f.hint}</span>}
-            </button>
+        <>
+          {sections.map((x) => (
+            <div key={x.title} className="shelf">
+              {x.title && <h4 className="shelf-h">{x.title}</h4>}
+              <div className="m-grid m-types">
+                {x.kinds.map((f) => (
+                  <button key={f.id} className="m-type" data-testid={`m-generic-${f.id}`} onClick={() => pickGeneric(f)}>
+                    <KindShot type={f.type} id={f.id} patch={f.patch} size={84} />
+                    <b>{f.label}</b>
+                    {f.hint && <span>{f.hint}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
           {!genShown.length && (
             <EmptyState scene="search" title="Nessun mobile con questo nome">
               Prova con un nome più semplice: letto, divano, armadio…
             </EmptyState>
           )}
-        </div>
+        </>
       )}
     </>
   );
@@ -599,7 +615,7 @@ function LevelsSheet({ onDone }: { onDone: () => void }) {
           Piano sotto
         </button>
       </div>
-      <p className="note">Per collegare i piani aggiungi una «Scala» da Interni › Generici › Ingresso e servizio.</p>
+      <p className="note">Per collegare i piani aggiungi una «Scala» da Interni › Ingresso e lavanderia.</p>
     </>
   );
 }
@@ -971,6 +987,7 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       {item && sel && tool === 'select' && !sheet && (
         <ItemRing
           actions={[
+            ...(isRun(item.type) ? [{ id: 'm-run', icon: 'attach' as const, label: 'Affianca un modulo', run: () => setSheet('run'), tone: 'brand' as const }] : []),
             { id: 'm-rotate', icon: 'rotate', label: 'Ruota di 90°', run: () => apply((p) => rotateSel(p, sel, 90)) },
             {
               id: 'm-dup',
@@ -1207,6 +1224,11 @@ export default function MobileEditor({ readOnlyHint, pane: pane0 = 'model' }: { 
       {sheet === 'wallpaint' && sel?.kind === 'wall' && (
         <Sheet title="Colore della parete" onClose={() => setSheet(null)} testId="m-sheet-wallpaint">
           <WallPaint wallId={sel.id} />
+        </Sheet>
+      )}
+      {sheet === 'run' && item && isRun(item.type) && (
+        <Sheet title="Affianca un modulo" onClose={() => setSheet(null)} testId="m-sheet-run">
+          <RunPanel item={item} />
         </Sheet>
       )}
       {sheet === 'edit' && (

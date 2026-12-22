@@ -160,6 +160,10 @@ export type Item = {
   style?: FurnitureStyle;
   /** personalizzazione fatta nel configuratore (forma e materiali), sopra lo stile */
   config?: FurnitureConfig;
+  /** modulo che nell'angolo è diventato ad angolo da solo: com'era prima, per tornarci quando lo si sposta via */
+  turned?: { type: string; w: number; d: number; config?: FurnitureConfig };
+  /** lati uniti ai moduli vicini: si calcola per disegnare (runs.ts), non si salva */
+  link?: { l?: boolean; r?: boolean };
 };
 
 /** scelte del configuratore: tutte facoltative, senza scelta vale quella del tipo e dello stile */
@@ -221,7 +225,7 @@ export type FurnitureConfig = {
 
 export type DoorStyle = 'plain' | 'slats' | 'shaker' | 'rattan' | 'mirror';
 /** vano di una colonna: a giorno, anta, anta in vetro, cassetti, ribalte; h = peso in altezza, n = ripiani o cassetti */
-export type CabCell = { k: 'open' | 'door' | 'glass' | 'drawers' | 'flap' | 'oven' | 'dishwasher' | 'hood'; h: number; n?: number };
+export type CabCell = { k: 'open' | 'door' | 'glass' | 'drawers' | 'flap' | 'oven' | 'dishwasher' | 'hood' | 'washer' | 'dryer' | 'fridge' | 'micro' | 'gap'; h: number; n?: number };
 /** `on`: che cosa c'è incassato nel piano sopra la colonna (cucine) */
 export type CabColumn = { w: number; cells: CabCell[]; on?: 'sink' | 'hob' };
 
