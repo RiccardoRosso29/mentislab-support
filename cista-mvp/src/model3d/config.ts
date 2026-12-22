@@ -2,6 +2,7 @@ import type { FurnitureConfig, Item } from '../model/types';
 import type { MaterialKey, ModelSpec } from './spec';
 import { softHead } from './bed';
 import { isSoft } from './meshModels';
+import { craftMats, craftOf, craftOpts, limitsOf } from './craft';
 
 /**
  * Personalizzazione del mobile: le scelte fatte nel configuratore, applicate sopra la scheda del tipo e dello stile.
@@ -9,11 +10,13 @@ import { isSoft } from './meshModels';
  */
 
 export type Choice<T> = { v: T; label: string };
+/** una voce della configurazione, oppure un'opzione propria del modello (dentro `x`) */
+export type ControlKey = keyof FurnitureConfig | `x.${string}`;
 export type Control =
-  | { kind: 'choice'; key: keyof FurnitureConfig; label: string; options: Choice<string>[]; value: string }
-  | { kind: 'range'; key: keyof FurnitureConfig; label: string; min: number; max: number; step: number; unit: string; value: number }
-  | { kind: 'count'; key: keyof FurnitureConfig; label: string; min: number; max: number; value: number }
-  | { kind: 'toggle'; key: keyof FurnitureConfig; label: string; value: boolean };
+  | { kind: 'choice'; key: ControlKey; label: string; options: Choice<string>[]; value: string }
+  | { kind: 'range'; key: ControlKey; label: string; min: number; max: number; step: number; unit: string; value: number }
+  | { kind: 'count'; key: ControlKey; label: string; min: number; max: number; value: number }
+  | { kind: 'toggle'; key: ControlKey; label: string; value: boolean };
 
 const METALS = new Set<MaterialKey>(['metallo-nero', 'metallo-cromo', 'ottone', 'metallo-bianco', 'metallo-antracite']);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -86,8 +89,11 @@ export function applyConfig(spec: ModelSpec, c: FurnitureConfig | undefined, it:
     if (c.pedestal) s.pedestal = c.pedestal;
     if (c.rows) s.pedDrawers = c.rows;
     if (c.handle) s.handle = c.handle;
+  } else if (s.family === 'craft') {
+    s.opt = { ...s.opt, ...c.x };
   } else if (s.family === 'seat') {
     if (c.back) s.back = c.back;
+    if (c.pad) s.pad = c.pad;
     if (c.armrests != null) s.arms = c.armrests;
     if (c.shape) s.shape = c.shape === 'round' ? 'round' : 'soft';
     if (c.legs && s.legs !== 'hidden' && ['taper', 'metal', 'block', 'pedestal'].includes(c.legs)) {
@@ -181,13 +187,27 @@ export function shapeControls(it: Item, spec: ModelSpec): Control[] {
     if (spec.legs === 'hidden') out.push({ kind: 'choice', key: 'shape', label: 'Forma', value: spec.shape, options: opt({ round: 'Tondo', soft: 'Quadrato' }) });
     else {
       const stool = it.type === 'stool';
-      if (it.type === 'chair' || stool) out.push({ kind: 'choice', key: 'back', label: 'Schienale', value: spec.back, options: stool ? (it.h > 60 ? opt({ none: 'Senza', low: 'Basso' }) : []) : opt({ curved: 'Legno curvo', slats: 'A stecche', soft: 'Imbottito', low: 'Basso' }) });
+      if (it.type === 'chair' || stool) out.push({ kind: 'choice', key: 'back', label: 'Schienale', value: spec.back, options: stool ? (it.h > 60 ? opt({ none: 'Senza', low: 'Basso' }) : []) : opt({ curved: 'Legno curvo', slats: 'A stecche', cane: 'Paglia di Vienna', soft: 'Imbottito', low: 'Basso' }) });
+      out.push({ kind: 'choice', key: 'pad', label: 'Piano della seduta', value: spec.pad ?? 'soft', options: opt({ soft: 'Imbottito', wood: 'Legno', cane: 'Paglia' }) });
       if (stool) out.push({ kind: 'choice', key: 'shape', label: 'Seduta', value: spec.shape, options: opt({ round: 'Tonda', soft: 'Quadrata' }) });
       out.push({ kind: 'choice', key: 'legs', label: 'Gambe', value: spec.legs, options: opt({ taper: 'Coniche', block: 'Quadre', metal: 'A slitta', ...(it.w < 70 ? { pedestal: 'Colonna' } : {}) }) });
       if (it.type === 'chair') out.push({ kind: 'toggle', key: 'armrests', label: 'Braccioli', value: spec.arms });
       if (spec.back !== 'none') out.push({ kind: 'range', key: 'seatH', label: 'Altezza della seduta', min: Math.min(40, Math.round(spec.seatH)), max: Math.max(Math.round(spec.seatH), Math.round(it.h - 15)), step: 1, unit: 'cm', value: spec.seatH });
     }
-    if (spec.shape !== 'round' || spec.legs === 'hidden') out.push({ kind: 'toggle', key: 'piping', label: 'Bordino cucito', value: spec.piping !== false });
+    if (softSeat(spec)) out.push({ kind: 'toggle', key: 'piping', label: 'Bordino cucito', value: spec.piping !== false });
+  } else if (spec.family === 'craft') {
+    const o = craftOpts(spec.kind, it, spec.opt);
+    for (const d of craftOf(spec.kind)!.opts) {
+      if (d.when && !d.when(o, it)) continue;
+      const base = { key: `x.${d.k}` as const, label: d.label };
+      const lim = limitsOf(d, it);
+      if ('of' in d) out.push({ kind: 'choice', ...base, value: String(o[d.k]), options: opt(d.of) });
+      else if ('on' in d) out.push({ kind: 'toggle', ...base, value: !!o[d.k] });
+      else if (lim && lim[1] > lim[0]) {
+        if ('count' in d) out.push({ kind: 'count', ...base, min: lim[0], max: lim[1], value: Number(o[d.k]) });
+        else out.push({ kind: 'range', ...base, min: Math.round(lim[0]), max: Math.round(lim[1]), step: 1, unit: d.k === 'tilt' ? '°' : 'cm', value: Number(o[d.k]) });
+      }
+    }
   } else if (spec.family === 'bed-frame') {
     out.push({ kind: 'choice', key: 'head', label: 'Testiera', value: spec.headStyle, options: opt({ soft: 'A cuscini', upholstered: 'A canali', panel: 'In legno', slats: 'A stecche', none: 'Senza' }) });
     if (spec.headStyle !== 'none') out.push({ kind: 'range', key: 'headH', label: 'Altezza della testiera', min: Math.min(Math.round(spec.headH), 60), max: Math.round(it.h), step: 1, unit: 'cm', value: spec.headH });
@@ -212,12 +232,16 @@ const family = (k: MaterialKey): MaterialKey[] | null =>
 const FRONT_LABEL: Record<string, string> = { chair: 'Seduta', stool: 'Seduta', bench: 'Seduta', 'dining-bench': 'Seduta', desk: 'Cassetti', wardrobe: 'Ante', sideboard: 'Ante', 'tv-unit': 'Ante', nightstand: 'Cassetti', dresser: 'Cassetti', 'shoe-cabinet': 'Ante', armchair: 'Rivestimento' };
 /** imbottiti: struttura e cuscini cambiano insieme */
 const ONE_COVER = new Set(['sofa', 'sofa-chaise', 'sofa-bed', 'armchair', 'pouf']);
-/** modelli in cui il rivestimento o il corpo hanno materiali propri (piante, tappeti, elettrodomestici…) */
-const NO_MATS = new Set(['rug', 'plant', 'tv', 'washing-machine', 'fridge', 'toilet', 'bidet', 'shower', 'bathtub', 'drying-rack', 'stairs']);
+/** la seduta ha una parte in tessuto (cuscino, schienale o pouf)? */
+const softSeat = (s: Extract<ModelSpec, { family: 'seat' }>) => s.legs === 'hidden' || (s.pad ?? 'soft') === 'soft' || s.back === 'soft' || s.back === 'low';
 
 /** quali materiali si possono scegliere per questo mobile: solo quelli che nel modello si vedono davvero */
-export function matControls(it: Pick<Item, 'type'>, spec: ModelSpec): MatControl[] {
-  if (NO_MATS.has(it.type)) return [];
+export function matControls(it: Pick<Item, 'type' | 'w' | 'd' | 'h'>, spec: ModelSpec): MatControl[] {
+  if (spec.family === 'craft')
+    return craftMats(spec.kind, craftOpts(spec.kind, it, spec.opt)).flatMap((p) => {
+      const value = spec.mats[p.key];
+      return value ? [{ ...p, value, options: p.options.includes(value) ? p.options : [value, ...p.options] }] : [];
+    });
   const { body, detail } = spec.mats;
   const front = spec.mats.front;
   const out: MatControl[] = [];
@@ -232,7 +256,7 @@ export function matControls(it: Pick<Item, 'type'>, spec: ModelSpec): MatControl
   } else if (ONE_COVER.has(it.type)) add('body', 'Rivestimento', body);
   else {
     add('body', isSoft(body) ? 'Rivestimento' : 'Struttura', body);
-    if (front) add('front', FRONT_LABEL[it.type] ?? 'Frontali', front);
+    if (front && !(spec.family === 'seat' && !softSeat(spec))) add('front', FRONT_LABEL[it.type] ?? 'Frontali', front);
   }
   const legless = (spec.family === 'seat' && spec.legs === 'hidden') || (spec.family === 'bed-frame' && spec.legs === 'hidden');
   if (detail && !legless) add('detail', ['sofa', 'sofa-chaise', 'sofa-bed', 'armchair', 'bed', 'bed-single'].includes(it.type) ? 'Piedini' : 'Gambe e dettagli', detail);
@@ -245,10 +269,16 @@ export const setMat = (it: Pick<Item, 'type'>, c: FurnitureConfig | undefined, k
 
 /** le voci che lo stile decide: scegliendo uno stile si azzerano, le altre (misure interne, ripiani…) restano */
 const STYLE_KEYS: (keyof FurnitureConfig)[] = ['body', 'front', 'detail', 'arm', 'armW', 'legs', 'handle', 'head', 'pillowTint', 'doorStyle', 'back', 'edge'];
-export function configForStyle(c: FurnitureConfig | undefined): FurnitureConfig | undefined {
+export function configForStyle(c: FurnitureConfig | undefined, type = ''): FurnitureConfig | undefined {
   if (!c) return undefined;
   const r = { ...c };
   for (const k of STYLE_KEYS) delete r[k];
+  if (r.x) {
+    // delle opzioni del modello si azzerano solo quelle che gli stili decidono
+    const own = new Set(Object.values(craftOf(type)?.styles ?? {}).flatMap((s) => Object.keys(s ?? {})));
+    r.x = Object.fromEntries(Object.entries(r.x).filter(([k]) => !own.has(k)));
+    if (!Object.keys(r.x).length) delete r.x;
+  }
   return Object.keys(r).length ? r : undefined;
 }
 

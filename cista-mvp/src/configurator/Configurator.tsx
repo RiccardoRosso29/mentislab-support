@@ -25,7 +25,7 @@ import type { Dims } from '../model3d/build';
 import { LAB_VIEWS, Orbit, Quotes, type LabView } from '../pages/ModelLab';
 import { placeItem } from '../model/placing';
 import { startsOf, switchType } from '../model/kinds';
-import { KindShot } from '../brand/KindShot';
+import { KindShot, OptionShot } from '../brand/KindShot';
 import CabinetCells from './CabinetCells';
 import { closeConfigurator, placeDraft, type Draft } from './store';
 import Glyph from './glyphs';
@@ -147,14 +147,14 @@ function Toggle({ label, hint, value, onChange, id }: { label: string; hint?: st
   );
 }
 
-function Choices({ label, k, options, value, onPick }: { label: string; k: string; options: { v: string; label: string }[]; value: string; onPick: (v: string) => void }) {
+function Choices({ label, k, options, value, onPick, shot }: { /** foto del modello con quella scelta, al posto del disegnino */ shot?: { it: Item; opt: string }; label: string; k: string; options: { v: string; label: string }[]; value: string; onPick: (v: string) => void }) {
   return (
     <div className="cfg-block">
       <p className="cfg-label">{label}</p>
       <div className="cfg-cards" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onPick(o.v)} data-testid={`cfg-${k}-${o.v}`}>
-            <Glyph k={k} v={o.v} />
+            {shot ? <OptionShot type={shot.it.type} opts={shot.it.config?.x} k={shot.opt} v={o.v} /> : <Glyph k={k} v={o.v} />}
             {o.label}
           </button>
         ))}
@@ -291,18 +291,22 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
     size({ w: x.w, ...(x.d ? { d: x.d } : {}) });
   };
   const param = (k: string, v: number) => setIt((p) => ({ ...p, params: { ...p.params, [k]: v } }));
+  /** le opzioni proprie del modello stanno dentro `x`, le altre sono voci della configurazione */
+  const choose = (key: Control['key'], v: string | number | boolean) =>
+    setIt((p) => ({ ...p, config: key.startsWith('x.') ? { ...p.config, x: { ...p.config?.x, [key.slice(2)]: v } } : { ...p.config, [key]: v, ...(key === 'arm' ? { armW: undefined } : {}) } }));
   const control = (c: Control) => {
-    if (c.kind === 'choice') return <Choices key={c.key} label={c.label} k={c.key} options={c.options} value={c.value} onPick={(v) => cfg({ [c.key]: v, ...(c.key === 'arm' ? { armW: undefined } : {}) } as Partial<FurnitureConfig>)} />;
-    if (c.kind === 'range') return <Slider key={c.key} id={c.key} label={c.label} value={Math.round(c.value)} min={c.min} max={Math.max(c.min, c.max)} step={c.step} unit={c.unit} onChange={(v) => cfg({ [c.key]: Math.min(c.max, Math.max(c.min, v)) })} />;
-    if (c.kind === 'count') return <Stepper key={c.key} id={c.key} label={c.label} value={c.value} min={c.min} max={c.max} onChange={(v) => cfg({ [c.key]: v })} />;
-    return <Toggle key={c.key} id={c.key} label={c.label} value={c.value} onChange={(v) => cfg({ [c.key]: v })} />;
+    const id = c.key.replace('x.', '');
+    if (c.kind === 'choice') return <Choices key={c.key} label={c.label} k={id} options={c.options} value={c.value} onPick={(v) => choose(c.key, v)} shot={c.key.startsWith('x.') ? { it, opt: id } : undefined} />;
+    if (c.kind === 'range') return <Slider key={c.key} id={id} label={c.label} value={Math.round(c.value)} min={c.min} max={Math.max(c.min, c.max)} step={c.step} unit={c.unit} onChange={(v) => choose(c.key, Math.min(c.max, Math.max(c.min, v)))} />;
+    if (c.kind === 'count') return <Stepper key={c.key} id={id} label={c.label} value={c.value} min={c.min} max={c.max} onChange={(v) => choose(c.key, v)} />;
+    return <Toggle key={c.key} id={id} label={c.label} value={c.value} onChange={(v) => choose(c.key, v)} />;
   };
 
   const changed = it !== orig && JSON.stringify(it) !== JSON.stringify(orig);
   const apply = () => {
     if (fresh) {
       placeDraft(it, roomId);
-      if (allStyle) useStore.getState().apply((q) => ({ ...q, items: q.items.map((i) => (!i.productId && i.id !== it.id && styleApplies(i.type) ? { ...i, style: it.style, color: undefined, config: configForStyle(i.config) } : i)) }), false);
+      if (allStyle) useStore.getState().apply((q) => ({ ...q, items: q.items.map((i) => (!i.productId && i.id !== it.id && styleApplies(i.type) ? { ...i, style: it.style, color: undefined, config: configForStyle(i.config, i.type) } : i)) }), false);
     } else if (changed || draft || allStyle || twins)
       useStore.getState().apply((p) => {
         let q = swap(p, it);
@@ -312,7 +316,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
               const next = { ...o, w: it.w, d: it.d, h: it.h, color: it.color, style: it.style, config: it.config, params: it.params };
               q = swap(q, resizeItem(q, o, next));
             }
-        if (allStyle) q = { ...q, items: q.items.map((i) => (!i.productId && i.id !== it.id && styleApplies(i.type) ? { ...i, style: it.style, color: undefined, config: configForStyle(i.config) } : i)) };
+        if (allStyle) q = { ...q, items: q.items.map((i) => (!i.productId && i.id !== it.id && styleApplies(i.type) ? { ...i, style: it.style, color: undefined, config: configForStyle(i.config, i.type) } : i)) };
         return q;
       });
     track('configurator_applied', { type: it.type, fit: fit.level });
@@ -468,7 +472,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
             onPick={(v) => setIt((p) => ({ ...p, config: setMat(p, p.config, m.key, v), color: m.key === 'detail' ? p.color : undefined }))}
           />
         ))}
-        <Colors id="cfg-color" label={spec?.family === 'bed-frame' ? 'Colore della struttura' : 'Colore'} value={it.color} natural="Naturale" onPick={(c) => up({ color: c })} />
+        {(spec?.family !== 'craft' || mats.some((m) => m.key !== 'detail')) && <Colors id="cfg-color" label={spec?.family === 'bed-frame' ? 'Colore della struttura' : 'Colore'} value={it.color} natural="Naturale" onPick={(c) => up({ color: c })} />}
         {spec?.family === 'sofa' && it.type !== 'armchair' && spec.pillows !== false && spec.pillows !== 0 && (
           <Colors id="cfg-pillow" label="Cuscini decorativi" value={it.config?.pillowTint} natural="Lana" onPick={(c) => cfg({ pillowTint: c })} />
         )}
@@ -480,7 +484,7 @@ export default function Configurator({ id, draft }: { id?: string; draft?: Draft
         <>
           <div className="cfg-styles" role="radiogroup" aria-label="Stile">
             {FURNITURE_STYLES.map((st) => (
-              <button key={st.id} role="radio" aria-checked={(it.style ?? 'moderno') === st.id} onClick={() => setIt((p) => ({ ...p, style: st.id, color: undefined, config: configForStyle(p.config) }))} data-testid={`style-${st.id}`}>
+              <button key={st.id} role="radio" aria-checked={(it.style ?? 'moderno') === st.id} onClick={() => setIt((p) => ({ ...p, style: st.id, color: undefined, config: configForStyle(p.config, p.type) }))} data-testid={`style-${st.id}`}>
                 <span style={{ background: `linear-gradient(135deg, ${st.swatch[0]} 50%, ${st.swatch[1]} 50%)` }} />
                 <b>{st.label}</b>
                 <small>{st.hint}</small>

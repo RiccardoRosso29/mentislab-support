@@ -38,7 +38,8 @@ describe('modelli a pezzi componibili', () => {
   it('quali mobili sono montati con i pezzi in tessuto simulato', () => {
     for (const t of ['sofa', 'sofa-chaise', 'sofa-bed', 'armchair'] as const) expect(meshRuleFor(t)?.id).toBe('sofa');
     for (const t of ['bed', 'bed-single'] as const) expect(meshRuleFor(t)?.id).toBe('bed');
-    for (const t of ['chair', 'wardrobe', 'rug'] as const) expect(meshRuleFor(t)).toBeNull();
+    for (const t of ['chair', 'stool', 'bench', 'pouf', 'out-sofa', 'office-chair'] as const) expect(meshRuleFor(t)?.id).toBe('seat');
+    for (const t of ['wardrobe', 'rug', 'fridge'] as const) expect(meshRuleFor(t)).toBeNull();
   });
 
   it('letti e poltrone montati occupano le misure del mobile, a qualunque misura', () => {

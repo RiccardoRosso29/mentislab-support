@@ -6,6 +6,7 @@ import { MAT_TEX, waitTexture } from './texlib';
 import { buildBedKit } from './bedKit';
 import { buildObject, LOOKS, materialFor } from './three';
 import { buildSofaKit } from './sofaKit';
+import { buildSeatKit } from './seatKit';
 
 /**
  * Modelli 3D nostri a pezzi componibili (scripts/models): imbottiti e biancheria con il tessuto simulato.
@@ -23,7 +24,7 @@ const BINS = import.meta.glob('../assets/models/*/mesh.bin', { eager: true, quer
 const JPGS = import.meta.glob('../assets/models/*/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const metaOf = (id: string) => METAS[`../assets/models/${id}/meta.json`];
 
-export type MeshModelId = 'sofa' | 'bed';
+export type MeshModelId = 'sofa' | 'bed' | 'seat';
 type Rule = {
   id: MeshModelId;
 };
@@ -40,6 +41,7 @@ const RULES: Partial<Record<Item['type'], Rule>> = {
   bed: { id: 'bed' },
   'bed-single': { id: 'bed' },
   armchair: { id: 'sofa' },
+  ...Object.fromEntries((['chair', 'stool', 'bench', 'dining-bench', 'pouf', 'office-chair', 'piano', 'vanity-table', 'crib', 'out-chair', 'out-sofa', 'out-armchair', 'sunbed', 'hanging-chair', 'hammock', 'daybed', 'garden-bench', 'basket', 'storage-box'] as Item['type'][]).map((t) => [t, { id: 'seat' as const }])),
 };
 
 export function meshRuleFor(type: Item['type']): Rule | null {
@@ -230,6 +232,7 @@ export function modelMaterial(key: MaterialKey, tint: string | undefined, base: 
 /** il mobile realistico secondo la sua scheda: montato a pezzi (divani) o adattato alle misure (gli altri) */
 export function buildRealistic(base: Base, rule: Rule, dims: Dims, spec: ModelSpec, tint?: string): THREE.Group {
   if (rule.id === 'bed' && spec.family === 'bed-frame') return buildBedKit(base, spec, dims, tint);
+  if (rule.id === 'seat') return buildSeatKit(base, spec, dims, tint);
   if (spec.family === 'sofa') return buildSofaKit(base, spec, dims, tint);
   return buildObject(spec, dims, { tint });
 }

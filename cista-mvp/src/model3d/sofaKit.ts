@@ -178,7 +178,7 @@ export function spanMap(lo: number, hi: number, [t0, t1]: Span, e: number) {
 const M = 0.01;
 
 /** pezzo da montare con il suo materiale: vale per il divano e per gli altri kit (letto) */
-export type Mount = { node: string; x: Span; y: Span; z: Span; e: [number, number, number]; key: MaterialKey; tint?: string; wood?: boolean; near?: boolean; flip?: [boolean, boolean]; tilt?: number; yaw?: number; /** usa il riquadro di un altro pezzo: il plaid segue il piumone */ like?: string };
+export type Mount = { node: string; x: Span; y: Span; z: Span; e: [number, number, number]; key: MaterialKey; tint?: string; wood?: boolean; near?: boolean; flip?: [boolean, boolean]; tilt?: number; yaw?: number; /** curvatura (cm): i lati vengono avanti, come uno schienale avvolgente */ bend?: number; /** senza bordino cucito */ plain?: boolean; /** usa il riquadro di un altro pezzo: il plaid segue il piumone */ like?: string };
 
 export function buildSofaKit(base: Base, s: Sofa & Pick<ModelSpec, 'mats'>, dims: Dims, tint?: string): THREE.Group {
   const soft = (k: MaterialKey | undefined): MaterialKey | undefined => (k && isSoft(k) ? k : undefined);
@@ -207,7 +207,7 @@ export function mountKit(base: Base, id: MeshModelId, list: Mount[], piping = tr
     const pivot = pl.tilt || pl.yaw ? [(pl.x[0] + pl.x[1]) / 2, pl.y[0], (pl.z[0] + pl.z[1]) / 2] : [0, 0, 0];
     const [mx, mz] = pl.flip ?? [false, false];
     for (const p of base.parts) {
-      if (p.g.node !== pl.node || (p.g.pipe && !piping)) continue;
+      if (p.g.node !== pl.node || (p.g.pipe && (!piping || pl.plain))) continue;
       const n = p.g.v;
       const pos = new Float32Array(n * 3);
       const nor = new Float32Array(n * 3);
@@ -224,6 +224,13 @@ export function mountKit(base: Base, id: MeshModelId, list: Mount[], piping = tr
           c[a] = maps[a].f(q);
           v[a] = (p.nor[i * 3 + a] / maps[a].slope(q)) * sign[a];
           l += v[a] * v[a];
+        }
+        if (pl.bend) {
+          const hw = (pl.x[1] - pl.x[0]) / 2;
+          const u = (c[0] - cx / 2) / hw;
+          c[1] += pl.bend * u * u;
+          v[0] -= ((2 * pl.bend * u) / hw) * v[1];
+          l = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
         }
         if (mx) c[0] = cx - c[0];
         if (mz) c[2] = cz - c[2];

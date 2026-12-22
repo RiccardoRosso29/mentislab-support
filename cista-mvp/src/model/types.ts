@@ -207,10 +207,12 @@ export type FurnitureConfig = {
   /** cassettiera sotto la scrivania */
   pedestal?: 'none' | 'left' | 'right' | 'both';
   /** sedie e sgabelli */
-  back?: 'none' | 'low' | 'soft' | 'curved' | 'slats';
+  back?: 'none' | 'low' | 'soft' | 'curved' | 'slats' | 'cane';
+  /** seduta imbottita, di legno o in paglia di Vienna */
+  pad?: 'soft' | 'wood' | 'cane';
   armrests?: boolean;
-  /** lampade */
-  shade?: 'cone' | 'drum' | 'dome' | 'globe';
+  /** opzioni proprie del modello (craft/*): ogni tipo dichiara le sue */
+  x?: Record<string, string | number | boolean>;
 };
 
 export type DoorStyle = 'plain' | 'slats' | 'shaker' | 'rattan' | 'mirror';

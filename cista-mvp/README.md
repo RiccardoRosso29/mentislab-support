@@ -40,6 +40,13 @@ Le misure con fiducia < 0,8 compaiono nella pagina `#revisione`, dove si corregg
 
 Il mercato (Italia di default, Spagna selezionabile nel piè di pagina) decide quali schede si vedono, in base al dominio del negozio.
 
+## Modelli 3D
+
+Ogni mobile è costruito dalle sue misure e dalle opzioni scelte, mai stirato. Divani, letti, sedie, tavoli e contenitori hanno
+le loro famiglie in `src/model3d/`; lampade, bagno, elettrodomestici, piante, esterni e tutto il resto stanno in
+`src/model3d/craft/`: un tipo = materiali, opzioni, varianti per stile e una funzione `make`. Aggiungendo un'opzione lì,
+la pagina Configura mostra da sola il comando con la sua foto. I cuscini in tessuto simulato nascono da `scripts/models/`.
+
 ## Variabili d'ambiente
 
 **Prodotti dei negozi: spenti.** Per ora l'app ha solo mobili nostri, da configurare. Catalogo, schede, abbinamenti e pagine

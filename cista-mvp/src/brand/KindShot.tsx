@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { newItem } from '../model/furniture';
+import type { FurnitureConfig, Item } from '../model/types';
+import { craftOf } from '../model3d/craft';
 import { genericModel } from '../model3d/generic';
 import { productShot } from '../model3d/thumbs';
 import { FurniturePic } from './FurnitureIcons';
 
-/** foto del nostro modello 3D per una voce del catalogo; finché non è pronta (o se il tipo non ce l'ha) c'è il disegno */
-export function KindShot({ type, size = 56, className }: { type: string; size?: number; className?: string }) {
-  const m = useMemo(() => genericModel(newItem(type, 0, 0)), [type]);
+type Props = { type: string; size?: number; className?: string };
+
+/** foto del nostro modello 3D; finché non è pronta (o se il tipo non ce l'ha) c'è il disegno */
+function Shot({ type, size = 56, className, x }: Props & { x?: FurnitureConfig['x'] }) {
+  const key = x ? `kind:${type}:${JSON.stringify(x)}` : `kind:${type}`;
+  const m = useMemo(() => genericModel({ ...newItem(type as Item['type'], 0, 0), ...(x ? { config: { x } } : {}) }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [src, setSrc] = useState<string | null>(null);
   const [seen, setSeen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -21,16 +26,26 @@ export function KindShot({ type, size = 56, className }: { type: string; size?: 
   useEffect(() => {
     if (!m || !seen) return;
     let alive = true;
-    productShot(`kind:${type}`, m.spec, m.dims, { type })
+    productShot(key, m.spec, m.dims, { type: type as Item['type'] })
       .then((u) => alive && setSrc(u))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [m, seen, type]);
+  }, [m, seen, key, type]);
   return (
     <span ref={ref} className={`kshot ${className ?? ''}`} style={{ '--ks': `${size}px` } as React.CSSProperties} aria-hidden="true">
       {src ? <img src={src} alt="" /> : <FurniturePic type={type} size={Math.round(size * 0.8)} />}
     </span>
   );
+}
+
+/** foto di una voce del catalogo */
+export const KindShot = (p: Props) => <Shot {...p} />;
+
+/** foto del modello di partenza con una sola opzione cambiata; se l'opzione dipende da altre scelte, porta con sé anche quelle */
+export function OptionShot({ type, opts, k, v }: { type: string; opts?: FurnitureConfig['x']; k: string; v: string }) {
+  const defs = craftOf(type)?.opts ?? [];
+  const base = defs.find((d) => d.k === k)?.when ? Object.fromEntries(Object.entries(opts ?? {}).filter(([q]) => defs.some((d) => d.k === q && 'of' in d))) : {};
+  return <Shot type={type} size={64} x={{ ...base, [k]: v }} />;
 }

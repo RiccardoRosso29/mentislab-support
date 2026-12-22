@@ -48,6 +48,18 @@ const LIMITS: Record<string, { w?: Range; d?: Range; h?: Range }> = {
   desk: { w: { min: 70, max: 260 }, d: { min: 45, max: 100 }, h: { min: 65, max: 125 } },
   bed: { w: { min: 125, max: 220 }, d: { min: 180, max: 240 }, h: { min: 40, max: 160 } },
   'bed-single': { w: { min: 75, max: 135 }, d: { min: 170, max: 240 }, h: { min: 40, max: 160 } },
+  toilet: { w: { min: 33, max: 45 }, d: { min: 46, max: 75 }, h: { min: 75, max: 120 } },
+  bidet: { w: { min: 33, max: 45 }, d: { min: 46, max: 65 } },
+  vanity: { w: { min: 45, max: 200 }, d: { min: 35, max: 60 }, h: { min: 78, max: 110 } },
+  bathtub: { w: { min: 120, max: 200 }, d: { min: 65, max: 110 }, h: { min: 48, max: 70 } },
+  shower: { w: { min: 70, max: 200 }, d: { min: 70, max: 120 }, h: { min: 185, max: 220 } },
+  'washing-machine': { w: { min: 40, max: 70 }, d: { min: 40, max: 70 }, h: { min: 80, max: 95 } },
+  dryer: { w: { min: 40, max: 70 }, d: { min: 40, max: 70 }, h: { min: 80, max: 95 } },
+  fridge: { w: { min: 50, max: 125 }, d: { min: 55, max: 85 }, h: { min: 85, max: 210 } },
+  'oven-column': { w: { min: 50, max: 90 }, d: { min: 50, max: 70 }, h: { min: 180, max: 260 } },
+  'office-chair': { w: { min: 50, max: 80 }, d: { min: 50, max: 80 }, h: { min: 85, max: 135 } },
+  crib: { w: { min: 50, max: 85 }, d: { min: 85, max: 150 }, h: { min: 75, max: 110 } },
+  piano: { w: { min: 110, max: 165 }, h: { min: 80, max: 135 } },
 };
 
 /** corsa dei cursori: misure sensate per il tipo di mobile (scrivendo il numero si può andare oltre) */

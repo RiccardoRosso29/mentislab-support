@@ -9,7 +9,7 @@ import { latheGeometry, leavesGeometry } from './organic';
 
 const M = 0.01; // cm → m
 
-type Look = { color: string; rough: number; metal?: number; tex?: 'wood' | 'fabric' | 'grain-light' | 'noise'; opacity?: number };
+type Look = { color: string; rough: number; metal?: number; tex?: 'wood' | 'fabric' | 'grain-light' | 'noise' | 'cane' | 'wicker'; opacity?: number };
 
 export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   'laminato-bianco': { label: 'Laminato bianco', color: '#f1f0eb', rough: 0.55, tex: 'noise' },
@@ -40,6 +40,9 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   ottone: { label: 'Ottone', color: '#c9a45c', rough: 0.3, metal: 1 },
   'velluto-blu': { label: 'Velluto blu', color: '#2f4462', rough: 0.9, tex: 'fabric' },
   teak: { label: 'Teak', color: '#a4754a', rough: 0.7, tex: 'wood' },
+  intreccio: { label: 'Intreccio naturale', color: '#c6a476', rough: 0.65, tex: 'wicker' },
+  'intreccio-scuro': { label: 'Intreccio antracite', color: '#5a5a59', rough: 0.6, tex: 'wicker' },
+  paglia: { label: 'Paglia di Vienna', color: '#cfb287', rough: 0.7, tex: 'cane' },
   rattan: { label: 'Rattan intrecciato', color: '#b99467', rough: 0.85, tex: 'fabric' },
   'tessuto-esterno': { label: 'Tessuto da esterno', color: '#e3ddd0', rough: 1, tex: 'fabric' },
   'metallo-antracite': { label: 'Alluminio antracite', color: '#3c4044', rough: 0.45, metal: 0.4 },
@@ -64,10 +67,17 @@ export const LOOKS: Record<MaterialKey, Look & { label: string }> = {
   ciliegio: { label: 'Ciliegio', color: '#b06f48', rough: 0.55, tex: 'wood' },
   'rovere-nero': { label: 'Rovere tinto nero', color: '#2c2926', rough: 0.6, tex: 'wood' },
   bambu: { label: 'Bambù', color: '#d6b77e', rough: 0.6, tex: 'wood' },
+  opale: { label: 'Vetro opalino', color: '#fbf6ea', rough: 0.25 },
+  led: { label: 'Luce', color: '#fff3dc', rough: 0.6 },
+  smalto: { label: 'Laccato', color: '#c8cfc4', rough: 0.3 },
+  marmo: { label: 'Marmo', color: '#efeeea', rough: 0.2 },
+  velo: { label: 'Velo', color: '#f7f4ec', rough: 1, opacity: 0.5 },
+  rete: { label: 'Rete', color: '#2a2c2f', rough: 0.9, opacity: 0.72 },
+  inox: { label: 'Acciaio satinato', color: '#c3c6c8', rough: 0.38, metal: 0.85 },
 };
 
 /** ripetizione della texture in cm */
-const REP: Record<NonNullable<Look['tex']>, number> = { wood: 120, 'grain-light': 120, fabric: 25, noise: 60 };
+const REP: Record<NonNullable<Look['tex']>, number> = { wood: 120, 'grain-light': 120, fabric: 25, noise: 60, cane: 6, wicker: 11 };
 
 const texCache = new Map<string, THREE.Texture>();
 function texture(kind: NonNullable<Look['tex']>, color: string): THREE.Texture | null {
@@ -101,6 +111,47 @@ function texture(kind: NonNullable<Look['tex']>, color: string): THREE.Texture |
       }
       g.stroke();
     }
+  } else if (kind === 'cane') {
+    // paglia di Vienna: coppie di fili dritti, incrociate in diagonale; nei fori si vede scuro
+    g.fillStyle = 'rgba(70,45,20,.82)';
+    g.fillRect(0, 0, S, S);
+    const q = S / 4;
+    const line = (x0: number, y0: number, x1: number, y1: number, w: number) => {
+      for (const [c0, lw] of [['rgba(60,35,15,.55)', w + S / 90], [color, w]] as [string, number][]) {
+        g.strokeStyle = c0;
+        g.lineWidth = lw;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1, y1);
+        g.stroke();
+      }
+    };
+    for (let k = -4; k <= 8; k++) {
+      line(k * q, 0, k * q + S, S, S / 34);
+      line(k * q, 0, k * q - S, S, S / 34);
+    }
+    for (let k = 0; k <= 4; k++) for (const e of [-1, 1]) line(0, k * q + q / 2 + e * S / 40, S, k * q + q / 2 + e * S / 40, S / 34);
+    for (let k = 0; k <= 4; k++) for (const e of [-1, 1]) line(k * q + q / 2 + e * S / 40, 0, k * q + q / 2 + e * S / 40, S, S / 34);
+  } else if (kind === 'wicker') {
+    // intreccio di fibra: fasce piatte che passano sopra e sotto, ognuna più scura dove si infila sotto le altre
+    const n = 8;
+    const q = S / n;
+    for (let a = 0; a < n; a++)
+      for (let b = 0; b < n; b++) {
+        const flat = (a + b) % 2 === 0;
+        const x = a * q;
+        const y = b * q;
+        const along = flat ? g.createLinearGradient(x, 0, x + q, 0) : g.createLinearGradient(0, y, 0, y + q);
+        for (const [t, v] of [[0, 0.5], [0.25, 0.08], [0.5, 0], [0.75, 0.08], [1, 0.5]]) along.addColorStop(t, `rgba(30,18,8,${v})`);
+        g.fillStyle = along;
+        g.fillRect(x, y, q, q);
+        g.fillStyle = `rgba(255,245,225,${0.05 + rnd() * 0.12})`;
+        if (flat) g.fillRect(x + q * 0.2, y + q * 0.25, q * 0.6, q * 0.2);
+        else g.fillRect(x + q * 0.25, y + q * 0.2, q * 0.2, q * 0.6);
+        g.fillStyle = 'rgba(25,15,8,.42)';
+        if (flat) g.fillRect(x, y, q, 2), g.fillRect(x, y + q - 2, q, 2);
+        else g.fillRect(x, y, 2, q), g.fillRect(x + q - 2, y, 2, q);
+      }
   } else if (kind === 'fabric') {
     // trama: puntinato fine + righe incrociate leggere
     const img = g.getImageData(0, 0, S, S);
@@ -144,7 +195,7 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
   // laccati e laminati lucidi: un velo trasparente sopra (clearcoat) come la vernice vera; tessuti: sheen
   const glossy = !fabric && !look.metal && look.rough < 0.4;
   // texture fotografica (Poly Haven, CC0): colore, rilievo e ruvidezza veri; intanto la trama disegnata
-  const photo = pbr ? pbrMaps(pbr, look.tex ? texture(look.tex, color) : null, tint) : null;
+  const photo = pbr ? pbrMaps(pbr, look.tex ? texture(look.tex, pbr.mode === 'tint' || tint ? '#ffffff' : color) : null, tint) : null;
   const tinted = !!photo && (pbr!.mode === 'tint' || !!tint);
   const map = photo ? photo.map : look.tex ? texture(look.tex, color) : null;
   const m = new THREE.MeshPhysicalMaterial({
@@ -170,6 +221,11 @@ export function materialFor(key: MaterialKey, tint?: string): THREE.MeshStandard
   if (key === 'brace') {
     m.emissive = new THREE.Color('#ff6a1a');
     m.emissiveIntensity = 1.6;
+  }
+  // le lampade: paralume opalino appena luminoso, diffusore acceso
+  if (key === 'opale' || key === 'led') {
+    m.emissive = new THREE.Color(key === 'led' ? '#ffe2b0' : '#ffedcf');
+    m.emissiveIntensity = key === 'led' ? 0.9 : 0.22;
   }
   matCache.set(ck, m);
   return m;
@@ -226,7 +282,7 @@ function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
     const r = (Math.min(p.w, p.d) / 2) * M;
     return new THREE.CylinderGeometry(r * (p.shape === 'taper' ? p.taper ?? 0.7 : 1), r, h, 24);
   }
-  if (p.shape === 'lathe') return latheGeometry(w, h, d, p.prof ?? [1, 1], !!p.open);
+  if (p.shape === 'lathe') return latheGeometry(w, h, d, p.prof ?? [1, 1], !!p.open || !!p.hollow, p.hollow ? 0.025 : 0.06, !p.hollow);
   if (p.shape === 'leaves') return leavesGeometry(w, h, d, p.leaf ?? 'crown', p.seed ?? 1);
   if (isShape(p)) {
     const g = shapeGeometry(p, w / M, h / M, d / M);
@@ -234,14 +290,14 @@ function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
     return g.scale(M, M, M);
   }
   if (p.shape === 'rbox') {
-    const g = new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, (p.r ?? 1) * M));
+    const g = new RoundedBoxGeometry(w, h, d, (p.r ?? 1) > 2 ? 3 : (p.r ?? 1) > 0.5 ? 2 : 1, Math.max(0.001, (p.r ?? 1) * M));
     scaleBoxUV(g, p, rep);
     return g;
   }
   // anche i pannelli «dritti» hanno lo spigolo appena arrotondato (3 mm) come un pannello vero:
   // la luce lo prende e il mobile smette di sembrare fatto di scatole
   const minCm = Math.min(p.w, p.d, p.h);
-  const g = minCm >= 0.9 && p.mat !== 'fessura' ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.3, minCm * 0.3) * M) : new THREE.BoxGeometry(w, h, d);
+  const g = minCm >= 0.9 && p.mat !== 'fessura' ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.3, minCm * 0.3) * M) : new THREE.BoxGeometry(w, h, d);
   scaleBoxUV(g, p, rep);
   return g;
 }
@@ -280,7 +336,7 @@ function mergeByMaterial(meshes: THREE.Mesh[], g: THREE.Group) {
   const by = new Map<THREE.Material, THREE.Mesh[]>();
   for (const m of meshes) by.set(m.material as THREE.Material, [...(by.get(m.material as THREE.Material) ?? []), m]);
   for (const [mat, list] of by) {
-    if (list.length === 1 || Object.keys(list[0].geometry.attributes).includes('color')) {
+    if (list.length === 1) {
       g.add(...list);
       continue;
     }
@@ -288,7 +344,8 @@ function mergeByMaterial(meshes: THREE.Mesh[], g: THREE.Group) {
       m.updateMatrix();
       const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
       const c = new THREE.BufferGeometry();
-      for (const k of ['position', 'normal', 'uv']) c.setAttribute(k, src.attributes[k]);
+      // il colore per foglia c'è su tutti i pezzi dello stesso materiale o su nessuno
+      for (const k of ['position', 'normal', 'uv', 'color']) if (src.attributes[k]) c.setAttribute(k, src.attributes[k]);
       return c.applyMatrix4(m.matrix);
     });
     const merged = mergeGeometries(geos);
@@ -313,7 +370,7 @@ export function buildFromPieces(pieces: Piece[], mats: ModelSpec['mats'], color?
   for (const [i, p] of pieces.entries()) {
     const tint = p.tint ?? (color && (p.mat === mats.body || p.mat === mats.front) ? color : undefined);
     const base = materialFor(p.mat, tint);
-    const mesh = new THREE.Mesh(geometryFor(p, insets[i]), p.shape === 'leaves' ? leafMaterial(base) : p.open ? twoSided(base) : base);
+    const mesh = new THREE.Mesh(geometryFor(p, insets[i]), p.shape === 'leaves' ? leafMaterial(base) : p.open || p.hollow || p.shape === 'sheet' ? twoSided(base) : base);
     mesh.position.set(p.x * M, (p.z + p.h / 2) * M, p.y * M);
     if (p.tilt) {
       // inclinato attorno alla base: la cima va verso tiltDir (0 = retro, 90 = destra, 180 = fronte, 270 = sinistra)
@@ -326,7 +383,7 @@ export function buildFromPieces(pieces: Piece[], mats: ModelSpec['mats'], color?
     }
     // la profondità del pezzo (asse z della scena) punta verso yaw: 0 retro, 90 destra…
     if (p.yaw) mesh.rotation.y = (-p.yaw * Math.PI) / 180;
-    mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro';
+    mesh.castShadow = p.mat !== 'fessura' && p.mat !== 'vetro' && p.mat !== 'velo';
     mesh.receiveShadow = true;
     meshes.push(mesh);
   }

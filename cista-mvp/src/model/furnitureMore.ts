@@ -5,7 +5,7 @@ import { GARDEN } from './furnitureGarden';
 /**
  * Altri mobili generici: completano le stanze (camera, ingresso, cucina, studio) e
  * l'arredo da esterno per terrazzi, balconi e giardini (gruppo «Esterno», con i suoi sottogruppi).
- * I pezzi qui sono la sagoma semplice; il modello 3D curato è in model3d/genericMore.ts.
+ * I pezzi qui sono la sagoma semplice; il modello 3D curato è in model3d/craft/.
  */
 const p = (x: number, y: number, z: number, w: number, d: number, h: number, mat: Mat, shape?: Part['shape']): Part => ({ x, y, z, w, d, h, mat, shape });
 const legs4 = (w: number, d: number, h: number, s = 4, mat: Mat = 'wood'): Part[] =>

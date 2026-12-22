@@ -107,12 +107,20 @@ export function softGeometry(w: number, h: number, d: number, r: number, puff = 
 }
 
 /** lastra: angoli in pianta di raggio rc (oltre metà lato diventa un'ellisse), bordo smussato di `edge` cm */
-export function slabGeometry(w: number, h: number, d: number, rc: number, edge: number): THREE.BufferGeometry {
+export function slabGeometry(w: number, h: number, d: number, rc: number, edge: number, arch = false): THREE.BufferGeometry {
   const b = Math.max(0.05, Math.min(edge, h / 2 - 0.02, w / 2 - 0.1, d / 2 - 0.1));
   const W = w / 2 - b;
   const D = d / 2 - b;
   const s = new THREE.Shape();
-  if (rc >= Math.min(w, d) / 2 - 0.01) s.absellipse(0, 0, W, D, 0, Math.PI * 2, false, 0);
+  if (arch) {
+    // cima ad arco: lati dritti e semicerchio (il retro del piano, che in piedi diventa l'alto)
+    const r = Math.min(W, 2 * D);
+    s.moveTo(-W, -D);
+    s.lineTo(W, -D);
+    s.lineTo(W, D - r);
+    s.absellipse(0, D - r, W, r, 0, Math.PI, false, 0);
+    s.lineTo(-W, -D);
+  } else if (rc >= Math.min(w, d) / 2 - 0.01) s.absellipse(0, 0, W, D, 0, Math.PI * 2, false, 0);
   else {
     const r = Math.max(0.02, rc - b);
     s.moveTo(-W + r, -D);
@@ -125,7 +133,7 @@ export function slabGeometry(w: number, h: number, d: number, rc: number, edge: 
     s.lineTo(-W, -D + r);
     s.absarc(-W + r, -D + r, r, Math.PI, Math.PI * 1.5, false);
   }
-  const g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: b > 0.8 ? 5 : 2, curveSegments: rc > 12 ? 40 : 10 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: b > 0.8 ? 5 : 2, curveSegments: arch || rc > 12 ? 40 : 10 });
   g.rotateX(-Math.PI / 2);
   g.computeBoundingBox();
   const bb = g.boundingBox!;
@@ -203,16 +211,99 @@ export function tubeGeometry(w: number, h: number, d: number, r: number, pts: [n
     from = b;
   }
   const len = path.getLength();
-  const g = new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, Math.min(160, Math.max(12, Math.round(len / 2.5))), r, 10, closed);
+  const g = new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, Math.min(160, Math.max(12, Math.round(len / 2.5))), r, r < 0.012 ? 7 : 10, closed);
   if (closed) return g;
   // tappi alle estremità
   return g;
 }
 
-export const isShape = (p: Piece) => p.shape === 'slab' || p.shape === 'strut' || p.shape === 'tube' || p.shape === 'cushion';
+/**
+ * Sezione di un loft: [quota 0–1, semilarghezza, semiprofondità, spostamento in profondità, squadratura davanti, dietro].
+ * Le misure in pianta sono frazioni del mezzo lato (1 = tutto il riquadro); squadratura 2 = ellisse, 4–8 = quasi rettangolo.
+ */
+export type Ring = [z: number, rx: number, ry: number, cy?: number, front?: number, back?: number];
+
+/** solido per sezioni sovrapposte: vasi, vasche, lavabi (le quote possono risalire e poi scendere: l'interno è cavo) */
+export function loftGeometry(w: number, h: number, d: number, rings: Ring[], n = 44): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const pw = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** (2 / e);
+  rings.forEach(([z, rx, ry, cy = 0, nf = 2, nb = nf], i) => {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const e = Math.sin(a) >= 0 ? nf : nb;
+      pos.push(((pw(Math.cos(a), e) * rx) * w) / 2, (z - 0.5) * h, ((cy + pw(Math.sin(a), e) * ry) * d) / 2);
+    }
+    if (!i) return;
+    const b = i * n;
+    for (let k = 0; k < n; k++) {
+      const k2 = (k + 1) % n;
+      idx.push(b - n + k, b + k, b - n + k2, b - n + k2, b + k, b + k2);
+    }
+  });
+  const cap = (row: number, up: boolean) => {
+    const c = pos.length / 3;
+    const [z, , , cy = 0] = rings[row];
+    pos.push(0, (z - 0.5) * h, (cy * d) / 2);
+    for (let k = 0; k < n; k++) {
+      const a = row * n + k;
+      const b = row * n + ((k + 1) % n);
+      if (up) idx.push(a, c, b);
+      else idx.push(a, b, c);
+    }
+  };
+  cap(0, false);
+  cap(rings.length - 1, true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return fit(g, w, h, d);
+}
+
+/** telo che cade a pieghe (tende): onde più larghe in basso, mai tutte uguali */
+export function sheetGeometry(w: number, h: number, d: number, folds: number, seed = 1): THREE.BufferGeometry {
+  const nx = Math.min(420, Math.max(16, Math.round(folds * 12)));
+  const ny = 14;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= ny; j++) {
+    const t = j / ny; // 0 in basso
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const ph = u * folds * Math.PI * 2 + 0.55 * Math.sin(u * folds * 1.9 + seed) + 0.25 * (1 - t) * Math.sin(u * folds * 3.1 + seed * 2);
+      const amp = (0.62 + 0.38 * (1 - t) ** 0.7) * (0.82 + 0.18 * Math.sin(u * folds * 0.83 + seed * 3));
+      const s = Math.sin(ph);
+      pos.push((u - 0.5) * w + Math.cos(ph) * (w / folds) * 0.12, (t - 0.5) * h, (d / 2) * amp * Math.sign(s) * Math.abs(s) ** 0.8);
+    }
+  }
+  const W = nx + 1;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = j * W + i;
+    idx.push(a, a + 1, a + W, a + 1, a + W + 1, a + W);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return fit(g, w, h, d);
+}
+
+/** tetto a due falde: colmo lungo la profondità */
+export function gableGeometry(w: number, h: number, d: number): THREE.BufferGeometry {
+  const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+  return fit(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), w, h, d);
+}
+
+const SHAPES = new Set<Piece['shape']>(['slab', 'strut', 'tube', 'cushion', 'loft', 'sheet', 'gable']);
+export const isShape = (p: Piece) => SHAPES.has(p.shape);
 
 export function shapeGeometry(p: Piece, w: number, h: number, d: number): THREE.BufferGeometry {
-  if (p.shape === 'slab') return slabGeometry(w, h, d, p.rc ?? 0.4, p.r ?? 0.3);
+  if (p.shape === 'slab') {
+    if (p.axis === 'y') return slabGeometry(w, d, h, p.rc ?? 0.4, p.r ?? 0.3, p.arch).rotateX(Math.PI / 2);
+    return slabGeometry(w, h, d, p.rc ?? 0.4, p.r ?? 0.3);
+  }
+  if (p.shape === 'loft') return loftGeometry(w, h, d, p.rings!);
+  if (p.shape === 'sheet') return sheetGeometry(w, h, d, p.folds ?? 8, p.seed);
+  if (p.shape === 'gable') return gableGeometry(w, h, d);
   if (p.shape === 'strut') return strutGeometry(w, h, d, p.r ?? 2, p.taper ?? 0.7, p.lean ?? [0, 0], p.square);
   if (p.shape === 'tube') return tubeGeometry(w, h, d, p.r ?? 1, p.pts!, !!p.closed, p.rc);
   return softGeometry(w, h, d, p.r ?? 4, p.puff ?? 0.18, p.bend ?? 0, p.lean?.[1] ?? 0);

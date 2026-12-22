@@ -1,9 +1,11 @@
 import type { FurnitureStyle } from '../model/types';
 import type { MaterialKey, ModelSpec } from './spec';
+import type { Dims } from './build';
+import { craftMats, craftOf, craftOpts, craftStyle } from './craft';
 
 /**
  * Stili dei mobili generici: lo stesso mobile (stesso ingombro, stessa famiglia costruttiva)
- * con altri materiali, gambe, braccioli e maniglie. Gli elettrodomestici e i sanitari non cambiano.
+ * con altri materiali, gambe, braccioli e maniglie. I modelli craft cambiano solo dove il modello lo prevede.
  */
 export const FURNITURE_STYLES: { id: FurnitureStyle; label: string; hint: string; swatch: [string, string] }[] = [
   { id: 'moderno', label: 'Moderno', hint: 'Bianco, rovere e grigio', swatch: ['#f1f0eb', '#a8a9a6'] },
@@ -50,17 +52,32 @@ const PALETTE: Record<Exclude<FurnitureStyle, 'moderno'>, Record<Role, MaterialK
   scuro: { wood: 'noce', white: 'marrone-nero', fabric: 'velluto-blu', metal: 'metallo-nero' },
 };
 
-/** tipi che restano come sono (elettrodomestici, sanitari, piante, tv) */
-const KEEP = new Set(['tv', 'washing-machine', 'fridge', 'toilet', 'bidet', 'shower', 'bathtub', 'drying-rack', 'plant', 'rug', 'stairs']);
+const swapIn = (style: Exclude<FurnitureStyle, 'moderno'>, k?: MaterialKey) => (k && ROLE[k] ? PALETTE[style][ROLE[k]!] : k);
+const TYPICAL: Dims = { w: 100, d: 100, h: 100 };
 
-export function styleApplies(type: string) {
-  return !KEEP.has(type);
+/** modelli craft: lo stile sceglie tra le opzioni e i materiali che quel modello prevede davvero */
+function craftLook(spec: Extract<ModelSpec, { family: 'craft' }>, style: Exclude<FurnitureStyle, 'moderno'>, m: Dims): ModelSpec {
+  const opt = { ...spec.opt, ...craftStyle(spec.kind, style) };
+  const mats = { ...spec.mats };
+  for (const p of craftMats(spec.kind, craftOpts(spec.kind, m, opt))) {
+    const k = swapIn(style, mats[p.key]);
+    if (k && p.options.includes(k)) mats[p.key] = k;
+  }
+  return { ...spec, opt, mats };
 }
 
-export function applyStyle(spec: ModelSpec, style: FurnitureStyle | undefined, type: string): ModelSpec {
-  if (!style || style === 'moderno' || KEEP.has(type)) return spec;
-  const pal = PALETTE[style];
-  const swap = (k?: MaterialKey) => (k && ROLE[k] ? pal[ROLE[k]!] : k);
+/** lo stile cambia qualcosa? (un water o un cipresso restano come sono) */
+export function styleApplies(type: string) {
+  const c = craftOf(type);
+  if (!c) return true;
+  const base = { family: 'craft' as const, kind: type, opt: {}, mats: c.mats, source: '' };
+  return FURNITURE_STYLES.some((s) => s.id !== 'moderno' && JSON.stringify(craftLook(base, s.id, TYPICAL)) !== JSON.stringify(base));
+}
+
+export function applyStyle(spec: ModelSpec, style: FurnitureStyle | undefined, m: Dims = TYPICAL): ModelSpec {
+  if (!style || style === 'moderno') return spec;
+  if (spec.family === 'craft') return craftLook(spec, style, m);
+  const swap = (k?: MaterialKey) => swapIn(style, k);
   const mats = { body: swap(spec.mats.body)!, front: swap(spec.mats.front), detail: swap(spec.mats.detail) };
   const s = { ...spec, mats } as ModelSpec;
   if (s.family === 'custom') s.parts = s.parts.map((p) => (p.mat ? { ...p, mat: swap(p.mat) } : p));

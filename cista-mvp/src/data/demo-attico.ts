@@ -60,7 +60,7 @@ export function atticoProject(): Project {
   f.item('vanity', 43, 120, 270, { w: 70 });
   f.item('toilet', 47.5, 260, 270);
   f.item('shower', 254, 55);
-  f.item('wall-lamp', 17, 120, 270, { z: 180 });
+  f.item('wall-lamp', 22, 120, 270, { z: 180 });
   // ingresso
   f.item('console', 323.5, 200, 270, { w: 120 });
   f.item('mirror', 309, 200, 270, { w: 70, h: 100, d: 4, z: 95 });
@@ -69,7 +69,7 @@ export function atticoProject(): Project {
   f.item('plant', 330, 345);
   f.item('pendant', 450, 190, 0, { z: 205 });
   // studio
-  f.item('desk', 750, 45, 0, { w: 150, d: 65 });
+  f.item('desk', 750, 48, 0, { w: 150, d: 65 });
   f.item('office-chair', 750, 110, 180);
   f.item('bookcase', 879, 160, 90);
   f.item('bookcase', 879, 245, 90);

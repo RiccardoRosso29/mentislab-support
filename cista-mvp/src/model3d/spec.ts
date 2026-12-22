@@ -59,6 +59,16 @@ export const MATERIAL_KEYS = [
   'ciliegio',
   'rovere-nero',
   'bambu',
+  'opale',
+  'led',
+  'smalto',
+  'marmo',
+  'inox',
+  'velo',
+  'rete',
+  'paglia',
+  'intreccio',
+  'intreccio-scuro',
 ] as const;
 export type MaterialKey = (typeof MATERIAL_KEYS)[number];
 
@@ -188,7 +198,7 @@ export type CustomPart = {
   /** lathe cavo in cima (vasi, paralumi) */
   open?: boolean;
   /** leaves: tipo di fogliame */
-  leaf?: 'broad' | 'crown' | 'hedge' | 'spike' | 'grass';
+  leaf?: import('./organic').LeafKind;
   /** leaves: variante (piante uguali affiancate non sono identiche) */
   seed?: number;
   /** inclinazione all'indietro in gradi, attorno alla base del pezzo (schienali, gambe divaricate) */
@@ -211,6 +221,8 @@ export type CustomPart = {
   /** rotazione attorno alla verticale in gradi, misurata come tiltDir: il lato lungo (d) punta in quella direzione */
   yaw?: number;
 };
+/** modelli con le proprie opzioni (luci, bagno, elettrodomestici, piante, esterni…): vedi craft/ */
+export type Craft = { family: 'craft'; kind: string; opt: Record<string, string | number | boolean> };
 export type Custom = { family: 'custom'; parts: CustomPart[] };
 
 /** mobile componibile (armadio, madia, libreria, mobile TV, cassettiera, comodino, cucina): vedi cabinet.ts */
@@ -249,7 +261,9 @@ export type Table = {
 export type Seat = {
   family: 'seat';
   seatH: number;
-  back: 'none' | 'low' | 'soft' | 'curved' | 'slats';
+  back: 'none' | 'low' | 'soft' | 'curved' | 'slats' | 'cane';
+  /** seduta imbottita, in legno o in paglia intrecciata */
+  pad?: 'soft' | 'wood' | 'cane';
   arms: boolean;
   /** hidden = pouf: imbottito fino a terra */
   legs: 'taper' | 'metal' | 'block' | 'pedestal' | 'hidden';
@@ -258,7 +272,7 @@ export type Seat = {
   piping?: boolean;
 };
 
-export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame | Cabinet | Table | Seat | Custom) & {
+export type ModelSpec = (CubeShelf | Bookcase | DrawerChest | Sofa | Desk | BedFrame | Cabinet | Table | Seat | Craft | Custom) & {
   /** materiali: corpo, frontali/cuscini, gambe/dettagli */
   mats: { body: MaterialKey; front?: MaterialKey; detail?: MaterialKey };
   /** quante ante mostra il modello realistico (senza, si contano dalla larghezza) */

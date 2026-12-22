@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { materialFor } from '../model3d/three';
@@ -23,6 +23,7 @@ import { renderInsets } from '../model3d/build';
 import { DEFAULT_WALL, DOOR_STYLES, WINDOW_STYLES } from '../model/finishes';
 import { finishMaterial, FINISH_REP } from '../model3d/walls';
 import { activeLevel, allLevels, levelsOf, SLAB } from '../model/levels';
+import { bulbsOf } from '../model3d/bulbs';
 import { genericModel } from '../model3d/generic';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isOutdoor } from '../model/outdoor';
@@ -187,17 +188,17 @@ function Lamps({ p, on, high }: { p: Project; on: boolean; high: boolean }) {
         p.items
           .filter((it) => defOf(it.type).light)
           .map((it) => {
-            // la lampadina: sotto il paralume per i lampadari, dentro il paralume per le lampade
-            const d = defOf(it.type);
-            const z = (it.z ?? d.z ?? 0) + (d.ceiling ? (it.type === 'pendant' ? 8 : -15) : it.h * 0.75);
+            const { glow: seen, light } = bulbsOf(it);
             const strong = it.type === 'pendant' || it.type === 'ceiling-lamp' || it.type === 'spot-track';
             return (
               <group key={it.id}>
-              <mesh position={[it.x * M, (z - (it.type === 'pendant' ? 6 : 0)) * M, it.y * M]} material={glow}>
-                <sphereGeometry args={[it.type === 'spot-track' ? 0.025 : 0.05, 16, 8]} />
-              </mesh>
+              {seen.map((b, k) => (
+                <mesh key={k} position={[b.x * M, b.z * M, b.y * M]} material={glow}>
+                  <sphereGeometry args={[(b.dia / 2) * 1.06 * M, 16, 8]} />
+                </mesh>
+              ))}
               <pointLight
-                position={[it.x * M, z * M, it.y * M]}
+                position={[light[0] * M, light[2] * M, light[1] * M]}
                 intensity={strong ? 7 : 2.2}
                 distance={strong ? 9 : 5}
                 decay={2}
@@ -717,7 +718,7 @@ function Walls({ p, low }: { p: Project; low: boolean }) {
             const inner = cuts.filter((c) => c > s0 + 0.5 && c < s1 - 0.5);
             if (inner.length) {
               const xs = [s0, ...inner, s1];
-              return <>{xs.slice(1).map((e, i) => box1(xs[i], e, z0, z1, mat, t, `${key}-${i}`))}</>;
+              return <Fragment key={key}>{xs.slice(1).map((e, i) => box1(xs[i], e, z0, z1, mat, t, `${key}-${i}`))}</Fragment>;
             }
           }
           return box1(s0, s1, z0, z1, mat, t, key);

@@ -67,9 +67,25 @@ function shoot(spec: ModelSpec, dims: Dims, tint?: string, type?: Item['type']):
   const box = new THREE.Box3().setFromObject(obj);
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   const dir = new THREE.Vector3(0.62, 0.42, 0.95).normalize();
-  const dist = (sphere.radius / Math.sin(((cam.fov / 2) * Math.PI) / 180)) * 0.92;
-  cam.position.copy(sphere.center).addScaledVector(dir, dist);
-  cam.lookAt(sphere.center.clone().add(new THREE.Vector3(0, -sphere.radius * 0.04, 0)));
+  // distanza giusta perché gli otto spigoli dell'ingombro stiano nel riquadro: una piantana non esce, un tappeto non resta piccolo
+  let dist = (sphere.radius / Math.sin(((cam.fov / 2) * Math.PI) / 180)) * 0.92;
+  const at = sphere.center.clone();
+  const v = new THREE.Vector3();
+  for (let turn = 0; turn < 4; turn++) {
+    cam.position.copy(at).addScaledVector(dir, dist);
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+    let [x0, x1, y0, y1] = [9, -9, 9, -9];
+    for (let k = 0; k < 8; k++) {
+      v.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(cam);
+      [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)];
+    }
+    const half = dist * Math.tan(((cam.fov / 2) * Math.PI) / 180);
+    at.add(v.set(((x0 + x1) / 2) * half, ((y0 + y1) / 2) * half, 0).applyQuaternion(cam.quaternion));
+    dist *= Math.max(x1 - x0, y1 - y0) / 1.86;
+  }
+  cam.position.copy(at).addScaledVector(dir, dist);
+  cam.lookAt(at);
   r.setClearColor(0x000000, 0);
   r.render(scene, cam);
   const url = r.domElement.toDataURL('image/png');

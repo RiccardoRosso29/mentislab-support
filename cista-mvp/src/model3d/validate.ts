@@ -124,7 +124,9 @@ export function validateSpec(spec: ModelSpec, dims: Dims): Check {
   }
   if (ps.some((p) => ![p.x, p.y, p.z, p.w, p.d, p.h].every(Number.isFinite))) e('il modello montato ha valori non numerici');
   const b = piecesBounds(ps);
-  if (Math.abs(b.w - W) > TOL || Math.abs(b.d - D) > TOL || Math.abs(b.h - H) > TOL)
+  // i modelli craft non si allargano a forza (una lampada tonda in un riquadro largo resta tonda): possono solo essere più piccoli
+  const off = (v: number, max: number) => (spec.family === 'craft' ? v - max : Math.abs(v - max)) > TOL;
+  if (off(b.w, W) || off(b.d, D) || off(b.h, H))
     e(`il modello misura ${b.w.toFixed(1)} × ${b.d.toFixed(1)} × ${b.h.toFixed(1)} invece di ${W} × ${D} × ${H}`);
   if (Math.abs(b.z0) > TOL) e('il modello non appoggia a terra');
   const floating = supported(ps);

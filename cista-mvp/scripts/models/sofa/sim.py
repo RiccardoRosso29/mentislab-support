@@ -10,12 +10,21 @@ elif kind=='slim': W,D,H=.95,.51,.085
 elif kind=='round': W,D,H=.18,.50,.95     # cucito sul fronte e sul retro: la fascia passa sopra tutta tonda
 elif kind=='pillow': W,D,H=.48,.48,.012
 elif kind=='bedpillow': W,D,H=.74,.47,.012
+elif kind=='pad': W,D,H=.46,.46,.055      # seduta della sedia
+elif kind=='disc': W,D,H=.42,.42,.07     # seduta tonda, cuscino dello sgabello
+elif kind=='chairback': W,D,H=.46,.38,.05
+elif kind=='cube': W,D,H=.50,.50,.42
+elif kind=='drum': W,D,H=.52,.52,.42
+elif kind=='floor': W,D,H=.60,.60,.16     # cuscino trapuntato da panca e da esterno
 else: raise SystemExit(kind)
 res=g('res',.013)
 nx,ny,nz=[max(2,round(v/res)) for v in (W,D,H)]
 r=g('corner',.045)
 def corner(x,y):
     r=.0895 if kind=='round' and y>0 else globals()['r']
+    if kind in('disc','drum'):
+        # dal quadrato al cerchio (griglia regolare, niente vertici al centro)
+        u,v=2*x/W,2*y/D; return W/2*u*math.sqrt(1-v*v/2),D/2*v*math.sqrt(1-u*u/2)
     # angoli in pianta raccordati (cuciti tondi)
     ax,ay=W/2-r,D/2-r; dx,dy=abs(x)-ax,abs(y)-ay
     if dx>0 and dy>0:

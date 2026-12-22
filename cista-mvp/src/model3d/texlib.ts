@@ -59,6 +59,7 @@ export const MAT_TEX: Partial<Record<MaterialKey, TexSpec>> = {
   ciliegio: { id: 'cherry_veneer', cm: 100, mode: 'color', mul: 0.85 },
   'rovere-nero': { id: 'black_oak_veneer', cm: 100, mode: 'tint' },
   bambu: { id: 'bamboo_veneer', cm: 100, mode: 'color' },
+  marmo: { id: 'marble_01', cm: 150, mode: 'color', mul: 1.1 },
 };
 
 /** pavimenti fotografici: lato reale in cm (al posto della ripetizione dei pavimenti disegnati) */

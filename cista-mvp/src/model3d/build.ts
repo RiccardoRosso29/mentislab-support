@@ -1,7 +1,10 @@
+import type { LeafKind } from './organic';
+import type { Ring } from './shapes';
 import { cabinet } from './cabinet';
 import { bed } from './bed';
 import { table } from './table';
 import { seating } from './seating';
+import { craftPieces } from './craft';
 import type { BedFrame, Bookcase, CubeShelf, Custom, Desk, DrawerChest, MaterialKey, ModelSpec, Sofa } from './spec';
 
 /**
@@ -17,7 +20,23 @@ export type Piece = {
   h: number;
   mat: MaterialKey;
   /** cushion: imbottito, spigoli morbidi e facce bombate (ingombro identico alla scatola) */
-  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion' | 'lathe' | 'leaves' | 'slab' | 'strut' | 'tube';
+  shape: 'box' | 'rbox' | 'cyl' | 'taper' | 'cushion' | 'lathe' | 'leaves' | 'slab' | 'strut' | 'tube' | 'loft' | 'sheet' | 'gable';
+  /** imbottito in tessuto simulato (scripts/models/seat): il pezzo «cushion» resta la forma di riserva */
+  kit?: 'pad' | 'disc' | 'chairback' | 'cube' | 'drum' | 'floor' | 'pillow';
+  /** kit in piedi (schienali): h = altezza, d = spessore; altrimenti è coricato */
+  up?: boolean;
+  /** kit: bordino cucito */
+  pipe?: boolean;
+  /** loft: sezioni una sopra l'altra (vedi loftGeometry) */
+  rings?: Ring[];
+  /** sheet: numero di pieghe */
+  folds?: number;
+  /** slab in piedi (axis y) con la cima ad arco */
+  arch?: boolean;
+  /** lathe aperto anche sotto (paralumi) */
+  hollow?: boolean;
+  /** può sporgere dall'ingombro dichiarato (ringhiera, rubinetto a muro) */
+  extra?: boolean;
   /** slab: raggio degli angoli in pianta; tube: raggio dei gomiti */
   rc?: number;
   /** strut: spostamento orizzontale [x, y] dal piede alla cima */
@@ -37,7 +56,7 @@ export type Piece = {
   /** lathe cavo in cima (vasi, paralumi) */
   open?: boolean;
   /** leaves: tipo di fogliame */
-  leaf?: 'broad' | 'crown' | 'hedge' | 'spike' | 'grass';
+  leaf?: LeafKind;
   /** leaves: variante (piante uguali affiancate non sono identiche) */
   seed?: number;
   /** inclinazione all'indietro in gradi, attorno alla base del pezzo (schienali, gambe divaricate) */
@@ -478,6 +497,22 @@ function custom(s: Custom, m: Dims, mats: Record<'body' | 'front' | 'detail', Ma
   });
 }
 
+/** porta l'insieme dei pezzi esattamente all'ingombro (ritocchi di pochi millimetri); i pezzi «extra» seguono la stessa scala */
+function fitPieces(raw: Piece[], m: Dims): Piece[] {
+  const b = piecesBounds(raw);
+  // un pezzo più stretto dell'ingombro (una lampada tonda in un riquadro largo) resta com'è: non si allarga per riempirlo
+  const k = [m.w / b.w, m.d / b.d];
+  const kh = m.h / b.h;
+  const s = [k[0] > 1.06 ? 1 : k[0], k[1] > 1.06 ? 1 : k[1], kh > 1.06 ? 1 : kh];
+  const cx = k[0] > 1.06 ? 0 : (b.x0 + b.x1) / 2;
+  const cy = k[1] > 1.06 ? 0 : (b.y0 + b.y1) / 2;
+  return raw.map((q) => {
+    const out: Piece = { ...q, x: (q.x - cx) * s[0], y: (q.y - cy) * s[1], z: (q.z - b.z0) * s[2], w: q.w * s[0], d: q.d * s[1], h: q.h * s[2] };
+    if (out.shape === 'rbox') out.r = Math.max(0.05, Math.min(out.r ?? 1, out.w / 2 - 0.01, out.d / 2 - 0.01, out.h / 2 - 0.01));
+    return out;
+  });
+}
+
 export function buildPieces(spec: ModelSpec, m: Dims): Piece[] {
   const body = spec.mats.body;
   const front = spec.mats.front ?? body;
@@ -501,6 +536,8 @@ export function buildPieces(spec: ModelSpec, m: Dims): Piece[] {
       return table(spec, m, body, front, detail);
     case 'seat':
       return seating(spec, m, body, front, detail);
+    case 'craft':
+      return fitPieces(craftPieces(spec, m, { body, front, detail }), m);
     case 'custom':
       return custom(spec, m, { body, front, detail });
   }
@@ -519,6 +556,7 @@ export function footprint(p: Pick<Piece, 'w' | 'd' | 'yaw'>): [number, number] {
 export function piecesBounds(ps: Piece[]) {
   const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
   for (const p of ps) {
+    if (p.extra) continue;
     const [hw, hd] = footprint(p);
     b.x0 = Math.min(b.x0, p.x - hw);
     b.x1 = Math.max(b.x1, p.x + hw);
@@ -535,7 +573,7 @@ type InsetPiece = Pick<Piece, 'x' | 'y' | 'z' | 'w' | 'd' | 'h'> & { shape?: Pie
 /** distanza minima (cm) fra due facce parallele sovrapposte perché la profondità le distingua anche da lontano */
 export const FACE_GAP = 0.015;
 const CANDIDATES = [0.01, 0.035, 0.06, 0.085, 0.11, 0.0225, 0.0475, 0.0725, 0.0975, 0.135, 0.16, 0.003, 0.016, 0.029, 0.041, 0.054];
-const free = (p: InsetPiece) => p.shape !== 'leaves' && p.shape !== 'lathe' && p.shape !== 'strut' && p.shape !== 'tube' && !p.tilt && !p.yaw;
+const free = (p: InsetPiece) => p.shape !== 'loft' && p.shape !== 'sheet' && p.shape !== 'gable' && p.shape !== 'leaves' && p.shape !== 'lathe' && p.shape !== 'strut' && p.shape !== 'tube' && !p.tilt && !p.yaw;
 
 /** scatola disegnata di un pezzo con rientro e (cm per lato) */
 export function insetBox(p: InsetPiece, e: number) {

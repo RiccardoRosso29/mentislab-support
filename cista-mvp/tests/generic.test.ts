@@ -20,8 +20,11 @@ describe('mobili generici costruiti con le famiglie dei prodotti veri', () => {
       it(`${f.label} ${item.w}×${item.d}×${item.h}: passa il controllo e ha l’ingombro della pianta`, () => {
         expect(validateSpec(spec, dims).errors).toEqual([]);
         const b = piecesBounds(buildPieces(spec, dims));
-        expect(b.w).toBeCloseTo(dims.w, 0);
-        expect(b.d).toBeCloseTo(dims.d, 0);
+        // i modelli craft non si deformano per riempire il riquadro: al massimo restano più stretti
+        for (const [v, max] of [[b.w, dims.w], [b.d, dims.d]]) {
+          expect(v).toBeLessThan(max + 0.5);
+          if (spec.family !== 'craft') expect(v).toBeGreaterThan(max - 0.5);
+        }
         expect(b.h).toBeCloseTo(dims.h, 0);
       });
     }

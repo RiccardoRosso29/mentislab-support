@@ -40,6 +40,10 @@ const G: Record<string, JSX.Element> = {
   'back:soft': <path d="M20 5h16a2 2 0 0 1 2 2v14H18V7a2 2 0 0 1 2-2z" />,
   'back:curved': <path d="M17 5h22v5H17zM18.500 13h19v3h-19z" />,
   'back:slats': <path d="M17 5h22v2.500H17zM19 8h1.500v14H19zM23.800 8h1.500v14h-1.500zM28.200 8h1.500v14h-1.500zM32.800 8h1.500v14h-1.500zM36 8h1.500v14H36z" />,
+  'back:cane': <path d="M19 6L33 20M23 6L37 20M27 6L37 16M31 6L37 12M37 6L23 20M33 6L19 20M29 6L19 16M25 6L19 12M18 5h20v16H18z" fill="none" stroke="currentColor" strokeWidth="1.2" />,
+  'pad:soft': <path d="M14 10h28a5 5 0 0 1 0 10H14a5 5 0 0 1 0-10z" />,
+  'pad:wood': <path d="M11 16h34v4H11z" />,
+  'pad:cane': <path d="M11 14h34v6H11zM15 14l6 6M21 14l6 6M27 14l6 6M33 14l6 6M21 14l-6 6M27 14l-6 6M33 14l-6 6M39 14l-6 6" fill="none" stroke="currentColor" strokeWidth="1.2" />,
   'doorStyle:plain': <path d="M24 17h1.800v8H24zM30.200 17H32v8h-1.800z" />,
 };
 const LINE: Record<string, string> = {
@@ -51,6 +55,7 @@ const LINE: Record<string, string> = {
   shape: '',
   edge: 'M12 24v9M44 24v9',
   pedestal: 'M6 9h44v4H6z',
+  pad: 'M11 21h34M15 21l-2 12M41 21l2 12',
   back: 'M17 22h22v4H17zM19 26l-2 10M37 26l2 10M18.500 5v17M37.500 5v17',
 };
 

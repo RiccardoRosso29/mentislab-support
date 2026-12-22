@@ -175,7 +175,7 @@ function leaf(out: Piece[], x0: number, x1: number, z0: number, z1: number, st: 
     const f = Math.min(st === 'glass' ? 4 : 6, W * 0.2, h * 0.28);
     for (const x of [a + f / 2, b - f / 2]) out.push(P('box', x, y, z0, f, T, h, front, { grain }));
     for (const z of [z0, zt - f]) out.push(P('box', X, y, z, W - 2 * f, T - 0.02, f, front, { grain: 'x' }));
-    const mat: MaterialKey = st === 'rattan' ? 'rattan' : st === 'glass' ? 'vetro' : front;
+    const mat: MaterialKey = st === 'rattan' ? 'paglia' : st === 'glass' ? 'vetro' : front;
     out.push(P('box', X, face - (st === 'glass' ? 1 : 1.35), z0 + f, W - 2 * f, st === 'glass' ? 0.4 : 0.9, h - 2 * f, mat, { grain }));
   } else if (st === 'mirror') {
     out.push(P('box', X, face - 1.1, z0, W, 1.6, h, front, { grain }));
