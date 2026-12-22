@@ -314,7 +314,7 @@ function scaleBoxUV(geo: THREE.BufferGeometry, p: Piece, rep: number) {
   uv.needsUpdate = true;
 }
 
-function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
+export function geometryFor(p: Piece, inset = 0): THREE.BufferGeometry {
   // rientro (cm per lato) contro le facce coincidenti: vedi renderInsets
   const e = p.shape === 'leaves' || p.shape === 'lathe' || p.shape === 'strut' || p.shape === 'tube' ? 0 : inset;
   const w = Math.max(p.w - 2 * e, 0.05) * M;
