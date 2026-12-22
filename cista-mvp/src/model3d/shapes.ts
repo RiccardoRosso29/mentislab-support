@@ -49,7 +49,9 @@ export function softGeometry(w: number, h: number, d: number, r: number, puff = 
   const size = [w, h, D];
   const thin = size.indexOf(Math.min(...size));
   const rad = Math.min(r, size[thin] / 2 - 0.02);
-  const seg = size.map((s, i) => (i === thin ? 8 : Math.round(Math.min(26, Math.max(12, s / 3.5)))));
+  // le falde sottili (tende a pacchetto) si curvano poco: bastano meno facce
+  const flat = size[thin] <= 2.5 || (size[thin] < 4.5 && Math.min(h, w) < 12);
+  const seg = size.map((s, i) => (i === thin ? (flat ? 4 : 8) : Math.round(Math.min(26, Math.max(flat ? 6 : 12, s / (flat ? 9 : 3.5))))));
   const N = 1;
   const pos: number[] = [];
   const idx: number[] = [];
@@ -133,7 +135,7 @@ export function slabGeometry(w: number, h: number, d: number, rc: number, edge: 
     s.lineTo(-W, -D + r);
     s.absarc(-W + r, -D + r, r, Math.PI, Math.PI * 1.5, false);
   }
-  const g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: b > 0.8 ? 5 : 2, curveSegments: arch || rc > 12 ? 40 : 10 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: b > 0.8 ? 5 : b <= 0.1 ? 1 : 2, curveSegments: arch || rc > 12 ? 40 : rc <= 0.5 ? 2 : rc < 2 ? 5 : 10 });
   g.rotateX(-Math.PI / 2);
   g.computeBoundingBox();
   const bb = g.boundingBox!;
@@ -211,7 +213,7 @@ export function tubeGeometry(w: number, h: number, d: number, r: number, pts: [n
     from = b;
   }
   const len = path.getLength();
-  const g = new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, Math.min(160, Math.max(12, Math.round(len / 2.5))), r, r < 0.012 ? 7 : 10, closed);
+  const g = new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, n === 2 ? 1 : Math.min(160, Math.max(12, Math.round(len / 2.5))), r, r < 0.012 ? 7 : 10, closed);
   if (closed) return g;
   // tappi alle estremità
   return g;
@@ -263,7 +265,7 @@ export function loftGeometry(w: number, h: number, d: number, rings: Ring[], n =
 /** telo che cade a pieghe (tende): onde più larghe in basso, mai tutte uguali */
 export function sheetGeometry(w: number, h: number, d: number, folds: number, seed = 1): THREE.BufferGeometry {
   const nx = Math.min(420, Math.max(16, Math.round(folds * 12)));
-  const ny = 14;
+  const ny = 7;
   const pos: number[] = [];
   const idx: number[] = [];
   for (let j = 0; j <= ny; j++) {
@@ -301,7 +303,7 @@ export function shapeGeometry(p: Piece, w: number, h: number, d: number): THREE.
     if (p.axis === 'y') return slabGeometry(w, d, h, p.rc ?? 0.4, p.r ?? 0.3, p.arch).rotateX(Math.PI / 2);
     return slabGeometry(w, h, d, p.rc ?? 0.4, p.r ?? 0.3);
   }
-  if (p.shape === 'loft') return loftGeometry(w, h, d, p.rings!);
+  if (p.shape === 'loft') return loftGeometry(w, h, d, p.rings!, Math.min(w, h, d) < 0.3 || Math.max(w, h, d) < 6 ? 14 : 44);
   if (p.shape === 'sheet') return sheetGeometry(w, h, d, p.folds ?? 8, p.seed);
   if (p.shape === 'gable') return gableGeometry(w, h, d);
   if (p.shape === 'strut') return strutGeometry(w, h, d, p.r ?? 2, p.taper ?? 0.7, p.lean ?? [0, 0], p.square);

@@ -2,7 +2,7 @@ import type { Project } from '../model/types';
 import { demoProject } from './demo-project';
 import { villaProject, VILLA_ID } from './demo-villa';
 import { atticoProject, ATTICO_ID } from './demo-attico';
-// anteprime: render fotorealistici calcolati in 4K con la stessa inquadratura e la stessa luce (originali 3840 × 2160 in docs/renders)
+// anteprime: viste 3D della casa di esempio con i mobili di oggi, in alta risoluzione (originali in docs/renders)
 import imgTrilocale from '../assets/demos/demo.jpg';
 import imgVilla from '../assets/demos/demo-villa.jpg';
 import imgAttico from '../assets/demos/demo-attico.jpg';

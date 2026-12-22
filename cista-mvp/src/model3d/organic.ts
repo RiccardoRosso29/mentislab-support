@@ -34,7 +34,9 @@ export function latheGeometry(w: number, h: number, d: number, prof: number[], o
   const curve = new THREE.SplineCurve(prof.map((r, i) => new THREE.Vector2(Math.max(0.001, r) * R, n === 1 ? 0 : i / (n - 1))));
   // i pezzi minuscoli (sassolini, pomoli) hanno meno facce: non si vedono e in un giardino sono centinaia
   const s = Math.max(w, h, d);
-  const outer = curve.getPoints(s < 0.05 ? n * 2 : Math.max(10, n * 3));
+  // bicchieri, ciotole e piatti: piccoli e tanti, bastano pochi anelli
+  const small = open && s < 0.26 && n <= 7;
+  const outer = curve.getPoints(s < 0.05 || small ? Math.max(4, Math.round(n * 1.5)) : Math.max(10, n * 3));
   if (!open) {
     pts.push(new THREE.Vector2(0, 0));
     pts.push(...outer);
@@ -54,7 +56,7 @@ export function latheGeometry(w: number, h: number, d: number, prof: number[], o
     pts.push(...inner);
     if (bottom) pts.push(new THREE.Vector2(0, t));
   }
-  const g = new THREE.LatheGeometry(pts, s < 0.05 ? 12 : s < 0.12 ? 20 : 32);
+  const g = new THREE.LatheGeometry(pts, s < 0.05 ? 12 : s < 0.12 ? (small ? 16 : 20) : small ? 24 : 32);
   return fit(g, w, h, d);
 }
 
